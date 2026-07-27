@@ -1,120 +1,109 @@
 # workers/port_scanner_worker.py
 import socket
-import concurrent.futures
 from PySide6.QtCore import QThread, Signal
 
-# Dicionário de portas comuns para enriquecer o relatório
-COMMON_PORTS = {
-    20: "FTP (Dados)", 21: "FTP (Controle)", 22: "SSH", 23: "Telnet",
-    25: "SMTP", 53: "DNS", 80: "HTTP", 110: "POP3", 143: "IMAP",
-    443: "HTTPS", 445: "SMB / Windows Share", 1433: "SQL Server", 
-    1521: "Oracle DB", 3306: "MySQL", 3389: "RDP (Área de Trabalho Remota)",
-    5432: "PostgreSQL", 5900: "VNC", 8080: "HTTP-Proxy / Alternativo"
+# Dicionário de Inteligência de Serviços (Mapeamento)
+SERVICE_MAP = {
+    # --- BANCOS DE DADOS ---
+    1433: "SQL Server",
+    3306: "MySQL / MariaDB",
+    5432: "PostgreSQL",
+    1521: "Oracle DB",
+    27017: "MongoDB",
+    6379: "Redis",
+    
+    # --- INFRAESTRUTURA E ACESSO REMOTO ---
+    22: "SSH",
+    21: "FTP",
+    23: "Telnet",
+    3389: "RDP (Acesso Remoto)",
+    5900: "VNC",
+    
+    # --- ARQUIVOS E REDE LOCAL ---
+    445: "SMB (Compartilhamento Windows)",
+    139: "NetBIOS",
+    389: "LDAP / Active Directory",
+    53: "DNS",
+    
+    # --- WEB E APLICAÇÕES ---
+    80: "HTTP",
+    443: "HTTPS",
+    8080: "HTTP Alternativo / Proxy"
 }
 
 class PortScannerWorker(QThread):
-    """Worker para realizar testes TCP Socket em portas específicas ou varreduras globais."""
-    progress = Signal(int)
-    single_result = Signal(dict)
-    scan_result = Signal(list)
-    error = Signal(str)
+    progress = Signal(int, int)        # current_port, total_ports
+    result = Signal(int, str, str)     # port, status, service_name (Nossa nova coluna!)
     finished = Signal()
 
-    def __init__(self, target_ip: str, target_port: int = None, scan_all: bool = False):
+    def __init__(self, ip: str, ports_text: str):
         super().__init__()
-        self.raw_target = target_ip.strip()
-        self.target_port = target_port
-        self.scan_all = scan_all
+        self.ip = ip
+        self.ports_text = ports_text
         self._is_running = True
 
-    def _get_local_machine_ip(self) -> str:
-        """Identifica o IP local real da máquina caso o campo de IP esteja vazio."""
-        try:
-            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-                s.connect(("8.8.8.8", 80))
-                return s.getsockname()[0]
-        except Exception:
-            try:
-                return socket.gethostbyname(socket.gethostname())
-            except Exception:
-                return "127.0.0.1"
+    def run(self):
+        ports_to_scan = self._parse_ports(self.ports_text)
+        total = len(ports_to_scan)
 
-    def _check_port(self, ip: str, port: int) -> dict:
-        """Tenta abrir um Socket TCP na porta desejada e analisa o motivo do bloqueio."""
+        for i, port in enumerate(ports_to_scan):
+            if not self._is_running:
+                break
+            
+            # 1. Faz a checagem real na rede
+            status = self._check_port(self.ip, port)
+            
+            # 2. Consulta o nosso dicionário inteligente
+            # Se a porta não estiver no dicionário, ele escreve "Desconhecido"
+            service_name = SERVICE_MAP.get(port, "Desconhecido")
+            
+            # 3. Envia os 3 dados para a interface atualizar a tabela
+            self.result.emit(port, status, service_name)
+            self.progress.emit(i + 1, total)
+            
+        self.finished.emit()
+
+    def stop(self):
+        self._is_running = False
+
+    def _parse_ports(self, text: str) -> list:
+        ports = []
+        parts = text.split(',')
+        for part in parts:
+            part = part.strip()
+            if not part:
+                continue
+            
+            # Suporte para ranges (ex: 80-90)
+            if '-' in part:
+                try:
+                    start, end = part.split('-')
+                    ports.extend(range(int(start.strip()), int(end.strip()) + 1))
+                except ValueError:
+                    pass
+            else:
+                # Suporte para porta única
+                try:
+                    ports.append(int(part))
+                except ValueError:
+                    pass
+                    
+        # Remove duplicatas e coloca em ordem crescente
+        return sorted(list(set(ports)))
+
+    def _check_port(self, ip: str, port: int) -> str:
+        # Cria um socket TCP padrão
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        sock.settimeout(1.0)  # Timeout rápido de 1 segundo
+        sock.settimeout(0.5) # Meio segundo é suficiente para testes locais/rápidos
         
         try:
+            # Tenta conectar. Retorna 0 se houver sucesso (porta aberta)
             result = sock.connect_ex((ip, port))
             if result == 0:
-                status = "Liberada"
-                details = "Conexão TCP estabelecida com sucesso."
-            elif result == 10061: # WSAECONNREFUSED (Recusada ativamente)
-                status = "Fechada"
-                details = "O destino recusou ativamente (Não há serviço rodando, mas a rede/firewall permitiu a chegada)."
-            elif result in (10060, 11, 10065): # Timeout ou Host Inalcançável
-                status = "Filtrada / Bloqueada"
-                details = "Esgotado o tempo limite (Timeout). Um Firewall ou Roteador bloqueou/dropou os pacotes silenciosamente."
+                return "Aberta"
             else:
-                status = "Erro/Bloqueada"
-                details = f"Conexão falhou com o código de erro OS: {result}"
-        except Exception as e:
-            status = "Erro"
-            details = str(e)
+                return "Filtrada / Bloqueada"
+        except Exception:
+            return "Erro ao testar"
         finally:
             sock.close()
-        
-        service = COMMON_PORTS.get(port, "Serviço Desconhecido")
-        return {"port": port, "service": service, "status": status, "details": details}
-
-    def run(self) -> None:
-        try:
-            # Se o usuário não digitou nada no IP, pega o IP local da máquina automaticamente
-            if not self.raw_target:
-                target_ip = self._get_local_machine_ip()
-            else:
-                # Resolve URL para IP caso o usuário digite "google.com" por exemplo
-                try:
-                    target_ip = socket.gethostbyname(self.raw_target)
-                except socket.gaierror:
-                    self.error.emit(f"Não foi possível resolver o endereço: {self.raw_target}")
-                    return
-
-            if not self.scan_all and self.target_port:
-                # MODO 1: Teste de Porta Única
-                res = self._check_port(target_ip, self.target_port)
-                res["resolved_ip"] = target_ip
-                self.single_result.emit(res)
-            else:
-                # MODO 2: Varredura em Massa (Portas Comuns + Range 1 a 1024)
-                open_ports = []
-                ports_to_scan = list(dict.fromkeys(list(COMMON_PORTS.keys()) + list(range(1, 1025))))
-                
-                total = len(ports_to_scan)
-                scanned = 0
-
-                # 50 threads simultâneas para escaneamento ultrarrápido
-                with concurrent.futures.ThreadPoolExecutor(max_workers=50) as executor:
-                    future_to_port = {executor.submit(self._check_port, target_ip, p): p for p in ports_to_scan}
-                    
-                    for future in concurrent.futures.as_completed(future_to_port):
-                        if not self._is_running:
-                            break
-                        
-                        res = future.result()
-                        if res["status"] == "Liberada":
-                            open_ports.append(res)
-                        
-                        scanned += 1
-                        self.progress.emit(int((scanned / total) * 100))
-
-                open_ports.sort(key=lambda x: x["port"])
-                self.scan_result.emit(open_ports)
-                
-        except Exception as e:
-            self.error.emit(f"Falha na execução: {str(e)}")
-        finally:
-            self.finished.emit()
-
-    def stop(self) -> None:
-        self._is_running = False
