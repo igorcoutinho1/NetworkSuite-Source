@@ -1,0 +1,83 @@
+2026-07-25 13:29:52 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-25 13:29:53 [INFO] [NetworkSuite]: Interface gráfica carregada com sucesso.
+2026-07-25 14:47:50 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-25 14:47:51 [CRITICAL] [NetworkSuite]: Erro fatal ao iniciar a aplicação: 'MainWindow' object has no attribute 'port_scanner_view'
+Traceback (most recent call last):
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\main.py", line 173, in main
+    main_window = MainWindow()
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\main.py", line 31, in __init__
+    self._setup_ui()
+    ~~~~~~~~~~~~~~^^
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\main.py", line 99, in _setup_ui
+    self.stacked_widget.addWidget(self.port_scanner_view)# Index 7
+                                  ^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'MainWindow' object has no attribute 'port_scanner_view'
+2026-07-25 14:48:21 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-25 14:50:09 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-25 14:51:55 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-25 14:53:31 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-25 14:56:10 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-25 15:02:12 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-25 23:44:46 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-25 23:44:48 [CRITICAL] [NetworkSuite]: Erro fatal ao iniciar a aplicação: ConfigManager.get() takes 2 positional arguments but 3 were given
+Traceback (most recent call last):
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\main.py", line 177, in main
+    main_window = MainWindow()
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\main.py", line 32, in __init__
+    self._setup_ui()
+    ~~~~~~~~~~~~~~^^
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\main.py", line 101, in _setup_ui
+    self.settings_view = SettingsWindow()
+                         ~~~~~~~~~~~~~~^^
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\ui\settings_window.py", line 14, in __init__
+    self._load_current_settings()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\ui\settings_window.py", line 97, in _load_current_settings
+    default_path = self.config.get("export_path", "./exports")
+TypeError: ConfigManager.get() takes 2 positional arguments but 3 were given
+2026-07-25 23:45:49 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-25 23:45:50 [CRITICAL] [NetworkSuite]: Erro fatal ao iniciar a aplicação: ConfigManager.get() takes 2 positional arguments but 3 were given
+Traceback (most recent call last):
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\main.py", line 177, in main
+    main_window = MainWindow()
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\main.py", line 32, in __init__
+    self._setup_ui()
+    ~~~~~~~~~~~~~~^^
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\main.py", line 91, in _setup_ui
+    self.settings_view = SettingsWindow()
+                         ~~~~~~~~~~~~~~^^
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\ui\settings_window.py", line 14, in __init__
+    self._load_current_settings()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\ui\settings_window.py", line 97, in _load_current_settings
+    default_path = self.config.get("export_path", "./exports")
+TypeError: ConfigManager.get() takes 2 positional arguments but 3 were given
+2026-07-25 23:48:46 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-26 00:00:02 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-26 00:04:58 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-26 00:16:17 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-26 00:18:26 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-26 00:20:18 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-26 00:20:19 [CRITICAL] [NetworkSuite]: Erro fatal ao iniciar a aplicação: 'SpeedtestWindow' object has no attribute 'btn_stop'
+Traceback (most recent call last):
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\main.py", line 183, in main
+    main_window = MainWindow()
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\main.py", line 38, in __init__
+    self._setup_ui()
+    ~~~~~~~~~~~~~~^^
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\main.py", line 94, in _setup_ui
+    self.speedtest_view = SpeedtestWindow()
+                          ~~~~~~~~~~~~~~~^^
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\ui\speedtest_window.py", line 40, in __init__
+    self._setup_ui()
+    ~~~~~~~~~~~~~~^^
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\ui\speedtest_window.py", line 116, in _setup_ui
+    btn_layout.addWidget(self.btn_stop)
+                         ^^^^^^^^^^^^^
+AttributeError: 'SpeedtestWindow' object has no attribute 'btn_stop'. Did you mean: 'btn_start'?
+2026-07-26 00:21:12 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-26 00:23:10 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-26 00:32:46 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-26 20:05:32 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-27 13:24:24 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-27 13:24:39 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...

@@ -1,0 +1,8 @@
+{
+    "theme": "dark",
+    "language": "pt_BR",
+    "update_interval": 30,
+    "export_path": "C:\\Users\\Igor\\Desktop",
+    "dns_server": "8.8.8.8",
+    "speedtest_server": "auto"
+}

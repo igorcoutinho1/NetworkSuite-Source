@@ -1,0 +1,71 @@
+/* =======================================================
+   Tema Dark Base - Network Diagnostic Suite
+   Inspirado em Windows 11 / Grafana
+======================================================= */
+
+/* Fundo Geral e Fonte */
+QWidget {
+    background-color: #121212;
+    color: #E0E0E0;
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+    font-size: 10pt;
+}
+
+/* Splash Screen Específico */
+#SplashFrame {
+    background-color: #1E1E1E;
+    border-radius: 12px;
+    border: 1px solid #333333;
+}
+
+#SplashTitle {
+    color: #FFFFFF;
+    font-size: 24pt;
+    font-weight: bold;
+    background: transparent;
+}
+
+#SplashSubtitle {
+    color: #888888;
+    font-size: 12pt;
+    background: transparent;
+}
+
+#SplashLoadingText {
+    color: #AAAAAA;
+    font-size: 9pt;
+    background: transparent;
+}
+
+/* Barra de Progresso (QProgressBar) */
+QProgressBar {
+    background-color: #2D2D2D;
+    border: none;
+    border-radius: 4px;
+    text-align: center;
+    color: transparent; /* Oculta a porcentagem em texto */
+}
+
+QProgressBar::chunk {
+    background-color: #0078D4; /* Azul Profissional */
+    border-radius: 4px;
+}
+
+/* Botões base para o futuro */
+QPushButton {
+    background-color: #2D2D2D;
+    border: 1px solid #3E3E3E;
+    border-radius: 6px;
+    padding: 6px 16px;
+    color: #FFFFFF;
+}
+
+QPushButton:hover {
+    background-color: #383838;
+    border: 1px solid #4D4D4D;
+}
+
+QPushButton:pressed {
+    background-color: #0078D4;
+    border: 1px solid #005A9E;
+}

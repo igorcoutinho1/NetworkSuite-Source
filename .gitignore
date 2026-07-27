@@ -1,0 +1,13 @@
+# PyInstaller
+/build/
+/dist/
+*.spec
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Ambientes Virtuais (se houver)
+venv/
+env/
