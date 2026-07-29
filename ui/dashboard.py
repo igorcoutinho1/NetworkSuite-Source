@@ -59,14 +59,16 @@ class DashboardWindow(QWidget):
         self.card_cpu = DashboardCard("Uso de CPU", "0%")
         self.card_ram = DashboardCard("Uso de Memória", "0%")
         
-        # Substituído o "Tempo Ligado" pelo "Adaptador de Rede"
         self.card_adapter = DashboardCard("Adaptador de Rede", "Buscando...")
-        self.card_net_recv = DashboardCard("Download", "0 MB")
+        
+        # --- NOVO: CARD DE USO DE DISCO ---
+        self.card_disk = DashboardCard("💾 Uso de Disco", "0%")
+        # ----------------------------------
         
         cards_layout.addWidget(self.card_cpu, 0, 0)
         cards_layout.addWidget(self.card_ram, 0, 1)
         cards_layout.addWidget(self.card_adapter, 0, 2)
-        cards_layout.addWidget(self.card_net_recv, 0, 3)
+        cards_layout.addWidget(self.card_disk, 0, 3)
         main_layout.addLayout(cards_layout)
 
         # Gráficos de Monitoramento (PyQtGraph)
@@ -93,12 +95,10 @@ class DashboardWindow(QWidget):
     def _get_active_adapter(self) -> str:
         """Descobre o nome do adaptador de rede ativo com acesso à internet."""
         try:
-            # Forja uma conexão UDP leve apenas para descobrir o IP de saída padrão da máquina
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
                 s.connect(("8.8.8.8", 80))
                 local_ip = s.getsockname()[0]
 
-            # Varre as placas de rede até achar a que possui esse IP
             for interface_name, addrs in psutil.net_if_addrs().items():
                 for addr in addrs:
                     if addr.address == local_ip:
@@ -109,21 +109,28 @@ class DashboardWindow(QWidget):
         
     def _start_monitoring(self) -> None:
         """Inicia um QTimer rápido para atualizar recursos visuais (gráficos locais)."""
-        # Busca o adaptador na inicialização
         adapter_name = self._get_active_adapter()
         self.card_adapter.set_value(adapter_name)
         
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._update_system_stats)
-        self.timer.start(1000) # Atualiza a cada 1 segundo
+        self.timer.start(1000) 
 
     def _update_system_stats(self) -> None:
         cpu = psutil.cpu_percent()
         ram = psutil.virtual_memory().percent
         
+        # --- LÓGICA DO DISCO ---
+        # Lê a porcentagem de uso do diretório raiz ('/' mapeia para o C: no Windows)
+        try:
+            disk = psutil.disk_usage('/').percent
+        except Exception:
+            disk = 0.0
+        
         # Atualiza Cards
         self.card_cpu.set_value(f"{cpu}%")
         self.card_ram.set_value(f"{ram}%")
+        self.card_disk.set_value(f"{disk}%")
         
         # Atualiza Gráficos
         self.cpu_data.append(cpu)

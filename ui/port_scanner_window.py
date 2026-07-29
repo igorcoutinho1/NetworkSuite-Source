@@ -25,7 +25,7 @@ class PortScannerWindow(QWidget):
         desc.setStyleSheet("color: #AAAAAA; font-size: 10pt;")
         layout.addWidget(desc)
 
-        # --- NOVO: PERFIS DE VARREDURA RÁPIDOS ---
+        # --- PERFIS DE VARREDURA RÁPIDOS ---
         preset_group = QGroupBox("Perfis de Varredura (Preenchimento Automático)")
         preset_group.setStyleSheet("QGroupBox { color: #888888; font-weight: bold; border: 1px solid #333333; border-radius: 8px; margin-top: 10px; } QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 5px; }")
         preset_layout = QHBoxLayout(preset_group)
@@ -45,7 +45,6 @@ class PortScannerWindow(QWidget):
             preset_layout.addWidget(btn)
             
         layout.addWidget(preset_group)
-        # -----------------------------------------
 
         # Formulário de Entradas
         form_layout = QHBoxLayout()
@@ -100,16 +99,15 @@ class PortScannerWindow(QWidget):
         target_ip = self.input_ip.text().strip()
         ports_text = self.input_ports.text().strip()
 
-        # --- NOVIDADE: AUTO-LOCALHOST ---
+        # Auto-Localhost
         if not target_ip:
             target_ip = "127.0.0.1"
             self.input_ip.setText(target_ip)
-        # --------------------------------
 
+        # --- AUTO-PORTAS PRINCIPAIS ---
         if not ports_text:
-            self.lbl_status.setText("Erro: Insira ao menos uma porta ou escolha um perfil acima.")
-            self.lbl_status.setStyleSheet("color: #FF4444; font-weight: bold;")
-            return
+            ports_text = "21, 22, 23, 53, 80, 139, 443, 445, 1433, 1521, 3306, 3389, 5432, 5900, 8080"
+            self.input_ports.setText(ports_text)
 
         # Preparar UI para início
         self.table.setRowCount(0)

@@ -1,0 +1,39 @@
+name: Build and Publish EXE
+
+on:
+  push:
+    tags:
+      - 'v*' # O robô só acorda quando você criar uma tag que comece com 'v' (ex: v1.1.0)
+
+jobs:
+  build-and-release:
+    name: Compilar e Lançar
+    runs-on: windows-latest # O GitHub vai ligar uma máquina virtual com Windows
+
+    steps:
+      - name: 📥 Baixar código-fonte
+        uses: actions/checkout@v4
+
+      - name: 🐍 Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11' # Versão super estável para PyInstaller
+
+      - name: 📦 Instalar Dependências
+        run: |
+          python -m pip install --upgrade pip
+          pip install PySide6 psutil pyqtgraph pyinstaller
+
+      - name: 🛠️ Compilar EXE com PyInstaller
+        run: |
+          pyinstaller --noconfirm --onefile --windowed --name "NetworkDiagnosticSuite" main.py
+
+      - name: 🚀 Publicar no Repositório Público
+        uses: softprops/action-gh-release@v1
+        with:
+          repository: igorcoutinho1/Network-Diagnostic-Suite
+          token: ${{ secrets.PUBLIC_REPO_TOKEN }}
+          name: Versão ${{ github.ref_name }}
+          tag_name: ${{ github.ref_name }}
+          body: "🚀 Nova atualização disponível!\n\nFaça o download do executável abaixo."
+          files: dist/NetworkDiagnosticSuite.exe

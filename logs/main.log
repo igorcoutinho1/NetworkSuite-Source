@@ -83,3 +83,77 @@ AttributeError: 'SpeedtestWindow' object has no attribute 'btn_stop'. Did you me
 2026-07-27 13:24:39 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
 2026-07-27 16:50:38 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
 2026-07-27 16:52:25 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-27 17:04:58 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-27 17:10:47 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-27 17:10:47 [CRITICAL] [NetworkSuite]: Erro fatal ao iniciar a aplicação: 'MainWindow' object has no attribute 'create_nav_button'
+Traceback (most recent call last):
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\main.py", line 226, in main
+    main_window = MainWindow()
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\main.py", line 71, in __init__
+    self._setup_ui()
+    ~~~~~~~~~~~~~~^^
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\main.py", line 100, in _setup_ui
+    self.btn_tcp_path = self.create_nav_button("🛣️ Telnet / TCP Path")
+                        ^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'MainWindow' object has no attribute 'create_nav_button'. Did you mean: '_create_nav_button'?
+2026-07-27 17:12:19 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-27 17:14:31 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-27 17:17:25 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-27 17:20:25 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-27 17:32:20 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-27 17:32:20 [CRITICAL] [NetworkSuite]: Erro fatal ao iniciar a aplicação: 'PortScannerWindow' object has no attribute 'stop_scan'
+Traceback (most recent call last):
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\main.py", line 226, in main
+    main_window = MainWindow()
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\main.py", line 71, in __init__
+    self._setup_ui()
+    ~~~~~~~~~~~~~~^^
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\main.py", line 133, in _setup_ui
+    self.port_scanner_view = PortScannerWindow()
+                             ~~~~~~~~~~~~~~~~~^^
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\ui\port_scanner_window.py", line 12, in __init__
+    self._setup_ui()
+    ~~~~~~~~~~~~~~^^
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\ui\port_scanner_window.py", line 74, in _setup_ui
+    self.btn_stop.clicked.connect(self.stop_scan)
+                                  ^^^^^^^^^^^^^^
+AttributeError: 'PortScannerWindow' object has no attribute 'stop_scan'. Did you mean: 'start_scan'?
+2026-07-29 09:01:45 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-29 09:01:46 [CRITICAL] [NetworkSuite]: Erro fatal ao iniciar a aplicação: 'PortScannerWindow' object has no attribute 'stop_scan'
+Traceback (most recent call last):
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\main.py", line 226, in main
+    main_window = MainWindow()
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\main.py", line 71, in __init__
+    self._setup_ui()
+    ~~~~~~~~~~~~~~^^
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\main.py", line 133, in _setup_ui
+    self.port_scanner_view = PortScannerWindow()
+                             ~~~~~~~~~~~~~~~~~^^
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\ui\port_scanner_window.py", line 12, in __init__
+    self._setup_ui()
+    ~~~~~~~~~~~~~~^^
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\ui\port_scanner_window.py", line 74, in _setup_ui
+    self.btn_stop.clicked.connect(self.stop_scan)
+                                  ^^^^^^^^^^^^^^
+AttributeError: 'PortScannerWindow' object has no attribute 'stop_scan'. Did you mean: 'start_scan'?
+2026-07-29 09:08:16 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-29 09:08:16 [CRITICAL] [NetworkSuite]: Erro fatal ao iniciar a aplicação: 'PortScannerWindow' object has no attribute 'stop_scan'
+Traceback (most recent call last):
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\main.py", line 226, in main
+    main_window = MainWindow()
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\main.py", line 71, in __init__
+    self._setup_ui()
+    ~~~~~~~~~~~~~~^^
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\main.py", line 133, in _setup_ui
+    self.port_scanner_view = PortScannerWindow()
+                             ~~~~~~~~~~~~~~~~~^^
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\ui\port_scanner_window.py", line 12, in __init__
+    self._setup_ui()
+    ~~~~~~~~~~~~~~^^
+  File "c:\Users\Igor\Desktop\NetworkDiagnosticSuite\ui\port_scanner_window.py", line 74, in _setup_ui
+    self.btn_stop.clicked.connect(self.stop_scan)
+                                  ^^^^^^^^^^^^^^
+AttributeError: 'PortScannerWindow' object has no attribute 'stop_scan'. Did you mean: 'start_scan'?
+2026-07-29 09:32:52 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-29 09:36:21 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...
+2026-07-29 10:04:17 [INFO] [NetworkSuite]: Inicializando a aplicação Network Diagnostic Suite...

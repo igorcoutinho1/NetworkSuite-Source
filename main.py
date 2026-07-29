@@ -20,6 +20,7 @@ from ui.wifi_window import WifiWindow
 from ui.port_scanner_window import PortScannerWindow  
 from ui.settings_window import SettingsWindow
 from ui.about_window import AboutWindow
+from ui.tcp_path_window import TCPPathWindow
 from PySide6.QtGui import QIcon
 import os
 # main.py
@@ -96,6 +97,7 @@ class MainWindow(QMainWindow):
         self.btn_speedtest = self._create_nav_button("🚀 Speed Test")
         self.btn_wifi = self._create_nav_button("📶 Wi-Fi")
         self.btn_ports = self._create_nav_button("🚪 Portas")
+        self.btn_tcp_path = self._create_nav_button("🛣️ Telnet / TCP Path")
         self.btn_about = self._create_nav_button("ℹ️ Sobre")
         self.btn_settings = self._create_nav_button("⚙ Configurações")
         
@@ -107,6 +109,7 @@ class MainWindow(QMainWindow):
         sidebar_layout.addWidget(self.btn_speedtest)
         sidebar_layout.addWidget(self.btn_wifi)
         sidebar_layout.addWidget(self.btn_ports)
+        sidebar_layout.addWidget(self.btn_tcp_path)
         sidebar_layout.addStretch()  # Empurra as configurações para o rodapé da sidebar de forma limpa
         sidebar_layout.addWidget(self.btn_about)    
         sidebar_layout.addWidget(self.btn_settings)
@@ -128,6 +131,7 @@ class MainWindow(QMainWindow):
         self.speedtest_view = SpeedtestWindow()
         self.wifi_view = WifiWindow()
         self.port_scanner_view = PortScannerWindow()
+        self.tcp_path_view = TCPPathWindow()
         self.about_view = AboutWindow()
         self.settings_view = SettingsWindow()
         
@@ -141,7 +145,8 @@ class MainWindow(QMainWindow):
         self.stacked_widget.addWidget(self.wifi_view)        # Index 6
         self.stacked_widget.addWidget(self.port_scanner_view)# Index 7
         self.stacked_widget.addWidget(self.settings_view) # Index 8
-        self.stacked_widget.addWidget(self.about_view) # Index 9
+        self.stacked_widget.addWidget(self.tcp_path_view)  # Index 9
+        self.stacked_widget.addWidget(self.about_view )# Index 10
 
         # Conexões limpas dos botões com as telas correspondentes
         self.btn_dashboard.clicked.connect(lambda: self.stacked_widget.setCurrentIndex(0))
@@ -153,7 +158,8 @@ class MainWindow(QMainWindow):
         self.btn_wifi.clicked.connect(lambda: self.stacked_widget.setCurrentIndex(6))
         self.btn_ports.clicked.connect(lambda: self.stacked_widget.setCurrentIndex(7))
         self.btn_settings.clicked.connect(lambda: self.stacked_widget.setCurrentIndex(8))
-        self.btn_about.clicked.connect(lambda: self.stacked_widget.setCurrentIndex(9))
+        self.btn_tcp_path.clicked.connect(lambda: self.stacked_widget.setCurrentIndex(9))
+        self.btn_about.clicked.connect(lambda: self.stacked_widget.setCurrentIndex(10))
         
         # 3. Rodapé (Status Bar)
         self.footer = QFrame()

@@ -1,80 +1,125 @@
 # ui/about_window.py
-from PySide6.QtWidgets import (QWidget, QVBoxLayout, QLabel, QFrame, QHBoxLayout)
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QPixmap
-from constants import APP_NAME, APP_VERSION
 import os
+from PySide6.QtWidgets import (QWidget, QVBoxLayout, QLabel, QPushButton, 
+                               QProgressBar, QMessageBox, QHBoxLayout)
+from PySide6.QtCore import Qt
+from workers.update_worker import UpdateCheckerWorker, UpdateDownloaderWorker
 
 class AboutWindow(QWidget):
-    """Tela de informações sobre o aplicativo, versão e créditos."""
     def __init__(self) -> None:
         super().__init__()
+        # AQUI FICA A VERSÃO ATUAL DO SEU APLICATIVO
+        self.current_version = "v1.1.0" 
+        
+        self.checker_worker = None
+        self.downloader_worker = None
+        self.download_url = ""
         self._setup_ui()
 
     def _setup_ui(self) -> None:
         layout = QVBoxLayout(self)
         layout.setContentsMargins(40, 40, 40, 40)
-        
-        # Painel central centralizado
-        panel = QFrame()
-        panel.setStyleSheet("""
-            QFrame { background-color: #1E1E1E; border-radius: 15px; border: 1px solid #333333; }
-        """)
-        panel.setFixedSize(500, 400)
-        panel_layout = QVBoxLayout(panel)
-        panel_layout.setSpacing(15)
-        
-        # 1. Ícone / Logo do app
-        lbl_logo = QLabel()
-        icon_path = os.path.join(os.path.dirname(__file__), "..", "assets", "icons", "app_icon.png")
-        if os.path.exists(icon_path):
-            pixmap = QPixmap(icon_path).scaled(100, 100, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
-            lbl_logo.setPixmap(pixmap)
-        else:
-            lbl_logo.setText("🌐")
-            lbl_logo.setStyleSheet("font-size: 60pt; border: none; background: transparent;")
-        lbl_logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        lbl_logo.setStyleSheet("border: none; background: transparent;")
-        
-        # 2. Título e Versão
-        lbl_title = QLabel(APP_NAME)
-        lbl_title.setStyleSheet("font-size: 24pt; font-weight: bold; color: #FFFFFF; border: none; background: transparent;")
-        lbl_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        
-        lbl_version = QLabel(f"Versão {APP_VERSION}")
-        lbl_version.setStyleSheet("font-size: 12pt; color: #0078D4; font-weight: bold; border: none; background: transparent;")
-        lbl_version.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        
-        # 3. Descrição
-        lbl_desc = QLabel(
-            "O Network Diagnostic Suite é uma ferramenta\n"
-            "projetada para análise avançada de redes, roteamento,\n"
-            "testes de velocidade, escaneamento de portas e diagnósticos Wi-Fi."
-        )
-        lbl_desc.setStyleSheet("font-size: 11pt; color: #CCCCCC; border: none; background: transparent;")
-        lbl_desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        
-        # 4. Créditos / Direitos
-        lbl_credits = QLabel("©  Igor Coutinho. Todos os direitos reservados.")
-        lbl_credits.setStyleSheet("font-size: 10pt; color: #666666; border: none; background: transparent;")
-        lbl_credits.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.setSpacing(20)
 
-        # Montagem do painel
-        panel_layout.addStretch()
-        panel_layout.addWidget(lbl_logo)
-        panel_layout.addWidget(lbl_title)
-        panel_layout.addWidget(lbl_version)
-        panel_layout.addSpacing(20)
-        panel_layout.addWidget(lbl_desc)
-        panel_layout.addStretch()
-        panel_layout.addWidget(lbl_credits)
+        # Título e Logo
+        title = QLabel("Network Diagnostic Suite")
+        title.setStyleSheet("font-size: 24pt; font-weight: bold; color: #FFFFFF;")
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(title)
         
-        # Centralizando o painel na tela inteira
-        main_h_layout = QHBoxLayout()
-        main_h_layout.addStretch()
-        main_h_layout.addWidget(panel)
-        main_h_layout.addStretch()
+        version_lbl = QLabel(f"Versão Atual: {self.current_version}")
+        version_lbl.setStyleSheet("font-size: 14pt; color: #00C851; font-weight: bold;")
+        version_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(version_lbl)
+
+        desc = QLabel("Desenvolvido por Igor Coutinho\n\nUma suíte profissional completa para diagnóstico de infraestrutura de redes, mapeamento de portas e testes de conectividade.")
+        desc.setStyleSheet("color: #AAAAAA; font-size: 11pt;")
+        desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        desc.setWordWrap(True)
+        layout.addWidget(desc)
         
+        layout.addSpacing(20)
+
+        # --- ÁREA DE ATUALIZAÇÃO ---
+        self.btn_check_update = QPushButton("🔄 Verificar Atualizações")
+        self.btn_check_update.setFixedHeight(45)
+        self.btn_check_update.setStyleSheet("font-weight: bold; font-size: 11pt;")
+        self.btn_check_update.clicked.connect(self.check_for_updates)
+        layout.addWidget(self.btn_check_update, alignment=Qt.AlignmentFlag.AlignCenter)
+
+        self.lbl_update_status = QLabel("")
+        self.lbl_update_status.setStyleSheet("color: #E0E0E0;")
+        self.lbl_update_status.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(self.lbl_update_status)
+
+        self.progress_bar = QProgressBar()
+        self.progress_bar.setRange(0, 100)
+        self.progress_bar.setValue(0)
+        self.progress_bar.setFixedHeight(15)
+        self.progress_bar.setVisible(False) # Escondida por padrão
+        layout.addWidget(self.progress_bar)
+
+        self.btn_download = QPushButton("⬇️ Baixar Nova Versão")
+        self.btn_download.setFixedHeight(45)
+        self.btn_download.setStyleSheet("background-color: #007E33; color: white; font-weight: bold;")
+        self.btn_download.setVisible(False)
+        self.btn_download.clicked.connect(self.start_download)
+        layout.addWidget(self.btn_download, alignment=Qt.AlignmentFlag.AlignCenter)
+
         layout.addStretch()
-        layout.addLayout(main_h_layout)
-        layout.addStretch()
+
+    def check_for_updates(self):
+        self.btn_check_update.setEnabled(False)
+        self.lbl_update_status.setText("Consultando servidores do GitHub...")
+        self.lbl_update_status.setStyleSheet("color: #FFBB33;")
+        
+        self.checker_worker = UpdateCheckerWorker(self.current_version)
+        self.checker_worker.update_found.connect(self.on_update_checked)
+        self.checker_worker.error.connect(self.on_update_error)
+        self.checker_worker.start()
+
+    def on_update_checked(self, has_update: bool, latest_version: str, download_url: str):
+        self.btn_check_update.setEnabled(True)
+        
+        if has_update:
+            if not download_url:
+                self.lbl_update_status.setText(f"Versão {latest_version} disponível! (Executável ainda não anexado no GitHub).")
+                self.lbl_update_status.setStyleSheet("color: #FFBB33;")
+                return
+
+            self.download_url = download_url
+            self.lbl_update_status.setText(f"🚀 Nova versão encontrada: {latest_version}!")
+            self.lbl_update_status.setStyleSheet("color: #00C851; font-weight: bold;")
+            self.btn_download.setVisible(True)
+        else:
+            self.lbl_update_status.setText("✅ Você já está usando a versão mais recente.")
+            self.lbl_update_status.setStyleSheet("color: #00C851;")
+
+    def on_update_error(self, message: str):
+        self.btn_check_update.setEnabled(True)
+        self.lbl_update_status.setText("Erro ao conectar com o servidor.")
+        self.lbl_update_status.setStyleSheet("color: #FF4444;")
+        QMessageBox.warning(self, "Erro de Atualização", message)
+
+    def start_download(self):
+        self.btn_download.setEnabled(False)
+        self.btn_check_update.setEnabled(False)
+        self.progress_bar.setVisible(True)
+        self.progress_bar.setValue(0)
+        self.lbl_update_status.setText("Baixando atualização para a sua pasta de Downloads...")
+        
+        # Pega a pasta "Downloads" padrão do usuário do Windows
+        downloads_folder = os.path.join(os.path.expanduser('~'), 'Downloads')
+        save_path = os.path.join(downloads_folder, "NetworkDiagnosticSuite_Update.exe")
+
+        self.downloader_worker = UpdateDownloaderWorker(self.download_url, save_path)
+        self.downloader_worker.progress.connect(self.progress_bar.setValue)
+        self.downloader_worker.finished.connect(self.on_download_finished)
+        self.downloader_worker.error.connect(self.on_update_error)
+        self.downloader_worker.start()
+
+    def on_download_finished(self, save_path: str):
+        self.progress_bar.setVisible(False)
+        self.lbl_update_status.setText("Download concluído com sucesso!")
+        self.lbl_update_status.setStyleSheet("color: #00C851; font-weight: bold;")
+        QMessageBox.information(self, "Atualização Baixada", f"O novo arquivo executável foi salvo em:\n\n{save_path}\n\nFeche o aplicativo atual e abra o novo para atualizar.")
