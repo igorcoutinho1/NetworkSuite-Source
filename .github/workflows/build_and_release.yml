@@ -3,12 +3,12 @@ name: Build and Publish EXE
 on:
   push:
     tags:
-      - 'v*' # O robô só acorda quando você criar uma tag que comece com 'v' (ex: v1.1.0)
+      - 'v*'
 
 jobs:
   build-and-release:
     name: Compilar e Lançar
-    runs-on: windows-latest # O GitHub vai ligar uma máquina virtual com Windows
+    runs-on: windows-latest
 
     steps:
       - name: 📥 Baixar código-fonte
@@ -17,16 +17,16 @@ jobs:
       - name: 🐍 Configurar Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11' # Versão super estável para PyInstaller
+          python-version: '3.11'
 
       - name: 📦 Instalar Dependências
         run: |
           python -m pip install --upgrade pip
-          pip install PySide6 psutil pyqtgraph pyinstaller requests Pillow dnspython
+          pip install PySide6 psutil pyqtgraph pyinstaller requests Pillow dnspython speedtest-cli ping3 scapy pywifi comtypes wmi
 
       - name: 🛠️ Compilar EXE com PyInstaller
         run: |
-          pyinstaller --noconfirm --onefile --windowed --icon="assets/icons/app_icon.png" --name "NetworkDiagnosticSuite" main.py
+          pyinstaller --noconfirm --onefile --windowed --icon="assets/icons/app_icon.png" --add-data "assets;assets" --name "NetworkDiagnosticSuite" main.py
 
       - name: 🚀 Publicar no Repositório Público
         uses: softprops/action-gh-release@v1
@@ -35,5 +35,5 @@ jobs:
           token: ${{ secrets.PUBLIC_REPO_TOKEN }}
           name: Versão ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
-          body: "🚀 Nova atualização disponível!\n\nFaça o download do executável abaixo."
+          body: "🚀 Versão blindada! \n\n* Todas as dependências de rede embarcadas.\n* Correção de diretórios de ícones.\n\nFaça o download do executável abaixo."
           files: dist/NetworkDiagnosticSuite.exe

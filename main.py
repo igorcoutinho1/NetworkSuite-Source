@@ -62,8 +62,17 @@ class MainWindow(QMainWindow):
         self.config = ConfigManager()
         self.setWindowTitle(f"{APP_NAME} v{APP_VERSION}")
         # --- CÓDIGO DO ÍCONE ---
-        icon_path = os.path.join(os.path.dirname(__file__), "assets", "icons", "app_icon.png")
+       # --- CÓDIGO DO ÍCONE (COM BÚSSOLA PARA PYINSTALLER) ---
+        if hasattr(sys, '_MEIPASS'):
+            # Se estiver rodando como .exe, busca na pasta temporária
+            base_path = sys._MEIPASS
+        else:
+            # Se estiver no VSCode, busca na pasta normal
+            base_path = os.path.dirname(__file__)
+            
+        icon_path = os.path.join(base_path, "assets", "icons", "app_icon.png")
         self.setWindowIcon(QIcon(icon_path))
+        # -----------------------
         # -----------------------
         self.resize(1280, 720)
         self.setMinimumSize(1024, 600)
