@@ -22,11 +22,11 @@ jobs:
       - name: 📦 Instalar Dependências
         run: |
           python -m pip install --upgrade pip
-          pip install PySide6 psutil pyqtgraph pyinstaller requests
+          pip install PySide6 psutil pyqtgraph pyinstaller requests Pillow
 
       - name: 🛠️ Compilar EXE com PyInstaller
         run: |
-          pyinstaller --noconfirm --onefile --windowed --app_icon.ico --name "NetworkDiagnosticSuite" main.py
+          pyinstaller --noconfirm --onefile --windowed --icon="assets/icons/app_icon.png" --name "NetworkDiagnosticSuite" main.py
 
       - name: 🚀 Publicar no Repositório Público
         uses: softprops/action-gh-release@v1
