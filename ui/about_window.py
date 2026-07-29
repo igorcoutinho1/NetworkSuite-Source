@@ -9,7 +9,7 @@ class AboutWindow(QWidget):
     def __init__(self) -> None:
         super().__init__()
         # AQUI FICA A VERSÃO ATUAL DO SEU APLICATIVO
-        self.current_version = "v1.2.4"
+        self.current_version = "v1.2.5"
         
         self.checker_worker = None
         self.downloader_worker = None
