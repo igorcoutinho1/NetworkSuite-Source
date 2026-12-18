@@ -1,247 +1,324 @@
-# main.py
-import sys
-import logging
-from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, 
-                               QHBoxLayout, QLabel, QPushButton, QStackedWidget, QFrame)
-from PySide6.QtCore import Qt
-from constants import APP_NAME, APP_VERSION, LOG_FILE
-from config import ConfigManager
-from utils.theme import apply_theme
-from utils.logger import setup_logger
-from ui.splash import SplashScreen
-from ui.dashboard import DashboardWindow
-from workers.ip_worker import NetworkStatusWorker
-from ui.ping_window import PingWindow
-from ui.tracert_window import TracertWindow
-from ui.nslookup_window import NSLookupWindow
-from ui.mtr_window import MTRWindow
-from ui.speedtest_window import SpeedtestWindow
-from ui.wifi_window import WifiWindow
-from ui.port_scanner_window import PortScannerWindow  
-from ui.settings_window import SettingsWindow
-from ui.about_window import AboutWindow
-from ui.tcp_path_window import TCPPathWindow
-from PySide6.QtGui import QIcon
-import os
-# main.py
+# ruff: noqa: E402
+# O modo windowed exige restaurar os streams antes de importar o speedtest-cli.
 import sys
 
-# --- FIX DEFINITIVO PARA O SPEEDTEST COM --noconsole ---
-# Cria um terminal invisível com a propriedade fileno() para enganar a biblioteca
+
 class DummyStream:
+    """O PyInstaller em modo windowed pode omitir os streams do processo."""
+
     def __init__(self, fd):
         self.fd = fd
+
     def write(self, data):
-        pass
+        return len(data)
+
     def read(self, size=-1):
         return ""
+
     def flush(self):
         pass
+
     def fileno(self):
         return self.fd
 
-if sys.stdout is None:
-    sys.stdout = DummyStream(1)
-if sys.stderr is None:
-    sys.stderr = DummyStream(2)
-if sys.stdin is None:
-    sys.stdin = DummyStream(0)
-# -------------------------------------------------------
+    def isatty(self):
+        return False
 
-import logging
-from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, 
-                               QHBoxLayout, QLabel, QPushButton, QStackedWidget, QFrame)
-from PySide6.QtCore import Qt
-from constants import APP_NAME, APP_VERSION, LOG_FILE
-# ... (todo o resto do seu código main.py continua normal a partir daqui) ...
+
+for fd, name in enumerate(("stdin", "stdout", "stderr")):
+    if getattr(sys, name, None) is None:
+        setattr(sys, name, DummyStream(fd))
+
+from PySide6.QtCore import QSize, Qt, QThread, QTimer
+from PySide6.QtGui import QIcon
+from PySide6.QtWidgets import (
+    QApplication,
+    QFrame,
+    QHBoxLayout,
+    QMainWindow,
+    QPushButton,
+    QStackedWidget,
+    QTableWidget,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from config import ConfigManager
+from constants import APP_NAME, APP_VERSION, ASSETS_DIR
+from ui.about_window import AboutWindow
+from ui.dashboard import DashboardWindow
+from ui.mtr_window import MTRWindow
+from ui.nslookup_window import NSLookupWindow
+from ui.ping_window import PingWindow
+from ui.port_scanner_window import PortScannerWindow
+from ui.settings_window import SettingsWindow
+from ui.speedtest_window import SpeedtestWindow
+from ui.splash import SplashScreen
+from ui.tcp_path_window import TCPPathWindow
+from ui.tracert_window import TracertWindow
+from ui.wifi_window import WifiWindow
+from utils.logger import setup_logger
+from utils.theme import apply_theme, icon, label, mono, prepare_table, tone
+from workers.ip_worker import NetworkStatusWorker, TrafficWorker
+
+PAGES = [
+    ("dashboard", "Visão geral", DashboardWindow),
+    ("ping", "Ping", PingWindow),
+    ("tracert", "Traceroute", TracertWindow),
+    ("nslookup", "Consulta DNS", NSLookupWindow),
+    ("mtr", "MTR", MTRWindow),
+    ("speedtest", "Teste de velocidade", SpeedtestWindow),
+    ("wifi", "Wi-Fi", WifiWindow),
+    ("ports", "Portas TCP", PortScannerWindow),
+    ("tcp_path", "Caminho TCP", TCPPathWindow),
+    ("about", "Sobre", AboutWindow),
+    ("settings", "Configurações", SettingsWindow),
+]
+
 
 class MainWindow(QMainWindow):
-    """Janela Principal com Sidebar Compacta, Conteúdo Dinâmico e Rodapé em Tempo Real."""
-    def __init__(self) -> None:
+    def __init__(self, *, monitor=True):
         super().__init__()
         self.config = ConfigManager()
         self.setWindowTitle(f"{APP_NAME} v{APP_VERSION}")
-        # --- CÓDIGO DO ÍCONE ---
-       # --- CÓDIGO DO ÍCONE (COM BÚSSOLA PARA PYINSTALLER) ---
-        if hasattr(sys, '_MEIPASS'):
-            # Se estiver rodando como .exe, busca na pasta temporária
-            base_path = sys._MEIPASS
-        else:
-            # Se estiver no VSCode, busca na pasta normal
-            base_path = os.path.dirname(__file__)
-            
-        icon_path = os.path.join(base_path, "assets", "icons", "app_icon.png")
-        self.setWindowIcon(QIcon(icon_path))
-        # -----------------------
-        # -----------------------
-        self.resize(1280, 720)
+        self.setWindowIcon(QIcon(str(ASSETS_DIR / "icons" / "app_icon.png")))
+        self.resize(1280, 760)
         self.setMinimumSize(1024, 600)
-        
+        self._closing = False
+        self._compact = None
+        self._manual_sidebar = None
+        self._public_ip = ""
+        self._local_ip = ""
         self._setup_ui()
-        self._start_background_workers()
+        if monitor:
+            self._start_background_workers()
 
-    def _setup_ui(self) -> None:
-        central_widget = QWidget()
-        self.setCentralWidget(central_widget)
-        
-        # Layout Principal Horizontal (Sidebar + Lado Direito)
-        main_layout = QHBoxLayout(central_widget)
-        main_layout.setContentsMargins(0, 0, 0, 0)
-        main_layout.setSpacing(0)
-
-        # 1. Barra Lateral (Sidebar corrigida para não ficar espaçada)
+    def _setup_ui(self):
+        central = QWidget()
+        central.setObjectName("root")
+        self.setCentralWidget(central)
+        layout = QHBoxLayout(central)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
         self.sidebar = QFrame()
-        self.sidebar.setFixedWidth(220)
-        self.sidebar.setStyleSheet("background-color: #1A1A1A; border-right: 1px solid #333333;")
-        sidebar_layout = QVBoxLayout(self.sidebar)
-        sidebar_layout.setContentsMargins(8, 12, 8, 12)
-        sidebar_layout.setSpacing(4)  # Espaçamento reduzido e uniforme entre os botões
-
-        # Criação dos Botões do Menu Lateral
-        self.btn_dashboard = self._create_nav_button("📊 Dashboard")
-        self.btn_ping = self._create_nav_button("📡 Ping")
-        self.btn_tracert = self._create_nav_button("🛣 Tracert")
-        self.btn_nslookup = self._create_nav_button("🌐 NSLookup")
-        self.btn_mtr = self._create_nav_button("📈 MTR")
-        self.btn_speedtest = self._create_nav_button("🚀 Speed Test")
-        self.btn_wifi = self._create_nav_button("📶 Wi-Fi")
-        self.btn_ports = self._create_nav_button("🚪 Portas")
-        self.btn_tcp_path = self._create_nav_button("🛣️ Telnet / TCP Path")
-        self.btn_about = self._create_nav_button("ℹ️ Sobre")
-        self.btn_settings = self._create_nav_button("⚙ Configurações")
-        
-        sidebar_layout.addWidget(self.btn_dashboard)
-        sidebar_layout.addWidget(self.btn_ping)
-        sidebar_layout.addWidget(self.btn_tracert)
-        sidebar_layout.addWidget(self.btn_nslookup)
-        sidebar_layout.addWidget(self.btn_mtr)
-        sidebar_layout.addWidget(self.btn_speedtest)
-        sidebar_layout.addWidget(self.btn_wifi)
-        sidebar_layout.addWidget(self.btn_ports)
-        sidebar_layout.addWidget(self.btn_tcp_path)
-        sidebar_layout.addStretch()  # Empurra as configurações para o rodapé da sidebar de forma limpa
-        sidebar_layout.addWidget(self.btn_about)    
-        sidebar_layout.addWidget(self.btn_settings)
-
-        # 2. Lado Direito (Telas + Rodapé)
-        right_panel = QWidget()
-        right_layout = QVBoxLayout(right_panel)
-        right_layout.setContentsMargins(0, 0, 0, 0)
-        right_layout.setSpacing(0)
-
-        # Stacked Widget (Alternar entre as telas sem duplicações)
+        self.sidebar.setObjectName("sidebar")
+        layout.addWidget(self.sidebar)
+        bar = QVBoxLayout(self.sidebar)
+        bar.setContentsMargins(12, 12, 12, 12)
+        bar.setSpacing(4)
+        header = QHBoxLayout()
+        self.logo = label("")
+        self.logo.setPixmap(self.windowIcon().pixmap(28, 28))
+        self.brand = label("Network Suite", "brand")
+        self.toggle = QToolButton()
+        self.toggle.setObjectName("flat")
+        self.toggle.setIcon(icon("toggle"))
+        self.toggle.setFixedSize(32, 32)
+        self.toggle.clicked.connect(self._toggle_sidebar)
+        header.addWidget(self.logo)
+        header.addWidget(self.brand, 1)
+        header.addWidget(self.toggle, 0, Qt.AlignCenter)
+        bar.addLayout(header)
+        bar.addSpacing(16)
         self.stacked_widget = QStackedWidget()
-        
-        self.dashboard_view = DashboardWindow()
-        self.ping_view = PingWindow()
-        self.tracert_view = TracertWindow()
-        self.nslookup_view = NSLookupWindow()
-        self.mtr_view = MTRWindow()
-        self.speedtest_view = SpeedtestWindow()
-        self.wifi_view = WifiWindow()
-        self.port_scanner_view = PortScannerWindow()
-        self.tcp_path_view = TCPPathWindow()
-        self.about_view = AboutWindow()
-        self.settings_view = SettingsWindow()
-        
-        # Adicionando ordenadamente ao StackedWidget
-        self.stacked_widget.addWidget(self.dashboard_view)   # Index 0
-        self.stacked_widget.addWidget(self.ping_view)        # Index 1
-        self.stacked_widget.addWidget(self.tracert_view)     # Index 2
-        self.stacked_widget.addWidget(self.nslookup_view)    # Index 3
-        self.stacked_widget.addWidget(self.mtr_view)         # Index 4
-        self.stacked_widget.addWidget(self.speedtest_view)   # Index 5
-        self.stacked_widget.addWidget(self.wifi_view)        # Index 6
-        self.stacked_widget.addWidget(self.port_scanner_view)# Index 7
-        self.stacked_widget.addWidget(self.settings_view) # Index 8
-        self.stacked_widget.addWidget(self.tcp_path_view)  # Index 9
-        self.stacked_widget.addWidget(self.about_view )# Index 10
-
-        # Conexões limpas dos botões com as telas correspondentes
-        self.btn_dashboard.clicked.connect(lambda: self.stacked_widget.setCurrentIndex(0))
-        self.btn_ping.clicked.connect(lambda: self.stacked_widget.setCurrentIndex(1))
-        self.btn_tracert.clicked.connect(lambda: self.stacked_widget.setCurrentIndex(2))
-        self.btn_nslookup.clicked.connect(lambda: self.stacked_widget.setCurrentIndex(3))
-        self.btn_mtr.clicked.connect(lambda: self.stacked_widget.setCurrentIndex(4))
-        self.btn_speedtest.clicked.connect(lambda: self.stacked_widget.setCurrentIndex(5))
-        self.btn_wifi.clicked.connect(lambda: self.stacked_widget.setCurrentIndex(6))
-        self.btn_ports.clicked.connect(lambda: self.stacked_widget.setCurrentIndex(7))
-        self.btn_settings.clicked.connect(lambda: self.stacked_widget.setCurrentIndex(8))
-        self.btn_tcp_path.clicked.connect(lambda: self.stacked_widget.setCurrentIndex(9))
-        self.btn_about.clicked.connect(lambda: self.stacked_widget.setCurrentIndex(10))
-        
-        # 3. Rodapé (Status Bar)
+        self.buttons = []
+        for key, title, ctor in PAGES:
+            if key == "about":
+                bar.addStretch()
+            if key in ("ping", "about"):
+                divider = QFrame()
+                divider.setObjectName("divider")
+                divider.setFixedHeight(1)
+                bar.addSpacing(4)
+                bar.addWidget(divider)
+                bar.addSpacing(4)
+            page = ctor()
+            setattr(self, ("port_scanner" if key == "ports" else key) + "_view", page)
+            self.stacked_widget.addWidget(page)
+            btn = QPushButton()
+            btn.setObjectName("nav")
+            btn.setAccessibleName(title)
+            btn.setIcon(icon(key))
+            btn.setIconSize(QSize(18, 18))
+            btn.setCheckable(True)
+            btn.setAutoExclusive(True)
+            btn.setCursor(Qt.PointingHandCursor)
+            btn.clicked.connect(
+                lambda checked=False, view=page: self.stacked_widget.setCurrentWidget(view)
+            )
+            setattr(self, "btn_" + key, btn)
+            self.buttons.append(btn)
+            bar.addWidget(btn)
+            for table in page.findChildren(QTableWidget):
+                prepare_table(table)
+            for attr in ("btn_start", "btn_refresh", "btn_check_update", "btn_save"):
+                if hasattr(page, attr):
+                    getattr(page, attr).setProperty("primary", True)
+        self.btn_dashboard.setChecked(True)
+        self._set_compact(self.width() < 1160)
+        right = QVBoxLayout()
+        right.setSpacing(0)
+        right.addWidget(self.stacked_widget, 1)
         self.footer = QFrame()
-        self.footer.setFixedHeight(35)
-        self.footer.setStyleSheet("background-color: #0078D4; color: white;")
-        footer_layout = QHBoxLayout(self.footer)
-        footer_layout.setContentsMargins(10, 0, 10, 0)
-        
-        self.lbl_status = QLabel("Status: Iniciando...")
-        self.lbl_ip_local = QLabel("IP Local: Buscando...")
-        self.lbl_ip_publico = QLabel("IP Público: Buscando...")
-        
-        footer_layout.addWidget(self.lbl_status)
-        footer_layout.addStretch()
-        footer_layout.addWidget(self.lbl_ip_local)
-        footer_layout.addStretch()
-        footer_layout.addWidget(self.lbl_ip_publico)
+        self.footer.setObjectName("footer")
+        row = QHBoxLayout(self.footer)
+        row.setContentsMargins(20, 4, 16, 4)
+        row.setSpacing(12)
+        self.lbl_status = label("Verificando rede")
+        self.lbl_ip_local = mono(label("IP local   —"))
+        self.lbl_ip_publico = mono(label("IP público   Oculto"))
+        self.eye = QToolButton()
+        self.eye.setObjectName("flat")
+        self.eye.setFixedSize(28, 28)
+        self.eye.setCheckable(True)
+        self.eye.setVisible(self.config.get("lookup_public_ip"))
+        self.eye.setChecked(self.config.get("show_public_ip"))
+        self.eye.toggled.connect(self._display_address)
+        row.addWidget(self.lbl_status)
+        row.addStretch()
+        row.addWidget(self.lbl_ip_local)
+        row.addSpacing(12)
+        row.addWidget(self.lbl_ip_publico)
+        row.addWidget(self.eye)
+        self._display_address()
+        right.addWidget(self.footer)
+        layout.addLayout(right, 1)
+        self.settings_view.saved.connect(self._settings_changed)
 
-        right_layout.addWidget(self.stacked_widget)
-        right_layout.addWidget(self.footer)
+    def _toggle_sidebar(self):
+        self._manual_sidebar = not self._compact
+        self._set_compact(self._manual_sidebar)
 
-        main_layout.addWidget(self.sidebar)
-        main_layout.addWidget(right_panel)
+    def _set_compact(self, value):
+        if value == self._compact:
+            return
+        self._compact = value
+        self.sidebar.setFixedWidth(68 if value else 224)
+        self.logo.setVisible(not value)
+        self.brand.setVisible(not value)
+        action = "Expandir menu" if value else "Recolher menu"
+        self.toggle.setToolTip(action)
+        self.toggle.setAccessibleName(action)
+        for btn in self.buttons:
+            btn.setProperty("compact", value)
+            btn.setText("" if value else "  " + btn.accessibleName())
+            btn.setToolTip(btn.accessibleName() if value else "")
+            btn.style().unpolish(btn)
+            btn.style().polish(btn)
 
-    def _create_nav_button(self, text: str) -> QPushButton:
-        """Cria e estiliza botões compactos para a barra lateral."""
-        btn = QPushButton(text)
-        btn.setFixedHeight(36)
-        btn.setStyleSheet("""
-            QPushButton {
-                text-align: left; padding-left: 12px; border: none; font-size: 10pt; background: transparent; color: #CCCCCC;
-            }
-            QPushButton:hover { background-color: #333333; border-radius: 5px; color: #FFFFFF; }
-            QPushButton:checked { background-color: #0078D4; border-radius: 5px; color: #FFFFFF; font-weight: bold; }
-        """)
-        btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn.setCheckable(True)
-        btn.setAutoExclusive(True)
-        return btn
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "buttons") and self._manual_sidebar is None:
+            self._set_compact(self.width() < 1160)
 
-    def _start_background_workers(self) -> None:
-        self.net_worker = NetworkStatusWorker(interval=30)
+    def _settings_changed(self):
+        if not self.config.get("lookup_public_ip"):
+            self._public_ip = ""
+        self._display_address()
+        self.eye.setVisible(self.config.get("lookup_public_ip"))
+        self.eye.setChecked(self.config.get("show_public_ip"))
+        self.net_worker.configure(
+            self.config.get("refresh_interval"), self.config.get("lookup_public_ip")
+        )
+
+    def _start_background_workers(self):
+        self.net_worker = NetworkStatusWorker(
+            interval=self.config.get("refresh_interval"), enabled=self.config.get("lookup_public_ip")
+        )
         self.net_worker.data_updated.connect(self._update_footer)
+        self.traffic = TrafficWorker()
+        self.traffic.sample.connect(self._traffic_sample)
+        self.traffic.start()
         self.net_worker.start()
 
-    def _update_footer(self, data: dict) -> None:
-        self.lbl_status.setText(f"Status: {data.get('status')}")
-        self.lbl_ip_local.setText(f"IP Local: {data.get('local_ip')}")
-        self.lbl_ip_publico.setText(f"IP Público: {data.get('public_ip')}")
+    def _traffic_sample(self, sample):
+        new_ip = sample["ip"]
+        if self._local_ip != new_ip:
+            self._local_ip = new_ip
+            self._public_ip = ""
+            self.net_worker.configure(
+                self.config.get("refresh_interval"), self.config.get("lookup_public_ip")
+            )
+        self.dashboard_view.on_traffic(sample)
+        self._display_address()
 
-    def closeEvent(self, event) -> None:
-        if hasattr(self, 'net_worker'):
-            self.net_worker.stop()
+    def _update_footer(self, data):
+        if not self.config.get("lookup_public_ip"):
+            return
+        self._public_ip = data.get("public_ip", "")
+        self._display_address()
+
+    def _display_address(self):
+        show = self.eye.isChecked()
+
+        action = "Ocultar IP público" if show else "Mostrar IP público"
+        if self.eye.toolTip() != action:
+            self.eye.setIcon(icon("hide" if show else "show"))
+            self.eye.setToolTip(action)
+            self.eye.setAccessibleName(action)
+        self.lbl_ip_local.setText("IP local   " + (self._local_ip or "—"))
+        self.lbl_ip_publico.setText(
+            "IP público   " + ((self._public_ip or "Indisponível") if show else "Oculto")
+        )
+        if not self.config.get("lookup_public_ip"):
+            self.lbl_ip_publico.setText("IP público   Consulta desativada")
+        text = "Online" if self._public_ip else ("Rede local" if self._local_ip else "Sem rota IPv4")
+        if self.lbl_status.text() != text:
+            self.lbl_status.setText(text)
+            tone(self.lbl_status, "good" if self._public_ip else "secondary")
+
+    def closeEvent(self, event):
+        workers = [getattr(self, key, None) for key in ("net_worker", "traffic")]
+        for index in range(self.stacked_widget.count()):
+            page = self.stacked_widget.widget(index)
+            workers.extend(
+                getattr(page, key, None) for key in ("worker", "checker_worker", "downloader_worker")
+            )
+        active = [w for w in workers if isinstance(w, QThread) and w.isRunning()]
+        if active:
+            event.ignore()
+            if not self._closing:
+                self._closing = True
+                self.setEnabled(False)
+                self.lbl_status.setText("Encerrando tarefas…")
+                for worker in active:
+                    worker.requestInterruption()
+                    if hasattr(worker, "stop"):
+                        worker.stop()
+            QTimer.singleShot(80, self.close)
+            return
         event.accept()
 
-def main() -> None:
-    logger = setup_logger("NetworkSuite", "main.log", level=logging.INFO)
-    logger.info("Inicializando a aplicação Network Diagnostic Suite...")
 
+def main():
+    app = QApplication(sys.argv)
+    app.setApplicationName(APP_NAME)
+    app.setApplicationVersion(APP_VERSION)
+    smoke = "--verificar-inicio" in sys.argv
+    logger = setup_logger("NetworkSuite", "main.log")
+    apply_theme(app)
+    app.setWindowIcon(QIcon(str(ASSETS_DIR / "icons" / "app_icon.png")))
+    splash = SplashScreen()
+    splash.show()
+    app.processEvents()
     try:
-        app = QApplication(sys.argv)
-        apply_theme(app)
-        
-        main_window = MainWindow()
-        main_window.btn_dashboard.setChecked(True)
-        
-        splash = SplashScreen()
-        splash.finished.connect(main_window.show)
-        splash.start_loading()
-        
-        sys.exit(app.exec())
-    except Exception as e:
-        logger.critical(f"Erro fatal ao iniciar a aplicação: {e}", exc_info=True)
+        window = MainWindow(monitor=not smoke)
+    except Exception:
+        logger.exception("Falha ao iniciar o aplicativo")
+        raise
+    window.show()
+    splash.close()
+    if smoke:
+        # Exercita o carregamento do pacote e o loop do Qt sem iniciar consultas externas.
+        valid = (
+            window.stacked_widget.count() == len(PAGES)
+            and not window.windowIcon().pixmap(24, 24).isNull()
+            and bool(app.styleSheet())
+        )
+        QTimer.singleShot(100, lambda: app.exit(0 if valid else 1))
+    return app.exec()
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

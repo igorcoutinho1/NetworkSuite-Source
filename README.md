@@ -1,35 +1,70 @@
-# 🌐 Network Diagnostic Suite v1.0.0
+# Network Diagnostic Suite
 
-O **Network Diagnostic Suite** é uma ferramenta profissional, portátil e completa para análise avançada de redes, monitoramento de conectividade, testes de desempenho e diagnósticos de hardware Wi-Fi.
+Aplicativo de diagnóstico de redes para Windows, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.4.0 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
 
-Desenvolvido para profissionais de TI e entusiastas, o aplicativo centraliza as principais ferramentas de rede em uma interface gráfica moderna e intuitiva, sem a necessidade de usar o terminal de comandos.
+## Antes de testar
 
-## 🚀 Principais Recursos
+Se você usa um clone antigo, guarde uma cópia particular do histórico, das preferências e dos relatórios antes de trocar de branch. Esta versão cria um perfil separado e não importa dados antigos automaticamente. A alternativa mais simples é descompactar o código da versão de teste em uma pasta nova.
 
-*   **📊 Dashboard em Tempo Real:** Monitoramento do consumo de CPU, RAM e identificação instantânea dos IPs local e público, com gráficos dinâmicos.
-*   **📡 Ping ICMP Avançado:** Teste de latência contínuo com gráficos em tempo real e cálculo de perda de pacotes.
-*   **🛣️ Traceroute & MTR:** Mapeamento completo de rotas e saltos até o destino, unindo o Tracert tradicional com a análise contínua do MTR.
-*   **🌐 NSLookup:** Consulta e resolução de DNS rápida e eficiente.
-*   **🚀 Speed Test Integrado:** Teste de velocidade de Download, Upload e Ping direto dos melhores servidores, ignorando limitações de terminal.
-*   **📶 Diagnóstico de Wi-Fi:** Leitura profunda da interface de rede sem fio, exibindo IP, qualidade de sinal via ícone vetorial, canais e frequências.
-*   **🚪 Port Scanner:** Varredura de portas TCP rápidas (unitárias ou em massa) para checagem de regras de Firewall e serviços ativos.
-*   **💾 Sistema de Exportação:** Salve os resultados de qualquer tela em `TXT`, `CSV` ou relatórios formatados em `PDF`.
+O executável pode ser aberto sem instalar Python. Para executar o código-fonte no PowerShell, use Python 3.11 e abra a pasta que contém `main.py`.
 
-## 🛠️ Como Usar (Instalação)
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe main.py
+```
 
-Este software é **100% Portátil (Standalone)**. Não é necessário instalar o Python ou configurar dependências na sua máquina.
+## Diagnósticos
 
-1. Acesse a aba **[Releases](../../releases)** ao lado direito desta página.
-2. Baixe a versão mais recente do arquivo `Network Diagnostic Suite.exe`.
-3. Salve em qualquer pasta do seu computador ou Pen Drive.
-4. Clique duas vezes no executável para abrir e usar!
+- **Visão geral** acompanha o tráfego recebido e enviado pela interface da rota IPv4 ativa. Os gráficos cobrem os últimos 60 segundos. O volume inclui os demais programas abertos na máquina.
+- **Ping, Traceroute, DNS e MTR** mostram respostas, tempos e perdas. Uma ausência de resposta intermediária pode ocorrer mesmo quando o destino final responde.
+- **Teste de velocidade** mede as transferências em Mbps e mostra o servidor, a latência ICMP, o jitter e a perda. O teste pode consumir muitos dados.
+- **Wi-Fi** usa o serviço WLAN do Windows. Confira a permissão de localização do sistema se o Windows restringir a consulta.
+- **Portas TCP e Caminho TCP** destinam-se a redes onde você tem autorização para fazer diagnósticos. O Windows pode exigir privilégios adicionais no Caminho TCP. Um tempo esgotado isolado não determina a causa.
+- As telas com **Exportar** oferecem TXT, CSV e PDF. Confira os dados da rede antes de compartilhar um arquivo.
 
-*(Nota: Como o executável não possui assinatura digital de desenvolvedor corporativo, o Windows Defender pode exibir um alerta de "Software Desconhecido" no primeiro uso. Basta clicar em "Mais informações" e "Executar assim mesmo").*
+## Como comparar com o Speedtest.net
 
-## 👨‍💻 Desenvolvedor
+1. Use o mesmo computador e a mesma interface. Pause sincronizações, downloads e outros testes. Mantenha a mesma configuração de VPN durante todas as rodadas.
+2. No [Speedtest.net](https://www.speedtest.net/pt), anote o provedor do servidor, a cidade e, se disponível, o ID. Na suíte, clique em **Buscar servidores**, digite a cidade, o provedor ou o ID e selecione uma sugestão.
+3. Alterne três testes em cada ferramenta, um por vez. Anote o horário, a interface, o servidor e os dois valores em Mbps. Para cada direção e ferramenta, ordene as três medidas e compare o valor central. Se os servidores forem diferentes, registre essa limitação.
+4. Se uma etapa falhar, tente outro servidor HTTPS. Um teste parcial não entra no histórico. A tela identifica o resultado anterior quando ele existir na sessão.
 
-Desenvolvido por **Igor Coutinho** © 2026. Todos os direitos reservados.
+A lista é filtrada pelo país estimado a partir do IP. Na seleção automática, o aplicativo compara até cinco servidores próximos usando a mediana de pelo menos duas respostas entre três tentativas. Se nenhum atingir esse mínimo, usa o mais próximo da localização estimada. A localização da saída da operadora pode diferir da cidade do usuário.
 
-Conecte-se comigo e acompanhe meus outros projetos:
-*   **LinkedIn:** [linkedin.com/in/igorhcoutinho](https://www.linkedin.com/in/igorhcoutinho/)
-*   **GitHub:** [github.com/igorcoutinho1](https://github.com/igorcoutinho1)
+O motor é o [speedtest-cli 2.1.3](https://github.com/sivel/speedtest-cli#inconsistency). Os servidores disponíveis, o protocolo e o paralelismo podem diferir do teste no navegador. A suíte usa a quantidade de conexões indicada pelo motor, limitada a 16 por fase. O jitter exibido é a média das diferenças absolutas entre respostas ICMP consecutivas. O sinal “—” indica ausência de amostras suficientes. Não aplique fatores de correção para igualar medições.
+
+## Privacidade e atualizações
+
+- O histórico, os logs e as preferências ficam no perfil do usuário, em `NetworkDiagnosticSuite` dentro do diretório de dados do sistema. No Windows, normalmente fica em `%LOCALAPPDATA%\NetworkDiagnosticSuite`. A pasta de relatórios pode ser alterada nas configurações.
+- O histórico novo armazena data, servidor, métricas e versão. IP, coordenadas e provedor do usuário ficam fora do banco. Os arquivos locais não têm criptografia própria.
+- O IP público começa oculto. Por padrão, o aplicativo consulta o ipify a cada 30 segundos e ao trocar de rede. Para impedir essas consultas, desmarque **Consultar o IP público no serviço ipify** e salve.
+- Buscar servidores ou iniciar o teste de velocidade faz consultas externas de localização aproximada por IP (ipinfo.io ou ipwho.is) e ao serviço de medição. Esses serviços recebem o IP da conexão mesmo com o rodapé oculto.
+- A opção **Sobre → Verificar atualizações** consulta a publicação estável no GitHub. O download exige o nome esperado, a origem permitida, o tamanho e o SHA-256 informados na publicação. A verificação usa os metadados da mesma origem e não substitui uma assinatura independente. O aplicativo não inicia o executável recebido.
+
+## Verificar e compilar
+
+Os testes usam diretório temporário, respostas simuladas de rede e a biblioteca de medição instalada. O comando de inicialização verifica as telas, o tema e o ícone sem iniciar os monitores de rede.
+
+```powershell
+.\.venv\Scripts\python.exe tests\verificar_suite.py .
+.\.venv\Scripts\python.exe main.py --verificar-inicio
+```
+
+Para testar o pacote no Windows, ative o ambiente virtual e execute o script de homologação.
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+python -m pip install pyinstaller Pillow
+.\scripts\validar-windows.ps1
+```
+
+O script usa o comando de empacotamento abaixo e testa a abertura do resultado.
+
+```powershell
+pyinstaller --noconfirm --onefile --windowed --icon="assets/icons/app_icon.png" --add-data "assets;assets" --name "NetworkDiagnosticSuite" main.py
+```
+
+A versão exibida na janela, na abertura e em Sobre vem de `APP_VERSION` em `constants.py`. Antes de uma publicação, confira também `version.txt` e a tag. O fluxo de publicação existente é reservado às tags `v*`.
+
+Consulte os [critérios de homologação](ROADMAP.md) antes de promover uma versão.

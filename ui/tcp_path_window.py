@@ -1,9 +1,20 @@
-# ui/tcp_path_window.py
-from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, 
-                               QLabel, QLineEdit, QPushButton, 
-                               QTableWidget, QTableWidgetItem, QHeaderView, QMessageBox)
-from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import (
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QLineEdit,
+    QMessageBox,
+    QPushButton,
+    QTableWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
+
+from utils.theme import AMBER, MINT, RED, label, tone
 from workers.tcp_path_worker import TCPPathWorker
+
 
 class TCPPathWindow(QWidget):
     def __init__(self) -> None:
@@ -13,45 +24,39 @@ class TCPPathWindow(QWidget):
 
     def _setup_ui(self) -> None:
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(30, 30, 30, 30)
-        layout.setSpacing(15)
+        layout.setContentsMargins(24, 20, 24, 20)
+        layout.setSpacing(12)
+        layout.addWidget(label("Caminho TCP", "title"))
 
-        title = QLabel("🛣️ Analisador de Rota TCP (Telnet Trace)")
-        title.setStyleSheet("font-size: 18pt; font-weight: bold; color: #FFFFFF;")
-        layout.addWidget(title)
-        
-        desc = QLabel("Descubra exatamente em qual salto (roteador/firewall) uma porta específica está sendo bloqueada no caminho.")
-        desc.setStyleSheet("color: #AAAAAA; font-size: 10pt;")
+        desc = QLabel("O tempo de espera esgotado em um salto não confirma bloqueio de firewall.")
+        desc.setObjectName("secondary")
+        desc.setWordWrap(True)
         layout.addWidget(desc)
 
         form_layout = QHBoxLayout()
         self.input_ip = QLineEdit()
         self.input_ip.setPlaceholderText("IP ou Domínio (Ex: google.com)")
-        self.input_ip.setFixedHeight(40)
         form_layout.addWidget(self.input_ip, stretch=2)
 
         self.input_port = QLineEdit()
         self.input_port.setPlaceholderText("Porta (Ex: 443)")
-        self.input_port.setFixedHeight(40)
         form_layout.addWidget(self.input_port, stretch=1)
         layout.addLayout(form_layout)
 
         btn_layout = QHBoxLayout()
-        self.btn_start = QPushButton("▶ Iniciar Rastreamento TCP")
-        self.btn_start.setFixedHeight(45)
+        self.btn_start = QPushButton("Iniciar")
         self.btn_start.clicked.connect(self.start_trace)
-        
-        self.btn_stop = QPushButton("⏹ Parar")
-        self.btn_stop.setFixedHeight(45)
+
+        self.btn_stop = QPushButton("Parar")
         self.btn_stop.setEnabled(False)
         self.btn_stop.clicked.connect(self.stop_trace)
-        
+
         btn_layout.addWidget(self.btn_start)
         btn_layout.addWidget(self.btn_stop)
         layout.addLayout(btn_layout)
 
-        self.lbl_status = QLabel("Pronto para mapear o caminho.")
-        self.lbl_status.setStyleSheet("color: #E0E0E0;")
+        self.lbl_status = label("Pronto para mapear o caminho.")
+        tone(self.lbl_status, "secondary")
         layout.addWidget(self.lbl_status)
 
         self.table = QTableWidget(0, 3)
@@ -67,27 +72,27 @@ class TCPPathWindow(QWidget):
 
         if not target_ip:
             self.lbl_status.setText("Erro: Preencha o IP ou Domínio de destino.")
-            self.lbl_status.setStyleSheet("color: #FF4444; font-weight: bold;")
+            tone(self.lbl_status, "error")
             return
-            
-        # --- REABILITADO: AUTO-PORTA NO TELNET ---
+
         if not target_port_str:
             target_port_str = "443"  # Assume HTTPS como teste de rota padrão
             self.input_port.setText(target_port_str)
-        # -----------------------------------------
-            
+
         try:
             target_port = int(target_port_str)
+            if not 1 <= target_port <= 65535:
+                raise ValueError
         except ValueError:
-            self.lbl_status.setText("Erro: A porta deve ser um número inteiro.")
-            self.lbl_status.setStyleSheet("color: #FF4444; font-weight: bold;")
+            self.lbl_status.setText("Informe uma porta entre 1 e 65535.")
+            tone(self.lbl_status, "error")
             return
 
         self.table.setRowCount(0)
         self.btn_start.setEnabled(False)
         self.btn_stop.setEnabled(True)
         self.lbl_status.setText(f"Rastreando rota TCP para {target_ip} na porta {target_port}...")
-        self.lbl_status.setStyleSheet("color: #FFBB33;")
+        tone(self.lbl_status, "warning")
 
         self.worker = TCPPathWorker(target_ip, target_port)
         self.worker.progress.connect(self.add_hop_result)
@@ -99,34 +104,34 @@ class TCPPathWindow(QWidget):
         if self.worker and self.worker.isRunning():
             self.worker.stop()
             self.lbl_status.setText("Rastreamento cancelado pelo usuário.")
-            self.lbl_status.setStyleSheet("color: #FFBB33;")
+            tone(self.lbl_status, "warning")
 
     def add_hop_result(self, ttl: int, ip: str, status: str) -> None:
         row = self.table.rowCount()
         self.table.insertRow(row)
-        
+
         self.table.setItem(row, 0, QTableWidgetItem(f"Salto {ttl}"))
         self.table.setItem(row, 1, QTableWidgetItem(ip))
-        
+
         item_status = QTableWidgetItem(status)
         if "Aberta" in status:
-            item_status.setForeground(Qt.GlobalColor.green)
+            item_status.setForeground(QColor(MINT))
         elif "Fechada" in status or "Erro" in status or "Bloqueio" in status:
-            item_status.setForeground(Qt.GlobalColor.red)
+            item_status.setForeground(QColor(RED))
         else:
-            item_status.setForeground(Qt.GlobalColor.yellow)
-            
+            item_status.setForeground(QColor(AMBER))
+
         self.table.setItem(row, 2, item_status)
         self.table.scrollToBottom()
 
     def show_error(self, message: str) -> None:
         QMessageBox.critical(self, "Erro de Execução", message)
         self.lbl_status.setText("Erro de permissão ou conexão.")
-        self.lbl_status.setStyleSheet("color: #FF4444;")
+        tone(self.lbl_status, "error")
 
     def on_trace_finished(self) -> None:
         self.btn_start.setEnabled(True)
         self.btn_stop.setEnabled(False)
         if "Rastreando" in self.lbl_status.text():
             self.lbl_status.setText("Rastreamento concluído.")
-            self.lbl_status.setStyleSheet("color: #00C851; font-weight: bold;")
+            tone(self.lbl_status, "good")

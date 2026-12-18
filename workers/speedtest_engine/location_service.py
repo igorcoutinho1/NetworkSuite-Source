@@ -1,68 +1,46 @@
-# workers/speedtest_engine/location_service.py
 import requests
-import logging
-from typing import Optional
-from .models import LocationInfo
+
 from .constants import LOCATION_APIS, TIMEOUT_SEC
+from .models import LocationInfo
+
 
 class LocationService:
-    """
-    Serviço robusto para descoberta de Geolocalização, IP e ASN.
-    Possui sistema de fallback para evitar que o software trave caso uma API caia.
-    """
-    def __init__(self) -> None:
-        self.logger = logging.getLogger("SpeedTest.Location")
-
-    def get_location(self) -> LocationInfo:
-        """Tenta obter a localização iterando pelas APIs cadastradas."""
-        for api_url in LOCATION_APIS:
+    def get_location(self):
+        for url in LOCATION_APIS:
             try:
-                self.logger.info(f"Tentando obter localização via: {api_url}")
-                response = requests.get(api_url, timeout=TIMEOUT_SEC)
-                response.raise_for_status()
-                data = response.json()
-                
-                parsed_data = self._parse_location_data(api_url, data)
-                if parsed_data:
-                    self.logger.info(f"Localização obtida com sucesso via {api_url}")
-                    return parsed_data
-                    
-            except requests.RequestException as e:
-                self.logger.warning(f"Falha na API de localização ({api_url}): {e}")
+                response = requests.get(url, timeout=TIMEOUT_SEC, allow_redirects=False)
+                if response.status_code == 200:
+                    data = self._parse_location_data(url, response.json())
+                    if data:
+                        return data
+            except (requests.RequestException, ValueError):
                 continue
-                
-        self.logger.error("Todas as APIs de localização falharam.")
-        raise ConnectionError("Não foi possível determinar a conexão de internet ou IP Público.")
+        raise ConnectionError("Não foi possível estimar a região da conexão.")
 
-    def _parse_location_data(self, source: str, data: dict) -> Optional[LocationInfo]:
-        """Normaliza os diferentes formatos de JSON das APIs para a Dataclass padronizada."""
-        try:
-            if "ip-api" in source:
-                return LocationInfo(
-                    ip=data.get("query", ""),
-                    isp=data.get("isp", ""),
-                    asn=data.get("as", ""),
-                    city=data.get("city", ""),
-                    region=data.get("regionName", ""),
-                    country=data.get("country", ""),
-                    lat=float(data.get("lat", 0.0)),
-                    lon=float(data.get("lon", 0.0)),
-                    timezone=data.get("timezone", "")
-                )
-            elif "ipinfo" in source:
-                loc = data.get("loc", "0.0,0.0").split(",")
-                return LocationInfo(
-                    ip=data.get("ip", ""),
-                    isp=data.get("org", ""), # Em ipinfo o ISP vem no campo org
-                    asn=data.get("org", "").split(" ")[0] if data.get("org") else "",
-                    city=data.get("city", ""),
-                    region=data.get("region", ""),
-                    country=data.get("country", ""),
-                    lat=float(loc[0]) if len(loc) == 2 else 0.0,
-                    lon=float(loc[1]) if len(loc) == 2 else 0.0,
-                    timezone=data.get("timezone", "")
-                )
-        except Exception as e:
-            self.logger.error(f"Erro ao fazer parsing dos dados da API {source}: {e}")
+    def _parse_location_data(self, source, data):
+        if not isinstance(data, dict) or data.get("success") is False:
             return None
-        return None
+        try:
+            if "ipinfo" in source:
+                lat, lon = map(float, data["loc"].split(","))
+                isp = data.get("org", "")
+                country = data["country"]
+            else:
+                lat, lon = float(data["latitude"]), float(data["longitude"])
+                isp = (data.get("connection") or {}).get("isp", "")
+                country = data["country_code"]
+            if not -90 <= lat <= 90 or not -180 <= lon <= 180 or not country:
+                return None
+            return LocationInfo(
+                "",
+                str(isp or "Indisponível"),
+                "",
+                str(data.get("city", "")),
+                str(data.get("region", "")),
+                str(country),
+                lat,
+                lon,
+                "",
+            )
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return None

@@ -1,11 +1,14 @@
 # workers/network_info_worker.py
 import socket
+
 import psutil
 import requests
 from PySide6.QtCore import QThread, Signal
 
+
 class NetworkInfoWorker(QThread):
     """Worker para coletar dados básicos da rede sem travar a interface."""
+
     info_gathered = Signal(dict)
     error = Signal(str)
 
@@ -15,7 +18,7 @@ class NetworkInfoWorker(QThread):
                 "local_ip": "Desconhecido",
                 "public_ip": "Buscando...",
                 "mac_address": "Desconhecido",
-                "interface": "Desconhecida"
+                "interface": "Desconhecida",
             }
 
             # 1. Obter Interface Ativa e IP Local
@@ -27,9 +30,9 @@ class NetworkInfoWorker(QThread):
             # 2. Obter MAC Address e Nome da Interface através do psutil
             interfaces = psutil.net_if_addrs()
             stats = psutil.net_if_stats()
-            
+
             for interface_name, addrs in interfaces.items():
-                if stats[interface_name].isup: # Verifica se a placa está ligada
+                if stats[interface_name].isup:  # Verifica se a placa está ligada
                     for addr in addrs:
                         if addr.address == info["local_ip"]:
                             info["interface"] = interface_name
@@ -44,7 +47,7 @@ class NetworkInfoWorker(QThread):
                 resp = requests.get("https://api.myip.com", timeout=3)
                 if resp.status_code == 200:
                     info["public_ip"] = resp.json().get("ip", "Desconhecido")
-            except:
+            except (requests.RequestException, ValueError, AttributeError):
                 info["public_ip"] = "Inacessível (Sem Internet?)"
 
             self.info_gathered.emit(info)

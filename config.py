@@ -1,60 +1,59 @@
-# config.py
 import json
 import logging
-from typing import Any, Dict
 from pathlib import Path
+
+from PySide6.QtCore import QIODevice, QSaveFile
+
 from constants import CONFIG_FILE, REPORTS_DIR
 
+
 class ConfigManager:
-    """
-    Gerenciador de configurações da aplicação.
-    Implementa um padrão Singleton para acesso global.
-    """
+    """Preferências comuns às telas com gravação atômica por usuário."""
+
     _instance = None
 
     def __new__(cls):
         if cls._instance is None:
-            cls._instance = super(ConfigManager, cls).__new__(cls)
-            cls._instance._initialize()
+            obj = super().__new__(cls)
+            obj.config = {
+                "refresh_interval": 30,
+                "export_path": str(REPORTS_DIR),
+                "show_public_ip": False,
+                "lookup_public_ip": True,
+            }
+            obj.load()
+            cls._instance = obj
         return cls._instance
 
-    def _initialize(self) -> None:
-        self.default_config: Dict[str, Any] = {
-            "theme": "dark",
-            "language": "pt_BR",
-            "update_interval": 30,
-            "export_path": str(REPORTS_DIR),
-            "dns_server": "8.8.8.8",
-            "speedtest_server": "auto"
-        }
-        self.config = self.default_config.copy()
-        self.load()
-
-    def load(self) -> None:
-        """Carrega as configurações do arquivo JSON."""
-        if CONFIG_FILE.exists():
-            try:
-                with open(CONFIG_FILE, 'r', encoding='utf-8') as f:
-                    user_config = json.load(f)
-                    self.config.update(user_config)
-            except Exception as e:
-                logging.error(f"Erro ao carregar configurações: {e}")
-        else:
-            self.save() # Cria o arquivo com padrões se não existir
-
-    def save(self) -> None:
-        """Salva as configurações atuais no arquivo JSON."""
+    def load(self):
+        if not CONFIG_FILE.is_file():
+            return
         try:
-            with open(CONFIG_FILE, 'w', encoding='utf-8') as f:
-                json.dump(self.config, f, indent=4)
-        except Exception as e:
-            logging.error(f"Erro ao salvar configurações: {e}")
+            data = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                raise TypeError("Formato inválido")
+            self.config["refresh_interval"] = max(
+                10, min(300, int(data.get("refresh_interval", data.get("update_interval", 30))))
+            )
+            path = data.get("export_path")
+            if isinstance(path, str) and Path(path).is_absolute():
+                self.config["export_path"] = path
+            self.config["lookup_public_ip"] = data.get("lookup_public_ip") is not False
+            self.config["show_public_ip"] = data.get("show_public_ip") is True
+        except (OSError, ValueError, TypeError, OverflowError):
+            logging.getLogger("NetworkSuite").warning("Não foi possível ler as preferências locais.")
 
-    def get(self, key: str) -> Any:
-        """Retorna o valor de uma configuração."""
-        return self.config.get(key, self.default_config.get(key))
+    def get(self, key):
+        return self.config.get(key)
 
-    def set(self, key: str, value: Any) -> None:
-        """Define e salva o valor de uma configuração."""
-        self.config[key] = value
-        self.save()
+    def update(self, **changes):
+        data = {**self.config, **changes}
+        CONFIG_FILE.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        out = QSaveFile(str(CONFIG_FILE))
+        payload = json.dumps(data, ensure_ascii=False, indent=2).encode()
+        if not out.open(QIODevice.WriteOnly) or out.write(payload) != len(payload) or not out.commit():
+            raise OSError(out.errorString())
+        self.config = data
+
+    def set(self, key, value):
+        self.update(**{key: value})

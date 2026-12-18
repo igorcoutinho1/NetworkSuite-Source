@@ -1,6 +1,9 @@
-from PySide6.QtGui import QPdfWriter, QTextDocument
-from PySide6.QtCore import QMarginsF
 from datetime import datetime
+from html import escape
+
+from PySide6.QtCore import QMarginsF
+from PySide6.QtGui import QPdfWriter, QTextDocument
+
 
 def export_to_pdf(filepath: str, title: str, headers: list, data: list) -> None:
     """Renderiza a tabela como HTML e converte nativamente para PDF via Qt."""
@@ -18,21 +21,21 @@ def export_to_pdf(filepath: str, title: str, headers: list, data: list) -> None:
         </style>
     </head>
     <body>
-        <h2>Relatório de Diagnóstico - {title}</h2>
-        <p>Data e Hora de Geração: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}</p>
+        <h2>Relatório de Diagnóstico - {escape(title)}</h2>
+        <p>Data e Hora de Geração: {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}</p>
         <table>
             <thead>
                 <tr>
-                    {"".join(f"<th>{h}</th>" for h in headers)}
+                    {"".join(f"<th>{escape(h)}</th>" for h in headers)}
                 </tr>
             </thead>
             <tbody>
     """
-    
+
     for row in data:
         html += "<tr>"
         for col in row:
-            html += f"<td>{col}</td>"
+            html += f"<td>{escape(str(col))}</td>"
         html += "</tr>"
 
     html += """

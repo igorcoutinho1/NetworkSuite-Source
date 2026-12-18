@@ -1,6 +1,6 @@
 # workers/speedtest_engine/models.py
 from dataclasses import dataclass
-from typing import Optional
+
 
 @dataclass
 class LocationInfo:
@@ -14,6 +14,7 @@ class LocationInfo:
     lon: float
     timezone: str
 
+
 @dataclass
 class ServerInfo:
     url: str
@@ -25,35 +26,25 @@ class ServerInfo:
     server_id: str
     host: str
     distance: float = 0.0
-    latency: float = float('inf')
+
 
 @dataclass
 class PingResult:
-    min_rtt: float
-    max_rtt: float
-    avg_rtt: float
-    packet_loss: float
+    min_rtt: float | None
+    max_rtt: float | None
+    avg_rtt: float | None
+    packet_loss: float | None
     sent: int
     received: int
 
-@dataclass
-class SpeedResult:
-    download_mbps: float
-    upload_mbps: float
-    threads_used: int
 
 @dataclass
 class HistoryItem:
     timestamp: str
     server_name: str
-    city: str
-    ping: float
-    jitter: float
+    ping: float | None
+    jitter: float | None
     download: float
     upload: float
-    packet_loss: float
-    isp: str
-    ip: str
-    lat: float
-    lon: float
+    packet_loss: float | None
     version: str

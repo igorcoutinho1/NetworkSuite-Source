@@ -1,75 +1,69 @@
-# workers/speedtest_engine/server_selector.py
-import re
-import requests
 import xml.etree.ElementTree as ET
-import logging
-from typing import List, Callable
-from .models import LocationInfo, ServerInfo
+from urllib.parse import urlsplit
+
+import requests
+
+from .models import ServerInfo
 from .utils import calculate_haversine_distance
 
+
+def country_code(country):
+    name = country.strip().casefold()
+    return {"brasil": "br", "brazil": "br"}.get(name, name)
+
+
 class ServerSelector:
-    def __init__(self) -> None:
-        self.logger = logging.getLogger("SpeedTest.ServerSelector")
-
-    def fetch_servers(self, client_location: LocationInfo, is_cancelled: Callable[[], bool]) -> List[ServerInfo]:
-        """Baixa a lista GLOBAL de servidores, ignorando bloqueios geográficos falsos do IP."""
-        self.logger.info("Baixando lista Global de servidores da Ookla (Bypass de GeoIP)...")
-        servers = []
+    def fetch_servers(self, client_location, is_cancelled):
         try:
-            # Requisita o XML bruto com milhares de servidores
-            headers = {'User-Agent': 'Mozilla/5.0'}
-            resp = requests.get("https://c.speedtest.net/speedtest-servers-static.php", headers=headers, timeout=10)
-            root = ET.fromstring(resp.content)
-
-            for server_xml in root.findall('.//server'):
-                if is_cancelled(): return []
-                
-                country = server_xml.get('country', '')
-                # Filtra apenas servidores do mesmo país do usuário para economizar memória
-                if client_location.country and country != client_location.country:
+            response = requests.get(
+                "https://c.speedtest.net/speedtest-servers-static.php", timeout=10, allow_redirects=False
+            )
+            if response.status_code != 200:
+                raise ConnectionError("O catálogo de servidores está indisponível.")
+            root = ET.fromstring(response.content)
+        except (requests.RequestException, ET.ParseError) as exc:
+            raise ConnectionError("Não foi possível obter a lista de servidores.") from exc
+        country = country_code(client_location.country)
+        servers = []
+        for entry in root.iter("server"):
+            if is_cancelled():
+                return []
+            if country and country not in (
+                country_code(entry.get("country", "")),
+                country_code(entry.get("cc", "")),
+            ):
+                continue
+            try:
+                lat, lon = float(entry.get("lat")), float(entry.get("lon"))
+                url = urlsplit(entry.get("url", ""))
+                if (
+                    url.scheme not in ("https", "http")
+                    or not url.hostname
+                    or url.username is not None
+                    or not -90 <= lat <= 90
+                    or not -180 <= lon <= 180
+                    or url.hostname.startswith("-")
+                ):
                     continue
-
-                lat = float(server_xml.get('lat', 0.0))
-                lon = float(server_xml.get('lon', 0.0))
-                distance = calculate_haversine_distance(client_location.lat, client_location.lon, lat, lon)
-                
-                server = ServerInfo(
-                    url=server_xml.get('url', ''),
-                    lat=lat,
-                    lon=lon,
-                    name=server_xml.get('name', ''),
-                    country=country,
-                    sponsor=server_xml.get('sponsor', ''),
-                    server_id=str(server_xml.get('id', '')),
-                    host=server_xml.get('host', ''),
-                    distance=distance
+                distance = calculate_haversine_distance(
+                    client_location.lat, client_location.lon, lat, lon
                 )
-                servers.append(server)
-        except Exception as e:
-            self.logger.error(f"Erro ao buscar servidores globais: {e}")
-            raise ConnectionError("Falha ao baixar lista de servidores.")
+                servers.append(
+                    ServerInfo(
+                        url._replace(scheme="https").geturl(),
+                        lat,
+                        lon,
+                        entry.get("name", ""),
+                        entry.get("country", ""),
+                        entry.get("sponsor", ""),
+                        entry.get("id", ""),
+                        url.hostname,
+                        distance,
+                    )
+                )
+            except (ValueError, TypeError):
+                continue
         return servers
 
-    def get_best_servers(self, servers: List[ServerInfo], client_location: LocationInfo, limit: int = 10) -> List[ServerInfo]:
-        """Extrai a essência do Provedor (NLP) e aplica pontuação baseada em proximidade e ISP."""
-        client_isp = client_location.isp.lower()
-        stopwords = {'provedor', 'banda', 'larga', 'eireli', 'ltda', 'telecom', 'internet', 's.a.', 'sa', 's/a', 'comunicações', 'fibra', 'net', 'com', 'br', 'isp', 'tecnologia'}
-        
-        raw_words = re.findall(r'\b[a-z]{3,}\b', client_isp)
-        keywords = [w for w in raw_words if w not in stopwords]
-
-        def ranking_score(srv: ServerInfo) -> float:
-            sponsor_clean = srv.sponsor.lower()
-            name_clean = srv.name.lower()
-            bonus = 0
-            
-            # Se encontrar a palavra-chave do provedor (ex: "way"), joga o servidor para o 1º lugar absoluto
-            for kw in keywords:
-                if kw in sponsor_clean or kw in name_clean:
-                    bonus -= 100000 
-                    break
-            
-            return srv.distance + bonus
-
-        ranked_servers = sorted(servers, key=ranking_score)
-        return ranked_servers[:limit]
+    def get_best_servers(self, servers, client_location, limit=5):
+        return sorted(servers, key=lambda item: item.distance)[:limit]

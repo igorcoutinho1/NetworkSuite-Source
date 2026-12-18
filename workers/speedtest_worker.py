@@ -1,161 +1,145 @@
-# workers/speedtest_worker.py
-import sys
-import os
-
-# ====================================================================
-# FIX ABSOLUTO PARA O SPEEDTEST NO PYINSTALLER (--noconsole)
-# Fornece um arquivo físico real (buraco negro) para enganar a 
-# biblioteca, impedindo que ela tente imprimir logs e crashe o app.
-# ====================================================================
-_devnull_w = open(os.devnull, 'w')
-_devnull_r = open(os.devnull, 'r')
-
-if getattr(sys, 'stdout', None) is None or not hasattr(sys.stdout, 'fileno'):
-    sys.stdout = _devnull_w
-if getattr(sys, 'stderr', None) is None or not hasattr(sys.stderr, 'fileno'):
-    sys.stderr = _devnull_w
-if getattr(sys, 'stdin', None) is None or not hasattr(sys.stdin, 'fileno'):
-    sys.stdin = _devnull_r
-# ====================================================================
+from datetime import datetime
+from statistics import median
+from threading import Event
 
 import speedtest
-import logging
-from datetime import datetime
 from PySide6.QtCore import QThread, Signal
 
-from workers.speedtest_engine.models import HistoryItem
-from workers.speedtest_engine.constants import APP_VERSION
-from workers.speedtest_engine.location_service import LocationService
-from workers.speedtest_engine.server_selector import ServerSelector
-from workers.speedtest_engine.ping_service import PingService
-from workers.speedtest_engine.jitter_service import JitterService
-from workers.speedtest_engine.download_upload_service import DownloadUploadService
+from workers.speedtest_engine.constants import APP_VERSION, PING_PACKETS
+from workers.speedtest_engine.download_upload_service import (
+    DownloadUploadService,
+    InvalidTransfer,
+)
 from workers.speedtest_engine.history_service import HistoryService
+from workers.speedtest_engine.jitter_service import JitterService
+from workers.speedtest_engine.location_service import LocationService
+from workers.speedtest_engine.models import HistoryItem
+from workers.speedtest_engine.ping_service import PingService
+from workers.speedtest_engine.server_selector import ServerSelector
+
+
+def metric(value, unit="ms", precision=1):
+    if value is None:
+        return "—"
+    return f"{value:.{precision}f} {unit}".replace(".", ",")
+
 
 class SpeedtestWorker(QThread):
     progress_msg = Signal(str)
     progress_val = Signal(int)
     result = Signal(dict)
+    servers_found = Signal(list)
     error = Signal(str)
-    finished = Signal()
 
-    def __init__(self) -> None:
+    def __init__(self, selected=None, discovery=False):
         super().__init__()
-        self.logger = logging.getLogger("SpeedTest.Worker")
+        self.selected = selected
+        self.discovery = discovery
+        self.cancelled = Event()
         self.location_service = LocationService()
         self.server_selector = ServerSelector()
         self.ping_service = PingService()
         self.jitter_service = JitterService()
         self.transfer_service = DownloadUploadService()
-        self.history_service = HistoryService()
 
-    def _check_cancel(self) -> bool:
-        if self.isInterruptionRequested():
-            self.logger.warning("Interrupção solicitada pelo usuário.")
-            return True
-        return False
+    def _check_cancel(self):
+        return self.cancelled.is_set() or self.isInterruptionRequested()
 
-    def run(self) -> None:
+    def stage(self, percent, text):
+        if self._check_cancel():
+            raise InterruptedError
+        self.progress_val.emit(percent)
+        self.progress_msg.emit(text)
+
+    def _choose(self, location):
+        if self.selected:
+            return self.selected
+        self.stage(15, "Buscando servidores próximos…")
+        servers = self.server_selector.fetch_servers(location, self._check_cancel)
+        candidates = self.server_selector.get_best_servers(
+            servers, location, len(servers) if self.discovery else 5
+        )
+        if not candidates:
+            raise ConnectionError("Nenhum servidor na região estimada.")
+        if self.discovery:
+            self.servers_found.emit(candidates)
+            return None
+        scores = []
+        for i, server in enumerate(candidates):
+            self.stage(20 + i * 4, f"Comparando latência   {i + 1} de {len(candidates)}")
+            _, samples = self.ping_service.execute_icmp_ping(server.host, 3, self._check_cancel)
+            if len(samples) >= 2:
+                scores.append((median(samples), server.distance, i))
+        return candidates[min(scores)[2]] if scores else candidates[0]
+
+    def run(self):
         try:
-            self.progress_msg.emit("Obtendo dados de rede e geolocalização...")
-            self.progress_val.emit(10)
-            client_loc = self.location_service.get_location()
-            if self._check_cancel(): return
-            
-            self.progress_msg.emit(f"Buscando provedor: {client_loc.isp} em todo o país...")
-            self.progress_val.emit(25)
-            servers = self.server_selector.fetch_servers(client_loc, self._check_cancel)
-            
-            # Pega os Top 5 melhores candidatos (ISP + Menor Distância)
-            best_servers = self.server_selector.get_best_servers(servers, client_loc, limit=5)
-            if not best_servers or self._check_cancel(): raise ConnectionError("Nenhum servidor viável encontrado.")
-            
-            self.progress_msg.emit("Triangulando o servidor perfeito via física (Latência Real)...")
-            self.progress_val.emit(40)
-            
-            # TRIANGULAÇÃO FÍSICA: Dispara 4 pings ICMP rápidos para os 5 melhores e vê quem ganha
-            lowest_ping = float('inf')
-            target_server = best_servers[0]
-            
-            for srv in best_servers:
-                if self._check_cancel(): return
-                try:
-                    p_res, _ = self.ping_service.execute_icmp_ping(srv.host, count=4, is_cancelled=self._check_cancel)
-                    if 0 < p_res.avg_rtt < lowest_ping:
-                        lowest_ping = p_res.avg_rtt
-                        target_server = srv
-                except:
-                    continue
-
-            # Faz o teste de Jitter rigoroso no servidor vencedor
-            self.progress_msg.emit(f"Servidor alvo definido: {target_server.sponsor}. Calculando Jitter...")
-            ping_result, rtt_list = self.ping_service.execute_icmp_ping(target_server.host, count=10, is_cancelled=self._check_cancel)
-            if self._check_cancel(): return
-            
-            jitter = self.jitter_service.calculate_jitter(rtt_list)
-            
-            # GARGALO REMOVIDO: secure=False desliga o HTTPS e tira o processador Python do limite de 180 Mbps!
-            st = speedtest.Speedtest(secure=False)
-            
-            # Converte e injeta no motor da biblioteca burlando a property
-            speedtest_server_dict = {
-                "url": target_server.url, "lat": str(target_server.lat), "lon": str(target_server.lon),
-                "name": target_server.name, "country": target_server.country, "sponsor": target_server.sponsor,
-                "id": str(target_server.server_id), "host": target_server.host, "d": target_server.distance,
-                "latency": ping_result.avg_rtt
-            }
-            st._best = speedtest_server_dict
-
-            self.progress_msg.emit(f"Iniciando teste de Download ({target_server.sponsor})...")
-            self.progress_val.emit(60)
-            dl_result = self.transfer_service.run_download(st, self._check_cancel)
-            if self._check_cancel(): return
-
-            self.progress_msg.emit("Iniciando teste de Upload...")
-            self.progress_val.emit(85)
-            ul_result = self.transfer_service.run_upload(st, self._check_cancel)
-            if self._check_cancel(): return
-
-            self.progress_msg.emit("Finalizando testes...")
-            self.progress_val.emit(95)
-
-            history_item = HistoryItem(
-                timestamp=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                server_name=f"{target_server.sponsor} ({target_server.name})",
-                city=client_loc.city,
-                ping=ping_result.avg_rtt,
-                jitter=jitter,
-                download=dl_result.download_mbps,
-                upload=ul_result.upload_mbps,
-                packet_loss=ping_result.packet_loss,
-                isp=client_loc.isp,
-                ip=client_loc.ip,
-                lat=client_loc.lat,
-                lon=client_loc.lon,
-                version=APP_VERSION
+            self.stage(5, "Identificando a região aproximada…")
+            location = self.location_service.get_location()
+            target = self._choose(location)
+            if not target:
+                return
+            self.stage(40, f"Medindo latência em {target.name}…")
+            ping, samples = self.ping_service.execute_icmp_ping(
+                target.host, PING_PACKETS, self._check_cancel
             )
-            self.history_service.save_result(history_item)
+            jitter = self.jitter_service.calculate_jitter(samples)
+            self.stage(50, "Preparando conexão segura…")
+            client = speedtest.Speedtest(secure=True, timeout=8, shutdown_event=self.cancelled)
+            # A biblioteca usa apenas o endereço do servidor nas transferências.
+            client._best = {"url": target.url, "id": target.server_id, "host": target.host}
+            self.stage(60, "Medindo download…")
+            down = self.transfer_service.measure(client, "download", self._check_cancel)
+            self.stage(82, "Medindo upload…")
+            up = self.transfer_service.measure(client, "upload", self._check_cancel)
+            self.stage(96, "Conferindo resultado…")
+            item = HistoryItem(
+                timestamp=datetime.now().isoformat(timespec="seconds"),
+                server_name=f"{target.sponsor} ({target.name}) · ID {target.server_id}",
+                ping=ping.avg_rtt,
+                jitter=jitter,
+                download=down,
+                upload=up,
+                packet_loss=ping.packet_loss,
+                version=APP_VERSION,
+            )
+            try:
+                saved = HistoryService().save_result(item)
+            except OSError:
+                saved = False
+            details = []
+            for phase, record in self.transfer_service.records.items():
+                amount = metric(record["bytes"] / 1e6, "MB", 1)
+                duration = metric(record["seconds"], "s", 2)
+                details.append(
+                    f"{phase.capitalize()}   {amount} em {duration} · {record['attempts']} requisições"
+                )
+            self.stage(100, "Teste concluído")
+            self.result.emit(
+                dict(
+                    details="       /       ".join(details),
+                    server=target.sponsor,
+                    location=target.name,
+                    server_id=target.server_id,
+                    ping=metric(ping.avg_rtt),
+                    jitter=metric(jitter),
+                    loss=metric(ping.packet_loss, "%"),
+                    download=metric(down, "Mbps", 2),
+                    upload=metric(up, "Mbps", 2),
+                    isp=location.isp,
+                    distance=metric(target.distance, "km", 1),
+                    saved=saved,
+                )
+            )
+        except InterruptedError:
+            return
+        except (ConnectionError, InvalidTransfer) as exc:
+            if not self._check_cancel():
+                self.error.emit(str(exc))
+        except Exception:
+            if not self._check_cancel():
+                self.error.emit("Teste indisponível. Confira a conexão e tente outro servidor HTTPS.")
 
-            results_dict = {
-                "server": target_server.sponsor,
-                "location": f"{target_server.name}, {target_server.country}",
-                "distance": f"{target_server.distance:.2f} km",
-                "ping": f"{ping_result.avg_rtt:.1f} ms",
-                "jitter": f"{jitter:.1f} ms",
-                "loss": f"{ping_result.packet_loss:.1f}%",
-                "download": f"{dl_result.download_mbps:.2f} Mbps",
-                "upload": f"{ul_result.upload_mbps:.2f} Mbps",
-                "isp": client_loc.isp,
-                "ip": client_loc.ip
-            }
-            self.progress_val.emit(100)
-            self.result.emit(results_dict)
-
-        except Exception as e:
-            self.logger.error(f"Falha na rotina de Speed Test: {e}")
-            self.error.emit(f"Erro no teste: {str(e)}")
-        finally:
-            self.finished.emit()
-
-    def stop(self) -> None:
+    def stop(self):
+        self.cancelled.set()
         self.requestInterruption()

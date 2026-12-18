@@ -2,5 +2,5 @@ PySide6>=6.5.0
 psutil
 requests
 dnspython
-speedtest-cli
+speedtest-cli==2.1.3
 pyqtgraph
