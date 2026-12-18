@@ -59,11 +59,11 @@ class Gauge(QWidget):
         self.value = value
         if value is None:
             self.ceiling = self.base
-            self.fraction = 0
+            self.fraction = 0.0
         else:
             while value > self.ceiling:
                 self.ceiling *= 2
-            target = min(1, max(0, value / self.ceiling))
+            target = min(1.0, max(0.0, value / self.ceiling))
             if self.isVisible():
                 self.animation.setStartValue(self.fraction)
                 self.animation.setEndValue(target)

@@ -41,6 +41,7 @@ class MeasurementSettings(QDialog):
             ("Falhas consecutivas", "outage_samples", 2, 10, ""),
         ):
             field = QSpinBox()
+            field.setButtonSymbols(QSpinBox.PlusMinus)
             field.setRange(low, high)
             field.setSuffix(suffix)
             field.setValue(config.get(key))

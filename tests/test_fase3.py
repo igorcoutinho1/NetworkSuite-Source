@@ -213,6 +213,23 @@ class TestScreen(unittest.TestCase):
         v.on_test_finished()
         self.assertTrue(all(card.value is None for card in v.cards.values()))
 
+    def test_visible_gauge_interpolates_from_zero(self):
+        self.view.show()
+        self.app.processEvents()
+        gauge = self.view.cards["download"]
+        for value in (500, 1000, 0, 250):
+            gauge.set_value(value)
+            anim = gauge.animation
+            anim.setCurrentTime(anim.duration() // 2)
+            self.assertIsInstance(anim.currentValue(), float)
+            if value == 500:
+                self.assertGreater(gauge.fraction, 0)
+                self.assertLess(gauge.fraction, 0.5)
+            anim.setCurrentTime(anim.duration())
+            self.assertAlmostEqual(gauge.fraction, value / 1000)
+        gauge.set_value(None)
+        self.assertAlmostEqual(gauge.fraction, 0)
+
     def test_monitor_independent(self):
         v = self.view
         with patch("ui.speed_monitor.StabilityWorker.start"):

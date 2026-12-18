@@ -176,9 +176,10 @@ class SpeedtestWindow(QWidget):
         cols.addWidget(
             label(f"{data['server']} · {data['location']} · ID {data['server_id']}", "section")
         )
+        date = data["timestamp"].replace("T", " ")
         cols.addWidget(
             label(
-                f"{data['timestamp']}    /    {data.get('transport', 'HTTPS')}    /    {data.get('interface') or '—'}"
+                f"{date}    /    {data.get('transport', 'HTTPS')}    /    {data.get('interface') or '—'}"
             )
         )
         graph = LatencyPanel()
