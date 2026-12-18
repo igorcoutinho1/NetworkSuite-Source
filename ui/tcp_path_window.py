@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
 )
 
 from utils.theme import AMBER, MINT, RED, label, tone
+from workers.native_tools import WINDOWS
 from workers.tcp_path_worker import TCPPathWorker
 
 
@@ -60,6 +61,14 @@ class TCPPathWindow(QWidget):
         layout.addWidget(self.lbl_status)
 
         self.table = QTableWidget(0, 3)
+        if not WINDOWS:
+            self.btn_start.setEnabled(False)
+            self.input_ip.setEnabled(False)
+            self.input_port.setEnabled(False)
+            self.lbl_status.setText(
+                "Caminho TCP disponível apenas no Windows. Para consultar os saltos no Linux, use Traceroute."
+            )
+            self.lbl_status.setWordWrap(True)
         self.table.setHorizontalHeaderLabels(["Salto (TTL)", "IP do Roteador", "Status da Porta"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.setAlternatingRowColors(True)
@@ -88,6 +97,8 @@ class TCPPathWindow(QWidget):
             tone(self.lbl_status, "error")
             return
 
+        if not WINDOWS:
+            return
         self.table.setRowCount(0)
         self.btn_start.setEnabled(False)
         self.btn_stop.setEnabled(True)

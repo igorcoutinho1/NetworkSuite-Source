@@ -240,6 +240,7 @@ class MainWindow(QMainWindow):
             self.net_worker.configure(
                 self.config.get("refresh_interval"), self.config.get("lookup_public_ip")
             )
+        self.speedtest_view.set_interface(sample["name"], new_ip)
         self.dashboard_view.on_traffic(sample)
         self._display_address()
 
@@ -295,7 +296,8 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setApplicationVersion(APP_VERSION)
-    smoke = "--verificar-inicio" in sys.argv
+    loopback = "--verificar-loopback" in sys.argv
+    smoke = loopback or "--verificar-inicio" in sys.argv
     logger = setup_logger("NetworkSuite", "main.log")
     apply_theme(app)
     app.setWindowIcon(QIcon(str(ASSETS_DIR / "icons" / "app_icon.png")))
@@ -316,7 +318,35 @@ def main():
             and not window.windowIcon().pixmap(24, 24).isNull()
             and bool(app.styleSheet())
         )
-        QTimer.singleShot(100, lambda: app.exit(0 if valid else 1))
+        if valid and loopback:
+            # Exercita os dois utilitários empacotados apenas contra a própria máquina.
+            ping = window.ping_view
+            trace = window.tracert_view
+            ping.input_host.setText("127.0.0.1")
+            trace.input_host.setText("127.0.0.1")
+            ping.start_ping()
+            trace.start_tracert()
+            timer = QTimer(window)
+            timer.setInterval(100)
+
+            def verify():
+                if ping.table.rowCount() and ping.worker.isRunning():
+                    ping.stop_ping()
+                if not ping.worker.isRunning() and not trace.worker.isRunning():
+                    matched = (
+                        ping.table.rowCount() > 0
+                        and trace.table.rowCount() > 0
+                        and ping.table.item(0, 2).text() == "127.0.0.1"
+                        and trace.table.item(0, 2).text() == "127.0.0.1"
+                    )
+                    app.exit(0 if matched else 2)
+
+            timer.timeout.connect(verify)
+            timer.start()
+            QTimer.singleShot(15000, ping.stop_ping)
+            QTimer.singleShot(15000, trace.stop_tracert)
+        else:
+            QTimer.singleShot(100, lambda: app.exit(0 if valid else 1))
     return app.exec()
 
 

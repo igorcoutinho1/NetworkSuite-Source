@@ -1,12 +1,21 @@
 # workers/mtr_worker.py
-import re
 import socket
 import subprocess
-import time
 from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 from typing import Any
 
 from PySide6.QtCore import QThread, Signal
+
+from workers.native_tools import (
+    parse_rtt,
+    ping_command,
+    process_options,
+    reap,
+    stop_process,
+    trace_command,
+)
+from workers.tracert_worker import parse_hop
 
 
 def ping_single_hop(data: dict) -> dict:
@@ -25,45 +34,35 @@ def ping_single_hop(data: dict) -> dict:
             data["display_name"] = data["ip"]
         data["resolved_name"] = True
 
-    # Ping rápido: -4 (Força IPv4), 1 pacote (-n 1), Timeout 1 seg (-w 1000)
-    cmd = ["ping", "-4", "-n", "1", "-w", "1000", data["ip"]]
     try:
         proc = subprocess.Popen(
-            cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, creationflags=0x08000000
+            ping_command(data["ip"], 1),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            **process_options(),
         )
-        out, _ = proc.communicate()
-
+        try:
+            out, _ = proc.communicate(timeout=4)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.communicate()
+            out = ""
         data["sent"] += 1
-
-        # Tenta extrair o tempo do ping
-        ms_match = re.search(r"(?:time|tempo)[=<]\s*(\d+)\s*ms", out, re.IGNORECASE)
-
-        if ms_match:
-            ms = int(ms_match.group(1))
+        ms = parse_rtt(out)
+        if ms is not None:
             data["recv"] += 1
-
-            # Calcula Jitter
-            if data["last"] and data["last"] != "-":
-                data["jitter"] = abs(ms - int(data["last"]))
-
+            if data["recv"] > 1 and data["last"] != "-":
+                data["jitter"] = round(abs(ms - data["last"]), 3)
             data["last"] = ms
-            data["history"].append(ms)
-
-            # Atualiza min, max, avg
-            if data["best"] == 0 or ms < data["best"]:
-                data["best"] = ms
+            data["total"] = data.get("total", 0) + ms
+            data["best"] = ms if data["recv"] == 1 else min(data["best"], ms)
             data["worst"] = max(data["worst"], ms)
-
-            data["avg"] = sum(data["history"]) // len(data["history"])
+            data["avg"] = round(data["total"] / data["recv"], 3)
             data["status"] = "Online"
         else:
             data["last"] = "-"
             data["status"] = "Falha"
-
-        # Atualiza Perda %
-        if data["sent"] > 0:
-            data["loss"] = int(((data["sent"] - data["recv"]) / data["sent"]) * 100)
-
+        data["loss"] = round(100 * (data["sent"] - data["recv"]) / data["sent"])
     except OSError:
         data["status"] = "Erro"
 
@@ -79,82 +78,58 @@ class MTRWorker(QThread):
 
     def __init__(self, host: str) -> None:
         super().__init__()
+        self.stopped = Event()
         self.host = host
         self._is_running = True
         self.tracert_proc = None
         self.hops: dict[int, dict[str, Any]] = {}
 
     def run(self) -> None:
-        # FASE 1: Descobrir a Rota (tracert rápido sem DNS, FORÇANDO IPv4 com -4)
-        cmd_tracert = ["tracert", "-4", "-d", "-h", "30", "-w", "800", self.host]
         try:
-            self.tracert_proc = tracert_proc = subprocess.Popen(
-                cmd_tracert,
+            self.tracert_proc = proc = subprocess.Popen(
+                trace_command(self.host, quick=True),
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
-                text=True,
-                creationflags=0x08000000,
+                **process_options(),
             )
-        except (OSError, ValueError) as e:
-            self.error.emit(f"Erro ao iniciar MTR: {e}")
+        except FileNotFoundError:
+            self.error.emit("O MTR precisa do utilitário traceroute instalado no sistema.")
             return
-
-        while self._is_running and tracert_proc.poll() is None:
-            line = tracert_proc.stdout.readline()
-            if not line:
-                break
-
-            line = line.strip()
-            if not line or any(
-                x in line for x in ["Rastreando", "Tracing", "sobre", "over", "Conclu", "Complete"]
-            ):
-                continue
-
-            hop_match = re.match(r"^(\d+)\s+(.*)", line)
-            if hop_match:
-                hop_num = int(hop_match.group(1))
-                remainder = hop_match.group(2)
-
-                times_regex = r"(<?\d+\s+ms|\*)"
-                host_ip_str = re.sub(times_regex, "", remainder, flags=re.IGNORECASE).strip()
-
-                if (
-                    "esgotado" in host_ip_str.lower()
-                    or "timeout" in host_ip_str.lower()
-                    or "request" in host_ip_str.lower()
-                    or not host_ip_str
-                ):
-                    ip = "Timeout"
-                else:
-                    ip = host_ip_str.split()[-1]
-
-                self.hops[hop_num] = {
-                    "hop": hop_num,
-                    "ip": ip,
-                    "display_name": ip,
-                    "sent": 0,
-                    "recv": 0,
-                    "loss": 0,
-                    "best": 0,
-                    "avg": 0,
-                    "worst": 0,
-                    "last": 0,
-                    "jitter": 0,
-                    "history": [],
-                    "status": "Iniciando",
-                    "resolved_name": False,
-                }
-                self.hop_discovered.emit(self.hops[hop_num])
-
-                if ip != "Timeout" and (ip == self.host or hop_num >= 30):
-                    tracert_proc.terminate()
+        except (ValueError, OSError):
+            self.error.emit("Confira o destino e o acesso ao utilitário de rota.")
+            return
+        try:
+            while self._is_running:
+                line = proc.stdout.readline()
+                if not line or not self._is_running:
                     break
-
-        if tracert_proc.poll() is None:
-            tracert_proc.terminate()
-        tracert_proc.stdout.close()
-        tracert_proc.wait()
-        self.tracert_proc = None
+                hop = parse_hop(line)
+                if not hop:
+                    continue
+                number = int(hop["hop"])
+                ip = hop["ip"] if hop["ip"] != "-" else "Timeout"
+                data = dict(
+                    hop=number,
+                    ip=ip,
+                    display_name=ip,
+                    sent=0,
+                    recv=0,
+                    loss=0,
+                    best=0,
+                    avg=0,
+                    worst=0,
+                    last=0,
+                    jitter=0,
+                    status="Iniciando",
+                    resolved_name=False,
+                )
+                self.hops[number] = data
+                self.hop_discovered.emit(data.copy())
+                if ip == self.host or number >= 30:
+                    break
+        finally:
+            reap(proc)
+            self.tracert_proc = None
         if not self.hops:
             if self._is_running:
                 self.error.emit("Nenhum salto encontrado. Verifique o destino.")
@@ -171,12 +146,11 @@ class MTRWorker(QThread):
                     if not self._is_running:
                         break
                     updated_data = future.result()
-                    self.stats_updated.emit(updated_data)
+                    self.stats_updated.emit(updated_data.copy())
 
-                time.sleep(1)
+                self.stopped.wait(1)
 
     def stop(self) -> None:
         self._is_running = False
-        proc = self.tracert_proc
-        if proc and proc.poll() is None:
-            proc.terminate()
+        self.stopped.set()
+        stop_process(self.tracert_proc)

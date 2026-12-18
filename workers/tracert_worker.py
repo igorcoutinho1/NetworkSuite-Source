@@ -1,139 +1,84 @@
-# workers/tracert_worker.py
 import re
 import subprocess
-from typing import Any
 
 from PySide6.QtCore import QThread, Signal
 
+from workers.native_tools import process_options, reap, stop_process, trace_command
+
+
+def parse_hop(line):
+    """tracert escreve os tempos antes do endereço. traceroute -n faz o inverso."""
+    match = re.match(r"^\s*(\d+)\s+(.+)$", line)
+    if not match:
+        return None
+    rest = match[2]
+    tokens = re.findall(r"<?\d+(?:[.,]\d+)?\s*ms|\*", rest, re.I)
+    if not tokens:
+        return None
+    times = (tokens + ["*"] * 3)[:3]
+    values = [
+        float(t.lower().replace("ms", "").replace("<", "").replace(",", ".")) for t in times if t != "*"
+    ]
+    addresses = list(dict.fromkeys(re.findall(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", rest)))
+    ip = addresses[0] if addresses else "-"
+    host = re.search(r"([^\s]+)\s+\[[0-9.]+\]", rest)
+    status = "Sucesso" if len(values) == 3 else ("Instável" if values else "Drop")
+    if len(addresses) > 1:
+        status = "Múltiplas rotas"
+    return dict(
+        hop=match[1],
+        ip=ip,
+        hostname=host[1] if host else ip,
+        t1=times[0],
+        t2=times[1],
+        t3=times[2],
+        status=status,
+        avg=f"{sum(values) / len(values):.6g} ms" if values else "-",
+        loss=f"{(3 - len(values)) * 100 / 3:.0f}%",
+    )
+
 
 class TracertWorker(QThread):
-    """
-    Worker para executar o Tracert em segundo plano e fazer o parsing linha a linha.
-    """
-
     new_hop = Signal(dict)
     error = Signal(str)
+    _parse_line = staticmethod(parse_hop)
 
-    def __init__(self, host: str) -> None:
+    def __init__(self, host):
         super().__init__()
         self.host = host
         self._is_running = True
-        self.process: subprocess.Popen | None = None
+        self.process = None
 
-    def run(self) -> None:
-        # Comando tracert nativo do Windows forçando IPv4
-        cmd = ["tracert", "-4", self.host]
-
+    def run(self):
         try:
             self.process = subprocess.Popen(
-                cmd,
+                trace_command(self.host),
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
-                text=True,
-                errors="replace",
-                creationflags=0x08000000,  # Oculta a janela do CMD
+                **process_options(),
             )
-        except (OSError, ValueError) as e:
-            self.error.emit(f"Erro ao iniciar tracert: {e}")
+        except FileNotFoundError:
+            self.error.emit("Traceroute indisponível. Confira a instalação do utilitário do sistema.")
             return
+        except (OSError, ValueError):
+            self.error.emit("Confira o destino e o acesso ao traceroute.")
+            return
+        seen = False
+        try:
+            while self._is_running:
+                line = self.process.stdout.readline()
+                if not line or not self._is_running:
+                    break
+                row = parse_hop(line)
+                if row:
+                    self.new_hop.emit(row)
+                    seen = True
+        finally:
+            reap(self.process)
+            self.process = None
+        if self._is_running and not seen:
+            self.error.emit("Nenhum salto encontrado. Confira o destino.")
 
-        while self._is_running and self.process.poll() is None:
-            line = self.process.stdout.readline()
-            if not line:
-                break
-
-            line = line.strip()
-            # Ignora cabeçalhos e linhas vazias
-            if (
-                not line
-                or "Rastreando" in line
-                or "Tracing" in line
-                or "sobre" in line
-                or "over" in line
-            ):
-                continue
-
-            if "Concluído" in line or "Complete" in line:
-                break
-
-            hop_data = self._parse_line(line)
-            if hop_data:
-                self.new_hop.emit(hop_data)
-
-    def _parse_line(self, line: str) -> dict[str, Any] | None:
-        """Interpreta uma linha de saída do Tracert do Windows."""
-        # Padrão para pegar o número do salto (Hop) no início da linha
-        hop_match = re.match(r"^(\d+)\s+(.*)", line)
-        if not hop_match:
-            return None
-
-        hop_num = hop_match.group(1)
-        remainder = hop_match.group(2)
-
-        # Extrai os três tempos (ou asteriscos de timeout)
-        # O Regex busca algo como "10 ms", "<1 ms" ou "*"
-        times_regex = r"(<?\d+\s+ms|\*)"
-        times = re.findall(times_regex, remainder)
-
-        # Garante que sempre teremos 3 posições lidas para os tempos
-        while len(times) < 3:
-            times.append("*")
-
-        t1, t2, t3 = times[:3]
-
-        # Extrai o resto da string que contém Host e IP
-        # Ex: "dns.google [8.8.8.8]" ou "8.8.8.8" ou "Esgotado o tempo limite"
-        host_ip_str = re.sub(times_regex, "", remainder).strip()
-
-        hostname = "-"
-        ip = "-"
-        status = "Sucesso"
-
-        if "esgotado" in host_ip_str.lower() or "timed out" in host_ip_str.lower() or not host_ip_str:
-            status = "Timeout"
-        else:
-            # Tenta separar Hostname de IP
-            ip_match = re.search(r"\[(.*?)\]", host_ip_str)
-            if ip_match:
-                ip = ip_match.group(1)
-                hostname = host_ip_str.replace(f"[{ip}]", "").strip()
-            else:
-                # Se não tem colchetes, é apenas IP ou apenas Host
-                ip = host_ip_str
-                hostname = host_ip_str
-
-        # Cálculos de tempo médio e Perda
-        numeric_times = []
-        lost_count = 0
-
-        for t in [t1, t2, t3]:
-            if t == "*":
-                lost_count += 1
-            else:
-                num = int(re.sub(r"[^\d]", "", t))  # Limpa "<" e "ms"
-                numeric_times.append(num)
-
-        avg = sum(numeric_times) // len(numeric_times) if numeric_times else 0
-        loss_pct = (lost_count / 3) * 100
-
-        if loss_pct == 100:
-            status = "Drop"
-        elif loss_pct > 0:
-            status = "Instável"
-
-        return {
-            "hop": hop_num,
-            "t1": t1,
-            "t2": t2,
-            "t3": t3,
-            "avg": f"{avg} ms" if numeric_times else "-",
-            "loss": f"{loss_pct:.0f}%",
-            "hostname": hostname,
-            "ip": ip,
-            "status": status,
-        }
-
-    def stop(self) -> None:
+    def stop(self):
         self._is_running = False
-        if self.process:
-            self.process.terminate()
+        stop_process(self.process)

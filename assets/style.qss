@@ -50,3 +50,7 @@ QScrollBar::handle { background:#475360; border-radius:4px; min-height:24px; min
 QScrollBar::add-line, QScrollBar::sub-line { height:0; width:0; }
 QPushButton:focus, QPushButton#nav:focus, QToolButton#flat:focus, QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QTableWidget:focus { border:1px solid #90CBFF; }
 QPushButton[primary="true"]:focus { border:1px solid #FFFFFF; }
+QProgressBar#idle::chunk { background:#B3C3D4; }
+QProgressBar#upload::chunk { background:#5CD2BA; }
+QLabel#value[tone="warning"] { color:#F4C579; }
+QLabel#value[tone="secondary"] { color:#A8B1BB; }

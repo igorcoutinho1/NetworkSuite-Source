@@ -1,23 +1,24 @@
-# Homologação da versão 1.4.0
+# Homologação da versão 1.5.0
 
-## Verificações automatizadas
+## Validação reproduzível
 
-Execute `python tests/verificar_suite.py .` na raiz do projeto. A opção `--json` gera os resultados por critério. O conjunto cobre os 44 critérios da auditoria anterior e 12 verificações complementares, incluindo integridade do download, privacidade, troca de interface, escolha de servidor e CSV.
+- Execute `python tests/verificar_suite.py .` para os 56 critérios de regressão. A opção `--json` gera resultados por critério.
+- Execute `python -m unittest discover -s tests -p "test_*.py"` para verificar medições sob carga, privacidade, compatibilidade do histórico, ferramentas nativas e mudança de interface.
+- A simulação usa dados conhecidos para verificar cálculos e falhas. A velocidade da conexão e a disponibilidade externa dos servidores exigem medições em campo.
+- Os fluxos de homologação em branches `fase-*` compilam e abrem o pacote no Windows e no Linux. A verificação de loopback usa Ping e Traceroute com 127.0.0.1. A matriz Linux verifica o mesmo arquivo em contêineres do Ubuntu 24.04, Debian 13 e Fedora 43.
 
-A simulação usa amostras conhecidas para conferir unidades, cálculos, falhas e estados visuais. Ela não mede o link do computador nem confirma a disponibilidade externa do catálogo de servidores.
+## Validação em campo
 
-## Validação no Windows
-
-- [ ] Abrir o EXE sem console, em uma pasta nova e sem instalação do Python. Conferir ícone, versão, leitura das 11 telas e escala de tela a 100% e 125%.
-- [ ] Alternar entre cabo e Wi-Fi. Conferir o nome da interface, o IP local e a reinicialização do gráfico. Desativar a consulta de IP público e reabrir o aplicativo.
-- [ ] Conferir Ping, Traceroute, DNS, MTR, Wi-Fi e os diagnósticos TCP em ambiente autorizado. Cancelar uma tarefa ativa, repetir e fechar a janela durante uma consulta.
-- [ ] Realizar a [comparação com o Speedtest.net](README.md#como-comparar-com-o-speedtestnet) e registrar também CPU, VPN, servidor e horário. Se o servidor não constar em ambos os catálogos, documentar a diferença. Validar cancelamento, perda de conectividade e nova tentativa.
-- [ ] Exportar os relatórios, conferir acentos e nomes de arquivos, reabrir a suíte e confirmar as configurações e a persistência do histórico.
-- [ ] Testar a atualização com uma publicação controlada antes de distribuir a versão. Verificar a confirmação manual e a remoção de arquivos parciais.
+- [ ] Abrir o aplicativo em uma pasta nova, conferir o ícone, a versão, o redimensionamento e o acesso a cada tela em 100% e 125% de escala.
+- [ ] Alternar entre cabo e Wi-Fi, validar o nome da interface e a reinicialização dos gráficos e das séries. Desabilitar o IP público e reabrir o aplicativo.
+- [ ] Consultar Ping, Traceroute, DNS, MTR e Wi-Fi em ambiente autorizado. Conferir as permissões de localização no Windows e o NetworkManager no Linux. Testar Caminho TCP apenas no Windows.
+- [ ] Realizar a [comparação com o Speedtest.net](README.md#como-comparar-com-o-speedtestnet) e registrar CPU, VPN, servidor e horário. Comparar as medianas de três rodadas, uma por vez. Usar o botão de cópia para registrar as amostras de latência.
+- [ ] Repetir a medição com ICMP indisponível e conferir a ausência de valores artificiais. Cancelar durante download e upload e verificar se o último resultado válido permanece visível.
+- [ ] Conferir os relatórios, o histórico e a persistência das configurações após reiniciar.
+- [ ] Validar a atualização manual no Windows com uma publicação controlada antes de distribuir uma versão estável.
 
 ## Próximas entregas
 
-1. Comparar o motor de velocidade com uma alternativa mantida e compatível com distribuição. Medir latência em repouso e sob carga para diagnosticar lentidão durante chamadas, downloads e uploads.
-2. Validar assinatura do executável, dependências do fluxo de publicação e política de retenção do histórico local.
-3. Isolar comandos e permissões específicos do Windows. Preparar pacotes e ensaios independentes para Ubuntu LTS, Debian e Fedora. O suporte Linux completo ainda está pendente.
-4. Avaliar um assistente opcional depois da estabilização. Priorizar a explicação das medições e orientações revisadas para o sistema detectado. Manter o usuário no controle de cada ação.
+1. Avaliar um segundo motor de velocidade, conforme as medições em campo e as condições de distribuição.
+2. Revisar assinatura de pacotes, dependências e retenção do histórico. Preparar a distribuição estável e o atualizador para Linux.
+3. Avaliar orientações assistidas após a estabilização e limitar as recomendações ao sistema operacional detectado.

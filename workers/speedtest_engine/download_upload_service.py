@@ -42,7 +42,8 @@ class CheckedResponse:
 
 
 class CheckedOpener:
-    def __init__(self, opener, cancelled):
+    def __init__(self, opener, cancelled, on_first):
+        self.on_first = on_first
         self.cancelled = cancelled
         self.opener = opener
         self.lock = threading.Lock()
@@ -61,6 +62,8 @@ class CheckedOpener:
                 raise OSError("Servidor sem HTTPS")
             with self.lock:
                 self.attempts += 1
+                if self.attempts == 1 and self.on_first:
+                    self.on_first()
             reply = self.opener.open(request, *args, **kwargs)
             if (
                 getattr(reply, "status", 200) != 200
@@ -81,10 +84,10 @@ class DownloadUploadService:
     def __init__(self):
         self.records = {}
 
-    def measure(self, client, phase, cancelled):
+    def measure(self, client, phase, cancelled, on_first=None):
         # A API pública da versão 2.1.3 omite a contagem de falhas HTTP.
         original = client._opener
-        tracker = CheckedOpener(original, cancelled)
+        tracker = CheckedOpener(original, cancelled, on_first)
         client._opener = tracker
         try:
             limit = max(1, min(int(client.config["threads"][phase]), 16))

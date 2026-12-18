@@ -1,6 +1,8 @@
 # workers/speedtest_engine/models.py
 from dataclasses import dataclass
 
+from .latency import LatencyReport
+
 
 @dataclass
 class LocationInfo:
@@ -48,3 +50,4 @@ class HistoryItem:
     upload: float
     packet_loss: float | None
     version: str
+    latency: "LatencyReport | None" = None

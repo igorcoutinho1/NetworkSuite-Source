@@ -12,6 +12,7 @@ from workers.speedtest_engine.download_upload_service import (
 )
 from workers.speedtest_engine.history_service import HistoryService
 from workers.speedtest_engine.jitter_service import JitterService
+from workers.speedtest_engine.latency import Latency, LatencyReport, LoadProbe
 from workers.speedtest_engine.location_service import LocationService
 from workers.speedtest_engine.models import HistoryItem
 from workers.speedtest_engine.ping_service import PingService
@@ -72,6 +73,16 @@ class SpeedtestWorker(QThread):
                 scores.append((median(samples), server.distance, i))
         return candidates[min(scores)[2]] if scores else candidates[0]
 
+    def _measure(self, client, phase, host):
+        probe = LoadProbe(self.ping_service, host, self._check_cancel)
+        try:
+            value = self.transfer_service.measure(
+                client, phase, self._check_cancel, on_first=probe.begin
+            )
+        finally:
+            latency = probe.finish()
+        return value, latency
+
     def run(self):
         try:
             self.stage(5, "Identificando a região aproximada…")
@@ -89,9 +100,10 @@ class SpeedtestWorker(QThread):
             # A biblioteca usa apenas o endereço do servidor nas transferências.
             client._best = {"url": target.url, "id": target.server_id, "host": target.host}
             self.stage(60, "Medindo download…")
-            down = self.transfer_service.measure(client, "download", self._check_cancel)
+            down, loaded_down = self._measure(client, "download", target.host)
             self.stage(82, "Medindo upload…")
-            up = self.transfer_service.measure(client, "upload", self._check_cancel)
+            up, loaded_up = self._measure(client, "upload", target.host)
+            report = LatencyReport(Latency.from_samples(samples), loaded_down, loaded_up)
             self.stage(96, "Conferindo resultado…")
             item = HistoryItem(
                 timestamp=datetime.now().isoformat(timespec="seconds"),
@@ -102,6 +114,7 @@ class SpeedtestWorker(QThread):
                 upload=up,
                 packet_loss=ping.packet_loss,
                 version=APP_VERSION,
+                latency=report,
             )
             try:
                 saved = HistoryService().save_result(item)
@@ -121,7 +134,12 @@ class SpeedtestWorker(QThread):
                     server=target.sponsor,
                     location=target.name,
                     server_id=target.server_id,
-                    ping=metric(ping.avg_rtt),
+                    ping=metric(report.idle.ms),
+                    latency=report,
+                    diagnosis=report.diagnosis(ping.packet_loss, jitter),
+                    timestamp=item.timestamp,
+                    down_mbps=down,
+                    up_mbps=up,
                     jitter=metric(jitter),
                     loss=metric(ping.packet_loss, "%"),
                     download=metric(down, "Mbps", 2),
@@ -142,4 +160,5 @@ class SpeedtestWorker(QThread):
 
     def stop(self):
         self.cancelled.set()
+        self.ping_service.interrupt()
         self.requestInterruption()

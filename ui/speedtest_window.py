@@ -1,5 +1,9 @@
+from collections import deque
+from statistics import median
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QApplication,
     QComboBox,
     QCompleter,
     QHBoxLayout,
@@ -10,8 +14,9 @@ from PySide6.QtWidgets import (
 )
 
 from ui.dashboard import Metric, panel
+from ui.latency_panel import LatencyPanel
 from utils.theme import label, tone
-from workers.speedtest_worker import SpeedtestWorker
+from workers.speedtest_worker import SpeedtestWorker, metric
 
 
 class SpeedtestWindow(QWidget):
@@ -20,9 +25,13 @@ class SpeedtestWindow(QWidget):
         self.worker = None
         self.cancelling = False
         self.previous = None
+        self.network = None
+        self.batch = deque(maxlen=3)
+        self.batch_key = None
+        self.network_changed = False
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 20, 24, 20)
-        layout.setSpacing(16)
+        layout.setSpacing(12)
         layout.addWidget(label("Teste de velocidade", "title"))
         row = QHBoxLayout()
         self.server = QComboBox()
@@ -39,22 +48,30 @@ class SpeedtestWindow(QWidget):
         self.lbl_info.setWordWrap(True)
         layout.addWidget(self.lbl_info)
         group, body = panel()
-        body.setSpacing(20)
+        body.setSpacing(14)
         self.cards = {}
-        for fields in (
-            (("download", "Download"), ("upload", "Upload")),
-            (("ping", "Ping ICMP"), ("jitter", "Jitter"), ("loss", "Perda ICMP")),
+        strip = QHBoxLayout()
+        for key, title in (
+            ("download", "Download"),
+            ("upload", "Upload"),
+            ("jitter", "Jitter em repouso"),
+            ("loss", "Perda ICMP em repouso"),
         ):
-            strip = QHBoxLayout()
-            for key, title in fields:
-                card = Metric(title)
-                if key in ("download", "upload"):
-                    tone(card.lbl_title, "info" if key == "download" else "upload")
-                else:
-                    card.lbl_value.setObjectName("reading")
-                self.cards[key] = card
-                strip.addWidget(card, 1)
-            body.addLayout(strip)
+            card = Metric(title)
+            rate = key in ("download", "upload")
+            if rate:
+                tone(card.lbl_title, "info" if key == "download" else "upload")
+            else:
+                card.lbl_value.setObjectName("reading")
+            self.cards[key] = card
+            strip.addWidget(card, 5 if rate else 4)
+        body.addLayout(strip)
+        self.latencies = LatencyPanel()
+        body.addWidget(self.latencies)
+        self.diagnosis = label("")
+        self.diagnosis.setWordWrap(True)
+        self.diagnosis.hide()
+        body.addWidget(self.diagnosis)
         layout.addWidget(group)
         self.details = label("", "meta")
         self.details.setWordWrap(True)
@@ -76,15 +93,78 @@ class SpeedtestWindow(QWidget):
         self.btn_stop.clicked.connect(self.stop_test)
         controls.addWidget(self.btn_start)
         controls.addWidget(self.btn_stop)
+        self.copy = QPushButton("Copiar medições")
+        self.copy.setToolTip(
+            "Copia até três medições consecutivas do mesmo servidor e interface, sem o IP do usuário."
+        )
+        self.copy.setEnabled(False)
+        self.copy.clicked.connect(self.copy_batch)
         controls.addStretch()
+        self.series = label("", "meta")
+        self.series.setWordWrap(False)
+        controls.addWidget(self.series)
+        controls.addWidget(self.copy)
         layout.addLayout(controls)
-        note = label(
-            "O teste consome dados. Para comparar com o Speedtest.net, use a mesma conexão e o mesmo servidor, em momentos seguidos.",
+        self.note = note = label(
+            "O teste consome dados. Para comparar com o Speedtest.net, repita no mesmo servidor e na mesma conexão.",
             "meta",
         )
         note.setWordWrap(True)
         layout.addWidget(note)
         layout.addStretch()
+
+    def set_interface(self, name, address):
+        identity = (name, address)
+        if self.network and identity != self.network:
+            self.batch.clear()
+            self.batch_key = None
+            self.series.clear()
+            self.copy.setEnabled(False)
+            if self.worker and self.worker.isRunning() and not self.worker.discovery:
+                self.network_changed = True
+                self.stop_test()
+        self.network = identity
+
+    def _remember(self, data):
+        key = (data["server_id"], data["server"], data["location"], self.network)
+        if self.batch_key != key or not self.network or not self.network[0]:
+            self.batch.clear()
+        self.batch_key = key
+        self.batch.append(data)
+        self.copy.setEnabled(True)
+        if len(self.batch) < 3:
+            self.series.setText(
+                f"{len(self.batch)} de 3 testes para a mediana"
+                if self.network and self.network[0]
+                else "Interface indisponível"
+            )
+        else:
+            values = [
+                metric(median(d[k] for d in self.batch), "Mbps", 2) for k in ("down_mbps", "up_mbps")
+            ]
+            self.series.setText(f"Mediana de 3   ↓ {values[0]}    ↑ {values[1]}")
+
+    def copy_batch(self):
+        if not self.batch:
+            return
+        lines = []
+        for entry in self.batch:
+            r = entry["latency"]
+            lines.append(
+                f"{entry['timestamp']}  ·  Servidor {entry['server_id']}  ·  Download {entry['download']}  ·  Upload {entry['upload']}"
+            )
+            lines.append(
+                "ICMP (repouso / download / upload)  "
+                + " / ".join(
+                    f"{metric(p.ms)} ({p.count} respostas)" for p in (r.idle, r.download, r.upload)
+                )
+            )
+            lines.append(f"Jitter {entry['jitter']}  ·  Perda ICMP {entry['loss']}")
+        if len(self.batch) == 3:
+            lines.append(self.series.text())
+        QApplication.clipboard().setText("\n".join(lines))
+        self.lbl_status.setText("Medições copiadas")
+        tone(self.lbl_status, "good")
 
     def start_test(self, discovery=False):
         if self.worker and self.worker.isRunning():
@@ -101,7 +181,13 @@ class SpeedtestWindow(QWidget):
         self.btn_stop.setEnabled(True)
         self.progress_bar.setValue(0)
         tone(self.lbl_status, "secondary")
+        self.network_changed = False
         self.details.hide()
+        self.latencies.show_report()
+        self.diagnosis.hide()
+        self.copy.setEnabled(False)
+        self.series.hide()
+        self.note.show()
         for card in self.cards.values():
             card.set_value("—")
         self.lbl_info.setText("Consulta de servidores" if discovery else self.server.currentText())
@@ -144,16 +230,24 @@ class SpeedtestWindow(QWidget):
         if not self.cancelling:
             self.lbl_status.setText(text)
 
-    def populate_results(self, data):
+    def populate_results(self, data, *, restore=False):
         if self.cancelling:
             return
+        if not restore and data.get("latency"):
+            data = dict(data, interface=self.network[0] if self.network else "")
+            self._remember(data)
         self.previous = data
+        self.latencies.show_report(data.get("latency"))
+        self.diagnosis.setText(data.get("diagnosis", ""))
+        self.diagnosis.setVisible(bool(self.diagnosis.text()))
+        self.series.show()
+        self.note.hide()
         self.details.setText(data.get("details", ""))
         self.details.setVisible(bool(self.details.text()))
         for key, card in self.cards.items():
             card.set_value(data.get(key, "—"))
         self.lbl_info.setText(
-            f"Provedor   {data['isp']}\nServidor   {data['server']} · {data['location']} · {data['distance']} · ID {data.get('server_id', '—')}"
+            f"Interface   {data.get('interface') or '—'}     ·     Provedor   {data['isp']}\nServidor   {data['server']} · {data['location']} · {data['distance']} · ID {data.get('server_id', '—')}"
         )
         saved = data.get("saved", True)
         tone(self.lbl_status, "good" if saved else "warning")
@@ -164,7 +258,7 @@ class SpeedtestWindow(QWidget):
     def _restore_previous(self):
         if not self.previous:
             return
-        self.populate_results(self.previous)
+        self.populate_results(self.previous, restore=True)
         self.lbl_info.setText("Último teste válido   ·   " + self.lbl_info.text())
 
     def show_error(self, msg):
@@ -179,8 +273,14 @@ class SpeedtestWindow(QWidget):
             self.cancelling = False
             self._restore_previous()
             tone(self.lbl_status, "secondary")
-            self.lbl_status.setText("Teste cancelado")
+            self.lbl_status.setText(
+                "A rede mudou. Repita o teste na nova conexão."
+                if self.network_changed
+                else "Teste cancelado"
+            )
             self.progress_bar.setValue(0)
+        self.copy.setEnabled(bool(self.batch))
+        self.series.setVisible(bool(self.batch))
         for control in (self.btn_start, self.server, self.btn_servers):
             control.setEnabled(True)
         self.btn_stop.setEnabled(False)

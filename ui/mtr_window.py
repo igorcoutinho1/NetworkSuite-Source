@@ -163,11 +163,11 @@ class MTRWindow(QWidget):
             f"{data['loss']}%" if data["sent"] else "—",
             str(data["sent"]),
             str(data["recv"]),
-            f"{data['best']} ms" if data["best"] else "-",
-            f"{data['avg']} ms" if data["avg"] else "-",
-            f"{data['worst']} ms" if data["worst"] else "-",
+            f"{data['best']} ms" if data["recv"] else "-",
+            f"{data['avg']} ms" if data["recv"] else "-",
+            f"{data['worst']} ms" if data["recv"] else "-",
             f"{data['last']} ms" if data["recv"] and data["last"] != "-" else "—",
-            f"{data['jitter']} ms" if data["jitter"] else "-",
+            f"{data['jitter']} ms" if data["recv"] >= 2 else "-",
             "Sem resposta" if data["ip"] == "Timeout" else data["status"],
         ]
 

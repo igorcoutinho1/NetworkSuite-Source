@@ -1,4 +1,3 @@
-# workers/ping_worker.py
 import re
 import subprocess
 import time
@@ -6,136 +5,111 @@ from datetime import datetime
 
 from PySide6.QtCore import QThread, Signal
 
+from workers.native_tools import (
+    parse_rtt,
+    ping_command,
+    process_options,
+    reap,
+    stop_process,
+)
+
 
 class PingWorker(QThread):
-    """
-    Worker para executar o Ping em segundo plano e fazer o parsing da saída.
-    """
-
-    # Sinais para comunicar com a UI
     new_result = Signal(dict)
     stats_updated = Signal(dict)
     error = Signal(str)
 
-    def __init__(self, host: str, packet_size: int, duration: int) -> None:
+    def __init__(self, host, packet_size, duration):
         super().__init__()
         self.host = host
         self.packet_size = packet_size
-        self.duration = duration  # 0 = Contínuo
+        self.duration = duration
         self._is_running = True
-        self.process: subprocess.Popen | None = None
+        self.process = None
+        self.sent = self.received = self.lost = 0
+        self.total = 0.0
+        self.low = self.high = None
+        self._last_seq = 0
 
-        # Estatísticas
-        self.sent = 0
-        self.received = 0
-        self.lost = 0
-        self.times = []
-
-    def run(self) -> None:
-        # Comando ping do Windows: -4 (força IPv4), -t (infinito), -l (tamanho)
-        cmd = ["ping", "-4", "-t", "-l", str(self.packet_size), self.host]
-
+    def run(self):
         try:
-            # CREATE_NO_WINDOW = 0x08000000 para não piscar tela do CMD no Windows
+            cmd = ping_command(self.host, size=self.packet_size)
             self.process = subprocess.Popen(
-                cmd,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                errors="replace",
-                creationflags=0x08000000,
+                cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **process_options()
             )
-        except (OSError, ValueError) as e:
-            self.error.emit(f"Erro ao iniciar ping: {e}")
+        except FileNotFoundError:
+            self.error.emit("Comando ping indisponível.")
             return
+        except (OSError, ValueError):
+            self.error.emit("Confira o destino e o acesso ao ping.")
+            return
+        start = time.monotonic()
+        try:
+            while self._is_running:
+                line = self.process.stdout.readline()
+                if not line or not self._is_running:
+                    break
+                if self.duration and time.monotonic() - start >= self.duration:
+                    break
+                if self._parse_line(line.strip()):
+                    self._emit_stats()
+        finally:
+            reap(self.process)
+            self.process = None
+        if self._is_running and not self.sent:
+            self.error.emit("Sem dados. Confira o destino e as permissões.")
 
-        start_time = time.time()
-
-        # Lê a saída do ping linha por linha em tempo real
-        while self._is_running and self.process.poll() is None:
-            if self.duration > 0 and (time.time() - start_time) >= self.duration:
-                self.stop()
-                break
-
-            line = self.process.stdout.readline()
-            if not line:
-                break
-
-            line = line.strip()
-            if not line or "Pinging" in line or "Disparando" in line or "Estatísticas" in line:
-                continue
-
-            self._parse_line(line)
-            self._emit_stats()
-
-    def _parse_line(self, line: str) -> None:
-        """Faz o parsing da linha de saída do ping suportando IPv4 e IPv6."""
-        self.sent += 1
-        timestamp = datetime.now().strftime("%H:%M:%S")
-
-        result = {
-            "time_str": timestamp,
-            "host": self.host,
-            "ip": "-",
-            "ms": "-",
-            "ttl": "-",
-            "status": "Falha",
-        }
-
-        # Regex atualizada:
-        # 1. Permite caracteres Hexadecimais e '%' para IPv6
-        # 2. Torna o bloco do TTL opcional (?:.*?TTL=(\d+))? no final
-        match = re.search(
-            r"(?:from|de)\s+([a-fA-F0-9\.:%]+).*?(?:time|tempo)[=<]\s*(\d+)\s*ms(?:.*?TTL=(\d+))?",
+    def _parse_line(self, line):
+        ms = parse_rtt(line)
+        address = re.search(r"(?:from|de)\s+(\d{1,3}(?:\.\d{1,3}){3})\b", line, re.I)
+        ttl = re.search(r"\bttl=(\d+)", line, re.I)
+        timeout = re.search(
+            r"timed out|esgotado|unreachable|inacessível|falha geral|general failure|no answer yet",
             line,
-            re.IGNORECASE,
+            re.I,
         )
-
-        if match:
-            ip = match.group(1)
-            if ip.endswith(":") and "." in ip:
-                ip = ip[:-1]
-            ms = match.group(2)
-            ttl = match.group(3) if match.group(3) else "-"  # Retorna "-" se for IPv6 e não tiver TTL
-
-            ms_int = int(ms)
+        if "DUP!" in line or not ((ms is not None and address) or timeout):
+            return False
+        # No Linux, -O informa uma ausência antes de enviar o pacote seguinte.
+        seq = re.search(r"icmp_seq[= ](\d+)", line)
+        if seq:
+            index = int(seq[1])
+            if index <= self._last_seq:
+                return False
+            self._last_seq = index
+        self.sent += 1
+        if ms is not None:
             self.received += 1
-            self.times.append(ms_int)
-
-            result.update({"ip": ip, "ms": ms_int, "ttl": ttl, "status": "Sucesso"})
+            self.total += ms
+            self.low = ms if self.low is None else min(ms, self.low)
+            self.high = ms if self.high is None else max(ms, self.high)
         else:
             self.lost += 1
-            # Se a linha contém timeout ou falha geral
-            if (
-                "timed out" in line.lower()
-                or "esgotado" in line.lower()
-                or "host" in line.lower()
-                or "falha" in line.lower()
-            ):
-                result["status"] = "Timeout"
+        self.new_result.emit(
+            dict(
+                time_str=datetime.now().strftime("%H:%M:%S"),
+                host=self.host,
+                ip=address[1] if address else "-",
+                ms=ms if ms is not None else "-",
+                ttl=ttl[1] if ttl else "-",
+                status="Sucesso" if ms is not None else "Sem resposta",
+            )
+        )
+        return True
 
-        self.new_result.emit(result)
+    def _emit_stats(self):
+        self.stats_updated.emit(
+            dict(
+                sent=self.sent,
+                received=self.received,
+                lost=self.lost,
+                loss_pct=100 * self.lost / max(1, self.sent),
+                min=self.low or 0,
+                max=self.high or 0,
+                avg=self.total / max(1, self.received),
+            )
+        )
 
-    def _emit_stats(self) -> None:
-        """Calcula e emite as estatísticas consolidadas."""
-        loss_pct = (self.lost / self.sent) * 100 if self.sent > 0 else 0
-        min_ms = min(self.times) if self.times else 0
-        max_ms = max(self.times) if self.times else 0
-        avg_ms = sum(self.times) / len(self.times) if self.times else 0
-
-        stats = {
-            "sent": self.sent,
-            "received": self.received,
-            "lost": self.lost,
-            "loss_pct": loss_pct,
-            "min": min_ms,
-            "max": max_ms,
-            "avg": avg_ms,
-        }
-        self.stats_updated.emit(stats)
-
-    def stop(self) -> None:
-        """Encerra a thread e mata o subprocesso."""
+    def stop(self):
         self._is_running = False
-        if self.process:
-            self.process.terminate()
+        stop_process(self.process)

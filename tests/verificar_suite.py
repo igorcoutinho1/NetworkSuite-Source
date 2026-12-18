@@ -20,7 +20,6 @@ import logging
 import os
 import shutil
 import sqlite3
-import subprocess
 import sys
 import tempfile
 import time
@@ -337,7 +336,7 @@ def audit(directory: Path) -> list[dict]:
         ]:
             with (
                 patch.object(WifiWorker, "_get_independent_local_ip", return_value="192.0.2.4"),
-                patch.object(subprocess, "CREATE_NO_WINDOW", 0, create=True),
+                patch("workers.wifi_worker.WINDOWS", True),
                 patch("subprocess.check_output", return_value=example),
             ):
                 wifi.run_diagnostic()

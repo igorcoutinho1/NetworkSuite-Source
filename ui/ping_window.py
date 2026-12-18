@@ -93,7 +93,8 @@ class PingWindow(QWidget):
         self.lbl_avg = QLabel("Médio: 0ms")
         self.lbl_max = QLabel("Máximo: 0ms")
 
-        self.lbl_indicator = QLabel("Aguardando teste...")
+        self.lbl_indicator = label("Aguardando teste…")
+        self.lbl_indicator.setWordWrap(True)
         tone(self.lbl_indicator, "secondary")
 
         stats_layout.addWidget(self.lbl_sent, 0, 0)
@@ -114,6 +115,8 @@ class PingWindow(QWidget):
             return
 
         self.table.setRowCount(0)
+        self.lbl_indicator.setText("Aguardando resposta…")
+        tone(self.lbl_indicator, "secondary")
         self.latency_data.clear()
         self.plot_curve.setData(self.latency_data)
 

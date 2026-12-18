@@ -101,7 +101,9 @@ class TracertWindow(QWidget):
         color = QColor(TEXT)
         if data["status"] == "Drop" or data["status"] == "Timeout":
             color = QColor(RED)
-        elif data["status"] == "Instável" or int(data["avg"].replace(" ms", "")) > 100:
+        elif data["status"] == "Instável" or (
+            data["avg"] != "-" and float(data["avg"].replace(" ms", "")) > 100
+        ):
             color = QColor(AMBER)
 
         items = [

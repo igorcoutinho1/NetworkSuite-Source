@@ -1,49 +1,64 @@
-import re
 import subprocess
-import sys
+from threading import Lock
+
+from workers.native_tools import (
+    parse_rtt,
+    ping_command,
+    process_options,
+    reap,
+    stop_process,
+)
 
 from .models import PingResult
 
 
 class PingService:
+    def __init__(self):
+        self._lock = Lock()
+        self._active = None
+
+    def interrupt(self):
+        with self._lock:
+            stop_process(self._active)
+
     def execute_icmp_ping(self, host, count, is_cancelled):
-        windows = sys.platform == "win32"
-        cmd = (
-            ["ping", "-4", "-n", str(count), "-w", "1200", host]
-            if windows
-            else ["ping", "-4", "-n", "-c", str(count), "-W", "2", host]
-        )
-        times = []
+        unavailable = PingResult(None, None, None, None, 0, 0)
+        if is_cancelled():
+            return unavailable, []
         try:
             proc = subprocess.Popen(
-                cmd,
+                ping_command(host, count),
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
-                text=True,
-                errors="replace",
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                **process_options(),
             )
-        except OSError:
-            return PingResult(None, None, None, None, 0, 0), []
+        except (OSError, ValueError):
+            return unavailable, []
+        times = []
+        with self._lock:
+            self._active = proc
         try:
-            while True:
-                if is_cancelled():
-                    proc.terminate()
-                    break
+            while not is_cancelled():
                 line = proc.stdout.readline()
-                if not line:
+                if not line or is_cancelled():
+                    if not line and not is_cancelled():
+                        try:
+                            proc.wait(timeout=0.3)
+                        except subprocess.TimeoutExpired:
+                            pass
                     break
-                sample = re.search(
-                    r"(?:time|tempo|zeit)\s*[=<]\s*(\d+(?:[.,]\d+)?)\s*ms", line, re.IGNORECASE
-                )
-                if sample:
-                    times.append(float(sample[1].replace(",", ".")))
+                value = parse_rtt(line)
+                if value is not None:
+                    times.append(value)
         finally:
-            proc.stdout.close()
-            proc.wait()
+            with self._lock:
+                self._active = None
+            reap(proc)
         if not times:
+            if proc.poll() not in (0, 1):
+                return unavailable, []
             return PingResult(None, None, None, 100.0, count, 0), []
-        loss = max(0, count - len(times)) * 100 / count
+        loss = 100 * max(0, count - len(times)) / count
         return PingResult(
             min(times), max(times), sum(times) / len(times), loss, count, len(times)
         ), times
