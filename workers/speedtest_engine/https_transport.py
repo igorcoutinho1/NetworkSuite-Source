@@ -8,6 +8,8 @@ from urllib.request import OpenerDirector, getproxies
 
 import urllib3
 
+from constants import APP_VERSION
+
 
 class PhaseMeter:
     """Taxa parcial dos bytes desta etapa. O resultado final vem do motor."""
@@ -85,7 +87,9 @@ class PersistentHTTPS:
         if url.query:
             path += "?" + url.query
         headers = dict(request.header_items())
-        headers.update({"Accept-Encoding": "identity", "User-Agent": "NetworkDiagnosticSuite/1.6"})
+        headers.update(
+            {"Accept-Encoding": "identity", "User-Agent": f"NetworkDiagnosticSuite/{APP_VERSION}"}
+        )
         if request.data is not None:
             headers.setdefault("Content-Type", "application/x-www-form-urlencoded")
         response = self.pool.urlopen(

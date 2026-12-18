@@ -1,3 +1,4 @@
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -12,7 +13,9 @@ from PySide6.QtWidgets import (
 )
 
 from config import ConfigManager
+from reports.stability import percent
 from ui.speed_charts import StabilityGraph, shown
+from ui.stability_dialog import HistoryDialog
 from utils.theme import label, tone
 from workers.stability_worker import PRIMARY, SECONDARY, StabilityWorker
 
@@ -48,6 +51,9 @@ class MeasurementSettings(QDialog):
             self.fields[key] = field
             form.addRow(name, field)
         layout.addLayout(form)
+        self.keep = QCheckBox("Salvar o histórico de estabilidade neste computador")
+        self.keep.setChecked(config.get("save_stability"))
+        layout.addWidget(self.keep)
         help_text = label(
             f"O monitor envia ping para {PRIMARY}. Se faltar resposta, verifica uma conexão TCP com {SECONDARY} na porta 443. Falhas consecutivas nos dois destinos indicam uma possível queda. O bloqueio por firewall também pode causar esse resultado."
         )
@@ -65,6 +71,7 @@ class MeasurementSettings(QDialog):
             ConfigManager().update(
                 **{key: field.value() for key, field in self.fields.items()},
                 persistent_https=self.transport.isChecked(),
+                save_stability=self.keep.isChecked(),
             )
         except OSError:
             QMessageBox.warning(self, "Ajustes", "Não foi possível gravar as preferências.")
@@ -73,8 +80,12 @@ class MeasurementSettings(QDialog):
 
 
 class MonitorPanel(QWidget):
+    updated = Signal(object)
+
     def __init__(self):
         super().__init__()
+        self.latest = None
+        self.local_only = False
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(5)
@@ -83,9 +94,14 @@ class MonitorPanel(QWidget):
         row.addWidget(label("Estabilidade da conexão", "section"))
         self.state = label("Pausado")
         row.addWidget(self.state)
-        row.addStretch()
         self.stats = label("", "meta")
-        row.addWidget(self.stats)
+        self.stats.setWordWrap(True)
+        self.stats.setAlignment(Qt.AlignVCenter | Qt.AlignRight)
+        row.addWidget(self.stats, 1)
+        self.history_button = QPushButton("Histórico")
+        self.history_button.setToolTip("Consultar sessões e exportar relatórios de estabilidade")
+        self.history_button.clicked.connect(self.open_history)
+        row.addWidget(self.history_button)
         self.toggle = QPushButton("Monitorar")
         self.toggle.setToolTip(
             f"Ping para {PRIMARY}. Em caso de perda, confirmação TCP em {SECONDARY} na porta 443."
@@ -94,15 +110,40 @@ class MonitorPanel(QWidget):
         layout.addLayout(row)
         self.graph = StabilityGraph()
         layout.addWidget(self.graph, 1)
+        foot = QHBoxLayout()
         self.legend = label("", "meta")
-        layout.addWidget(self.legend)
+        self.uptime = label("", "meta")
+        self.uptime.setToolTip(
+            "Fração do tempo observado sem queda provável. O cálculo exclui pausas e falhas sem confirmação."
+        )
+        foot.addWidget(self.legend)
+        foot.addStretch()
+        foot.addWidget(self.uptime)
+        layout.addLayout(foot)
         self.describe()
+
+    def open_history(self):
+        dialog = HistoryDialog(self)
+        dialog.exec()
+        dialog.deleteLater()
+
+    def summary(self, session):
+        self.latest = session
+        self.uptime.setText("Disponibilidade   " + percent(session.availability))
+        self.updated.emit(session)
+
+    def failed(self):
+        self.legend.setText("Falha ao salvar. Exporte a sessão em Histórico antes de iniciar outra.")
+        tone(self.legend, "warning")
 
     def describe(self):
         c = ConfigManager()
+        self.local_only = not c.get("save_stability")
+        mode = "Só nesta sessão" if self.local_only else "Histórico local"
         self.legend.setText(
-            f"Ping {PRIMARY}   ·   Lentidão a partir de {c.get('delay_ms')} ms ou jitter de {c.get('jitter_ms')} ms   ·   Queda após {c.get('outage_samples')} falhas nos dois destinos"
+            f"Ping {PRIMARY}   ·   Limites {c.get('delay_ms')} ms e jitter {c.get('jitter_ms')} ms   ·   {c.get('outage_samples')} falhas duplas   ·   {mode}"
         )
+        tone(self.legend, "secondary")
         self.legend.setToolTip(
             f"Janela de 120 segundos. Amarelo indica lentidão ou perda isolada. Vermelho indica falha também em {SECONDARY}:443."
         )
@@ -111,10 +152,17 @@ class MonitorPanel(QWidget):
         c = ConfigManager()
         self.graph.clear()
         self.stats.clear()
+        self.latest = None
+        self.uptime.clear()
+        self.describe()
         self.state.setText("Medindo…")
         tone(self.state, "secondary")
         self.toggle.setText("Parar monitor")
-        worker = StabilityWorker(c.get("delay_ms"), c.get("jitter_ms"), c.get("outage_samples"))
+        worker = StabilityWorker(
+            c.get("delay_ms"), c.get("jitter_ms"), c.get("outage_samples"), save=not self.local_only
+        )
+        worker.summary.connect(self.summary)
+        worker.storage_error.connect(self.failed)
         worker.sample.connect(self.accept_sample)
         return worker
 

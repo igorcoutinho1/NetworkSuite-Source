@@ -8,6 +8,7 @@ from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QSizePolicy, QToolTip, QWidget
 
 from utils.theme import AMBER, RED, SUB, TEXT
+from workers.stability_history import MAX_GAP
 from workers.stability_worker import WINDOW
 
 CYAN = "#41D6DC"
@@ -223,7 +224,7 @@ class StabilityGraph(QWidget):
                 {"offline": RED, "checking": AMBER, "loss": AMBER, "slow": AMBER}.get(sample.state, CYAN)
             )
             pos = QPointF(x, y)
-            if prev and sample.at - prev[0].at <= 8:
+            if prev and sample.at - prev[0].at <= MAX_GAP:
                 p.setPen(QPen(color, 2, Qt.SolidLine, Qt.RoundCap))
                 p.drawLine(prev[1], pos)
             p.setPen(Qt.NoPen)

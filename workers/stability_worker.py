@@ -1,6 +1,7 @@
 """Monitor opcional. Uma perda ICMP sozinha não demonstra falta de internet."""
 
 import socket
+import sqlite3
 import time
 from collections import deque
 from dataclasses import dataclass
@@ -10,6 +11,7 @@ from threading import Event
 from PySide6.QtCore import QThread, Signal
 
 from workers.speedtest_engine.ping_service import PingService
+from workers.stability_history import CHECKPOINT, MAX_GAP, Archive, Recorder
 
 PRIMARY = "1.1.1.1"
 SECONDARY = "8.8.8.8"
@@ -40,7 +42,7 @@ class Stability:
         self.at = None
 
     def add(self, at, rtt, *, fallback=None, available=True):
-        if self.at is not None and at - self.at > 8:
+        if self.at is not None and at - self.at > MAX_GAP:
             self.last = None
             self.failures = 0
             self.offline = False
@@ -92,14 +94,47 @@ def secondary_reachable():
 
 class StabilityWorker(QThread):
     sample = Signal(object)
+    summary = Signal(object)
+    storage_error = Signal()
 
-    def __init__(self, delay_ms=100, jitter_ms=15, failures=3):
+    def __init__(self, delay_ms=100, jitter_ms=15, failures=3, *, save=False):
         super().__init__()
         self.model = Stability(delay_ms, jitter_ms, failures)
         self.service = PingService()
         self.stopping = Event()
+        self.recorder = Recorder(failures)
+        self.archive = Archive() if save else None
+        self.last_write = None
+
+    def _publish(self, session):
+        if session is None:
+            return
+        self.summary.emit(session)
+        if self.archive is None:
+            return
+        # Grava no começo, nas transições, a cada 30 s e ao parar.
+        last = session.events[-1] if session.events else None
+        stamp = (len(session.events), last.kind if last else None, last.outcome if last else None)
+        if self.last_write and not session.closed:
+            when, previous = self.last_write
+            if stamp == previous and session.elapsed - when < CHECKPOINT:
+                return
+        try:
+            self.archive.save(session)
+            self.last_write = (session.elapsed, stamp)
+        except (sqlite3.Error, OSError, ValueError):
+            self.archive = None
+            self.storage_error.emit()
 
     def run(self):
+        try:
+            self._collect()
+        finally:
+            self._publish(self.recorder.finish())
+
+    def _collect(self):
+        prev_wall = prev_tick = None
+        offset = 0.0
         while not self.stopping.is_set():
             start = time.monotonic()
             result, values = self.service.execute_icmp_ping(PRIMARY, 1, self.stopping.is_set)
@@ -109,11 +144,20 @@ class StabilityWorker(QThread):
             backup = secondary_reachable() if not values and available else None
             if self.stopping.is_set():
                 break
-            self.sample.emit(
-                self.model.add(
-                    time.monotonic(), values[0] if values else None, fallback=backup, available=available
-                )
+            tick, wall = time.monotonic(), time.time()
+            # Em alguns sistemas o relógio monotônico pausa durante a suspensão.
+            # A diferença é uma lacuna de observação, nunca uma indisponibilidade.
+            if prev_wall is not None:
+                jump = wall - prev_wall - (tick - prev_tick)
+                if jump > MAX_GAP:
+                    offset += jump
+            prev_wall, prev_tick = wall, tick
+            sample = self.model.add(
+                tick + offset, values[0] if values else None, fallback=backup, available=available
             )
+            self.sample.emit(sample)
+            if available:
+                self._publish(self.recorder.add(sample, wall))
             if not available:
                 break
             self.stopping.wait(max(0, 1 - (time.monotonic() - start)))

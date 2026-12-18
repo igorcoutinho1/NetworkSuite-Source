@@ -82,6 +82,12 @@ def audit(directory: Path) -> list[dict]:
     results = []
 
     def check(area, criterion, passed, observed):
+        if os.environ.get("SUITE_QA_TRACE") == "1":
+            print(
+                f"[{len(results) + 1:02}] {area}  {criterion}  {'OK' if passed else 'REVER'}",
+                file=sys.stderr,
+                flush=True,
+            )
         results.append(
             dict(
                 id=len(results) + 1,

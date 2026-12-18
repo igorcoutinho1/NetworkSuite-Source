@@ -1,4 +1,4 @@
-# Homologação da versão 1.6.0
+# Homologação da versão 1.7.0
 
 ## Validação reproduzível
 
@@ -16,6 +16,8 @@
 - [ ] Repetir a medição com ICMP indisponível e conferir a ausência de valores artificiais. Cancelar durante download e upload e verificar se o último resultado válido permanece visível.
 - [ ] Repetir as três rodadas com e sem reutilização de conexões HTTPS. Registrar o modo efetivo e comparar as duas séries separadamente. Uma redução no número de conexões não garante aumento de Mbps.
 - [ ] Ativar o monitor, verificar os pontos com o mouse e conferir se uma perda isolada difere de uma queda persistente. Validar contagem única por interrupção, recuperação, parada do monitor e encerramento da janela durante o teste.
+- [ ] Abrir o histórico durante a coleta e após reiniciar. Conferir o tempo observado, a disponibilidade e a duração de cada queda. Simular uma suspensão e uma interrupção de coleta, sem presumir reconexão.
+- [ ] Conferir a mesma sessão em PDF, CSV e TXT com horários em UTC. Desativar o armazenamento de novas sessões e conferir a preservação das anteriores.
 - [ ] Conferir os relatórios, o histórico e a persistência das configurações após reiniciar.
 - [ ] Validar a atualização manual no Windows com uma publicação controlada antes de distribuir uma versão estável.
 

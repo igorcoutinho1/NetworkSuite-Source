@@ -24,6 +24,7 @@ class ConfigManager:
                 "jitter_ms": 15,
                 "outage_samples": 3,
                 "persistent_https": True,
+                "save_stability": True,
             }
             obj.load()
             cls._instance = obj
@@ -45,6 +46,7 @@ class ConfigManager:
             self.config["lookup_public_ip"] = data.get("lookup_public_ip") is not False
             self.config["show_public_ip"] = data.get("show_public_ip") is True
             self.config["persistent_https"] = data.get("persistent_https") is not False
+            self.config["save_stability"] = data.get("save_stability") is not False
             for key, low, high in (
                 ("delay_ms", 5, 2000),
                 ("jitter_ms", 1, 500),

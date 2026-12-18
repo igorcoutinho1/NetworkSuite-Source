@@ -1,6 +1,6 @@
 # Network Diagnostic Suite
 
-Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.6.0 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
+Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.7.0 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
 
 ## Antes de testar
 
@@ -48,6 +48,20 @@ A opção **Ajustes → Reutilizar conexões HTTPS quando possível** fica ativa
 - A linha mostra a latência ICMP em milissegundos. A cor amarela indica latência de pelo menos 100 ms ou jitter de pelo menos 15 ms. O jitter usa até cinco diferenças absolutas entre respostas consecutivas. A perda conta apenas as tentativas ICMP da janela de 120 segundos.
 - Uma resposta ausente fica em amarelo na linha de zero. Três falhas consecutivas nos dois destinos indicam uma provável queda, marcada em vermelho abaixo da linha. Essa faixa é um indicador de estado, sem valor de latência. Bloqueios de rede podem causar o mesmo sinal. A indisponibilidade da ferramenta de ping interrompe o monitor.
 - Altere os limites em **Ajustes** com o monitor e o teste parados. Os limites do monitor são independentes dos avisos do teste de velocidade.
+
+### Histórico de estabilidade
+
+Em **Teste de velocidade**, clique em **Monitorar**. Use **Histórico** para consultar sessões anteriores ou acompanhar a sessão atual. O histórico não inicia um teste de banda. A linha colorida resume a sessão toda. A tabela mostra o início, o fim observado, a duração e o desfecho de cada intervalo.
+
+O aplicativo mede o período entre a primeira e a última amostra. Uma falha simultânea do ping e da conexão TCP abre uma sequência. Ao atingir o limite definido em **Ajustes**, a duração da queda provável passa a contar desde a primeira falha dessa sequência. Uma resposta de qualquer destino encerra a queda. Parar o monitor durante uma queda limita sua duração à última amostra e registra o fim da observação.
+
+A disponibilidade estimada é a porcentagem do tempo observado sem queda provável. O cálculo exclui sequências sem confirmação e lacunas superiores a oito segundos entre amostras. Até existir um intervalo observado, a tela mostra “—”. Perda de ping com resposta TCP entra na contagem de perda ICMP e mantém o período disponível. Uma mudança de interface durante a sessão acompanha a conectividade do computador como um todo. Para comparar links, pare o monitor antes da troca e inicie outra sessão.
+
+**Exportar** gera um relatório da sessão selecionada em PDF, CSV ou TXT. Os horários da tela são locais. Os arquivos usam UTC e identificam sessões parciais. Os destinos públicos podem limitar as respostas. Para investigar uma ocorrência, confira os horários com os registros do roteador e da operadora.
+
+Por padrão, o monitor grava o resumo e os intervalos no arquivo local `database/stability.sqlite` do perfil da suíte. O registro contém horários, contagens, limite de confirmação e intervalos, sem IP do usuário, nome do computador ou SSID. Não há envio de relatórios nem exclusão automática. Gravações ocorrem nas transições, a cada 30 segundos de observação e ao encerrar. Após uma interrupção inesperada, o último registro salvo aparece como parcial.
+
+Para usar o monitor sem manter novos registros em disco, desmarque **Ajustes → Salvar o histórico de estabilidade neste computador**. A sessão continua disponível para exportação até iniciar outra ou fechar o app. O ajuste preserva as sessões já salvas e o histórico separado de velocidade.
 
 ### Latência durante as transferências
 

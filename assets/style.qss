@@ -54,3 +54,8 @@ QProgressBar#idle::chunk { background:#B3C3D4; }
 QProgressBar#upload::chunk { background:#5CD2BA; }
 QLabel#value[tone="warning"] { color:#F4C579; }
 QLabel#value[tone="secondary"] { color:#A8B1BB; }
+
+QTableView#incidents { background:#191D22; alternate-background-color:#1C2127; border:1px solid #30363D; border-radius:8px; gridline-color:#313942; }
+QTableView#incidents::item { padding:0 4px; }
+QTableView#incidents::item:hover { background:#25303A; }
+QTableView#incidents::item:selected { background:#244C70; color:#FFFFFF; }
