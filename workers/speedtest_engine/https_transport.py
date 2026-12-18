@@ -1,0 +1,118 @@
+"""Transporte das transferências HTTPS do speedtest-cli 2.1.3."""
+
+import ssl
+import time
+from threading import Lock
+from urllib.parse import urlsplit
+from urllib.request import OpenerDirector, getproxies
+
+import urllib3
+
+
+class PhaseMeter:
+    """Taxa parcial dos bytes desta etapa. O resultado final vem do motor."""
+
+    def __init__(self, phase, notify, clock=time.monotonic):
+        self.phase = phase
+        self.notify = notify
+        self.clock = clock
+        self.start = None
+        self.last = None
+        self.total = 0
+        self.lock = Lock()
+
+    def begin(self):
+        self.start = self.last = self.clock()
+
+    def record(self, count):
+        if not count or self.notify is None:
+            return
+        with self.lock:
+            self.total += count
+            now = self.clock()
+            if self.start is None or now - self.last < 0.20:
+                return
+            self.last = now
+            self.notify(self.phase, self.total * 8 / (now - self.start) / 1_000_000)
+
+
+class UploadBody:
+    def __init__(self, source, meter):
+        self.source = source
+        self.meter = meter
+        self.total = source.total
+        # Alguns tamanhos da biblioteca diferem do buffer realmente gerado.
+        with source.data.getbuffer() as view:
+            self.length = len(view)
+
+    def __len__(self):
+        return self.length
+
+    def read(self, size=10240):
+        chunk = self.source.read(size)
+        self.meter.record(len(chunk))
+        return chunk
+
+
+def origin(url):
+    parts = urlsplit(url)
+    if parts.scheme != "https" or parts.username is not None or not parts.hostname:
+        raise ValueError("Endereço de medição inválido.")
+    return parts.hostname, parts.port or 443
+
+
+class PersistentHTTPS:
+    """Um pool limitado ao servidor escolhido, sem repetição nem redirecionamento."""
+
+    def __init__(self, url, limit, context=None):
+        self.endpoint = origin(url)
+        self.pool = urllib3.HTTPSConnectionPool(
+            *self.endpoint,
+            maxsize=limit,
+            block=True,
+            timeout=urllib3.Timeout(connect=5, read=8),
+            retries=False,
+            cert_reqs=ssl.CERT_REQUIRED,
+            ssl_context=context or ssl.create_default_context(),
+            blocksize=65536,
+        )
+
+    def open(self, request):
+        if origin(request.full_url) != self.endpoint:
+            raise OSError("Servidor divergente")
+        url = urlsplit(request.full_url)
+        path = url.path or "/"
+        if url.query:
+            path += "?" + url.query
+        headers = dict(request.header_items())
+        headers.update({"Accept-Encoding": "identity", "User-Agent": "NetworkDiagnosticSuite/1.6"})
+        if request.data is not None:
+            headers.setdefault("Content-Type", "application/x-www-form-urlencoded")
+        response = self.pool.urlopen(
+            request.get_method(),
+            path,
+            headers=headers,
+            body=request.data,
+            pool_timeout=10,
+            redirect=False,
+            retries=False,
+            preload_content=False,
+            decode_content=False,
+        )
+        if response.status != 200:
+            response.close()
+            response.release_conn()
+            raise OSError("O servidor recusou a transferência.")
+        return response
+
+    def close(self):
+        self.pool.close()
+
+
+def make_transport(client, limit, enabled):
+    # Preserva o transporte fornecido pelo chamador e as políticas locais de proxy.
+    if enabled and isinstance(client._opener, OpenerDirector):
+        proxies = getproxies()
+        if not (proxies.get("https") or proxies.get("all")):
+            return PersistentHTTPS(client.best["url"], limit)
+    return None

@@ -12,7 +12,13 @@ from workers.speedtest_engine.download_upload_service import (
 )
 from workers.speedtest_engine.history_service import HistoryService
 from workers.speedtest_engine.jitter_service import JitterService
-from workers.speedtest_engine.latency import Latency, LatencyReport, LoadProbe
+from workers.speedtest_engine.latency import (
+    JITTER_ALERT_MS,
+    LOAD_ALERT_MS,
+    Latency,
+    LatencyReport,
+    LoadProbe,
+)
 from workers.speedtest_engine.location_service import LocationService
 from workers.speedtest_engine.models import HistoryItem
 from workers.speedtest_engine.ping_service import PingService
@@ -26,6 +32,8 @@ def metric(value, unit="ms", precision=1):
 
 
 class SpeedtestWorker(QThread):
+    reading = Signal(str, float)
+    selected_server = Signal(object)
     progress_msg = Signal(str)
     progress_val = Signal(int)
     result = Signal(dict)
@@ -41,7 +49,7 @@ class SpeedtestWorker(QThread):
         self.server_selector = ServerSelector()
         self.ping_service = PingService()
         self.jitter_service = JitterService()
-        self.transfer_service = DownloadUploadService()
+        self.transfer_service = DownloadUploadService(self.reading.emit)
 
     def _check_cancel(self):
         return self.cancelled.is_set() or self.isInterruptionRequested()
@@ -56,7 +64,9 @@ class SpeedtestWorker(QThread):
         if self.selected:
             return self.selected
         self.stage(15, "Buscando servidores próximos…")
-        servers = self.server_selector.fetch_servers(location, self._check_cancel)
+        servers = self.server_selector.fetch_servers(
+            location, self._check_cancel, expanded=self.discovery
+        )
         candidates = self.server_selector.get_best_servers(
             servers, location, len(servers) if self.discovery else 5
         )
@@ -90,11 +100,16 @@ class SpeedtestWorker(QThread):
             target = self._choose(location)
             if not target:
                 return
+            self.selected_server.emit(target)
             self.stage(40, f"Medindo latência em {target.name}…")
             ping, samples = self.ping_service.execute_icmp_ping(
                 target.host, PING_PACKETS, self._check_cancel
             )
             jitter = self.jitter_service.calculate_jitter(samples)
+            if jitter is not None:
+                self.reading.emit("jitter", float(jitter))
+            if ping.packet_loss is not None:
+                self.reading.emit("loss", float(ping.packet_loss))
             self.stage(50, "Preparando conexão segura…")
             client = speedtest.Speedtest(secure=True, timeout=8, shutdown_event=self.cancelled)
             # A biblioteca usa apenas o endereço do servidor nas transferências.
@@ -131,6 +146,9 @@ class SpeedtestWorker(QThread):
             self.result.emit(
                 dict(
                     details="       /       ".join(details),
+                    transport="HTTPS persistente"
+                    if self.transfer_service.records["upload"]["pooled"]
+                    else "HTTPS compatível",
                     server=target.sponsor,
                     location=target.name,
                     server_id=target.server_id,
@@ -140,6 +158,19 @@ class SpeedtestWorker(QThread):
                     timestamp=item.timestamp,
                     down_mbps=down,
                     up_mbps=up,
+                    alert=bool(
+                        ping.packet_loss
+                        or not all(
+                            p.ms is not None for p in (report.idle, report.download, report.upload)
+                        )
+                        or (jitter or 0) >= JITTER_ALERT_MS
+                        or any(
+                            (p.change(report.idle) or 0) >= LOAD_ALERT_MS
+                            for p in (report.download, report.upload)
+                        )
+                    ),
+                    jitter_ms=jitter,
+                    loss_pct=ping.packet_loss,
                     jitter=metric(jitter),
                     loss=metric(ping.packet_loss, "%"),
                     download=metric(down, "Mbps", 2),

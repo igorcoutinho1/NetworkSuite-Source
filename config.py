@@ -20,6 +20,10 @@ class ConfigManager:
                 "export_path": str(REPORTS_DIR),
                 "show_public_ip": False,
                 "lookup_public_ip": True,
+                "delay_ms": 100,
+                "jitter_ms": 15,
+                "outage_samples": 3,
+                "persistent_https": True,
             }
             obj.load()
             cls._instance = obj
@@ -40,6 +44,15 @@ class ConfigManager:
                 self.config["export_path"] = path
             self.config["lookup_public_ip"] = data.get("lookup_public_ip") is not False
             self.config["show_public_ip"] = data.get("show_public_ip") is True
+            self.config["persistent_https"] = data.get("persistent_https") is not False
+            for key, low, high in (
+                ("delay_ms", 5, 2000),
+                ("jitter_ms", 1, 500),
+                ("outage_samples", 2, 10),
+            ):
+                value = data.get(key)
+                if type(value) is int:
+                    self.config[key] = max(low, min(high, value))
         except (OSError, ValueError, TypeError, OverflowError):
             logging.getLogger("NetworkSuite").warning("Não foi possível ler as preferências locais.")
 

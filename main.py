@@ -274,7 +274,8 @@ class MainWindow(QMainWindow):
         for index in range(self.stacked_widget.count()):
             page = self.stacked_widget.widget(index)
             workers.extend(
-                getattr(page, key, None) for key in ("worker", "checker_worker", "downloader_worker")
+                getattr(page, key, None)
+                for key in ("worker", "monitor_worker", "checker_worker", "downloader_worker")
             )
         active = [w for w in workers if isinstance(w, QThread) and w.isRunning()]
         if active:

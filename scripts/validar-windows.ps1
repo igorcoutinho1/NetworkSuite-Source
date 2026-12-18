@@ -5,7 +5,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Falha nos testes offline" }
 
     python -m unittest discover -s tests -p "test_*.py"
-    if ($LASTEXITCODE -ne 0) { throw "Falha nos testes da fase 2" }
+    if ($LASTEXITCODE -ne 0) { throw "Falha nos testes automatizados" }
 
     pyinstaller --noconfirm --onefile --windowed --icon="assets/icons/app_icon.png" --add-data "assets;assets" --name "NetworkDiagnosticSuite" main.py
     if ($LASTEXITCODE -ne 0) { throw "Falha ao compilar" }

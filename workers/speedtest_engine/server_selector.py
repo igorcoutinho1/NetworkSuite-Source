@@ -13,16 +13,35 @@ def country_code(country):
 
 
 class ServerSelector:
-    def fetch_servers(self, client_location, is_cancelled):
-        try:
-            response = requests.get(
-                "https://c.speedtest.net/speedtest-servers-static.php", timeout=10, allow_redirects=False
-            )
-            if response.status_code != 200:
-                raise ConnectionError("O catálogo de servidores está indisponível.")
-            root = ET.fromstring(response.content)
-        except (requests.RequestException, ET.ParseError) as exc:
-            raise ConnectionError("Não foi possível obter a lista de servidores.") from exc
+    catalogs = (
+        "https://c.speedtest.net/speedtest-servers-static.php",
+        "https://www.speedtest.net/speedtest-servers.php",
+    )
+
+    def fetch_servers(self, client_location, is_cancelled, *, expanded=False):
+        by_id = {}
+        received = False
+        for url in self.catalogs:
+            if is_cancelled():
+                return []
+            try:
+                response = requests.get(url, timeout=(4, 8), allow_redirects=False)
+                if response.status_code != 200:
+                    continue
+                root = ET.fromstring(response.content)
+            except (requests.RequestException, ET.ParseError):
+                continue
+            received = True
+            for server in self._parse(root, client_location, is_cancelled):
+                by_id.setdefault(server.server_id, server)
+            if by_id and not expanded:
+                break
+        if not received:
+            raise ConnectionError("Não foi possível obter a lista de servidores.")
+        return [] if is_cancelled() else list(by_id.values())
+
+    @staticmethod
+    def _parse(root, client_location, is_cancelled):
         country = country_code(client_location.country)
         servers = []
         for entry in root.iter("server"):
@@ -37,7 +56,10 @@ class ServerSelector:
                 lat, lon = float(entry.get("lat")), float(entry.get("lon"))
                 url = urlsplit(entry.get("url", ""))
                 if (
-                    url.scheme not in ("https", "http")
+                    not entry.get("id", "").isascii()
+                    or not entry.get("id", "").isdecimal()
+                    or url.port == 0
+                    or url.scheme not in ("https", "http")
                     or not url.hostname
                     or url.username is not None
                     or not -90 <= lat <= 90

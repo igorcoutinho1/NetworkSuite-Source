@@ -1,6 +1,6 @@
 # Network Diagnostic Suite
 
-Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.5.0 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
+Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.6.0 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
 
 ## Antes de testar
 
@@ -26,7 +26,7 @@ py -3.11 -m venv .venv
 ## Como comparar com o Speedtest.net
 
 1. Use o mesmo computador e a mesma interface. Pause sincronizações, downloads e outros testes. Mantenha a mesma configuração de VPN durante todas as rodadas.
-2. No [Speedtest.net](https://www.speedtest.net/pt), anote o provedor do servidor, a cidade e, se disponível, o ID. Na suíte, clique em **Buscar servidores**, digite a cidade, o provedor ou o ID e selecione uma sugestão.
+2. No [Speedtest.net](https://www.speedtest.net/pt), anote o provedor do servidor, a cidade e, se disponível, o ID. Na suíte, clique em **Buscar servidores**, digite a cidade, o provedor ou o ID e selecione uma sugestão. A busca manual reúne dois catálogos por ID quando disponíveis e aceita nomes sem acento. O ID do resultado no site identifica uma medição e não serve para selecionar o servidor.
 3. Alterne três testes em cada ferramenta, um por vez. Anote o horário, a interface, o servidor e os dois valores em Mbps. Para cada direção e ferramenta, ordene as três medidas e compare o valor central. Se os servidores forem diferentes, registre essa limitação.
 4. Se uma etapa falhar, tente outro servidor HTTPS. Um teste parcial não entra no histórico. A tela identifica o resultado anterior quando ele existir na sessão.
 
@@ -34,13 +34,28 @@ A lista é filtrada pelo país estimado a partir do IP. Na seleção automática
 
 O motor é o [speedtest-cli 2.1.3](https://github.com/sivel/speedtest-cli#inconsistency). Os servidores disponíveis, o protocolo e o paralelismo podem diferir do teste no navegador. A suíte usa a quantidade de conexões indicada pelo motor, limitada a 16 por fase. O jitter exibido é a média das diferenças absolutas entre respostas ICMP consecutivas. O sinal “—” indica ausência de amostras suficientes. Não aplique fatores de correção para igualar medições.
 
+### Leitura dos mostradores
+
+Durante a transferência, o arco mostra a taxa parcial acumulada. Ao final da etapa, o valor vem do cálculo do motor. A escala inicial de 1.000 Mbps aumenta se necessário. Os mostradores de jitter e perda usam as dez tentativas ICMP em repouso contra o servidor do teste. Abra **Detalhes** para ver o volume, a duração, o número de requisições e a latência em cada etapa.
+
+A opção **Ajustes → Reutilizar conexões HTTPS quando possível** fica ativa inicialmente. Cada etapa tem seu próprio conjunto de conexões com o servidor escolhido. A reutilização depende do servidor. Com proxy HTTPS detectado ou com a opção desligada, a suíte mantém o transporte compatível. Para comparar os modos, copie a primeira série antes de trocar a opção e repita as três rodadas no mesmo servidor. O modo aparece junto ao resultado.
+
+### Monitor de estabilidade
+
+**Monitorar** inicia uma verificação independente do teste de velocidade. O monitor roda até você clicar em **Parar monitor** ou fechar o aplicativo, inclusive ao mudar de tela. O gráfico guarda os últimos 120 segundos em memória. Passe o ponteiro pelos pontos para inspecionar as amostras. A contagem de quedas vale para a sessão inteira do monitor.
+
+- O monitor tenta um ping IPv4 para 1.1.1.1 a cada segundo. Se o ping falhar, tenta estabelecer uma conexão TCP com 8.8.8.8 na porta 443. Os tempos de espera podem alongar o intervalo. O monitor só faz essas consultas quando ativado.
+- A linha mostra a latência ICMP em milissegundos. A cor amarela indica latência de pelo menos 100 ms ou jitter de pelo menos 15 ms. O jitter usa até cinco diferenças absolutas entre respostas consecutivas. A perda conta apenas as tentativas ICMP da janela de 120 segundos.
+- Uma resposta ausente fica em amarelo na linha de zero. Três falhas consecutivas nos dois destinos indicam uma provável queda, marcada em vermelho abaixo da linha. Essa faixa é um indicador de estado, sem valor de latência. Bloqueios de rede podem causar o mesmo sinal. A indisponibilidade da ferramenta de ping interrompe o monitor.
+- Altere os limites em **Ajustes** com o monitor e o teste parados. Os limites do monitor são independentes dos avisos do teste de velocidade.
+
 ### Latência durante as transferências
 
-A suíte mede o tempo de resposta ICMP do mesmo host em repouso, durante o download e durante o upload. Cada série sob carga começa na primeira requisição e termina com a transferência. A tabela mostra a mediana, a diferença em relação ao repouso e quantas respostas chegaram. Com menos de três respostas em uma etapa, a mediana fica indisponível. Uma transferência válida continua visível mesmo se o servidor limitar ICMP.
+A suíte mede o tempo de resposta ICMP do mesmo host em repouso, durante o download e durante o upload. Cada série sob carga começa na primeira requisição e termina com a transferência. A tabela em **Detalhes** mostra a mediana, a diferença em relação ao repouso e quantas respostas chegaram. Com menos de três respostas em uma etapa, a mediana fica indisponível. Uma transferência válida continua visível mesmo se o servidor limitar ICMP.
 
 Um aumento de pelo menos 25 ms em uma etapa, jitter de pelo menos 15 ms em repouso ou perda parcial de respostas gera um aviso. São limites iniciais de triagem. O teste isolado não localiza a causa nem comprova congestionamento. O jitter e a perda no topo referem-se somente ao repouso.
 
-A tela calcula a mediana dos três últimos testes válidos consecutivos no mesmo servidor e interface. Trocar de interface ou IP local reinicia a série. O nome da interface reflete a rota IPv4 monitorada, que pode divergir da rota do teste em ambientes com VPN ou múltiplos links. Use **Copiar medições** para obter horários, ID do servidor, velocidades e latências. A cópia omite o endereço IP e o nome do provedor do usuário.
+A tela calcula a mediana dos três últimos testes válidos consecutivos no mesmo servidor, modo de transferência e interface. Trocar de interface ou IP local reinicia a série. O nome da interface reflete a rota IPv4 monitorada, que pode divergir da rota do teste em ambientes com VPN ou múltiplos links. Use **Copiar medições** para obter horários, ID do servidor, velocidades e latências. A cópia omite o endereço IP e o nome do provedor do usuário.
 
 ## Linux x86-64
 
@@ -72,6 +87,7 @@ Os testes usam diretório temporário, respostas simuladas de rede e a bibliotec
 
 ```powershell
 .\.venv\Scripts\python.exe tests\verificar_suite.py .
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"
 .\.venv\Scripts\python.exe main.py --verificar-inicio
 ```
 

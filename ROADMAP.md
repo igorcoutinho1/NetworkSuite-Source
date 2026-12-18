@@ -1,4 +1,4 @@
-# Homologação da versão 1.5.0
+# Homologação da versão 1.6.0
 
 ## Validação reproduzível
 
@@ -14,6 +14,8 @@
 - [ ] Consultar Ping, Traceroute, DNS, MTR e Wi-Fi em ambiente autorizado. Conferir as permissões de localização no Windows e o NetworkManager no Linux. Testar Caminho TCP apenas no Windows.
 - [ ] Realizar a [comparação com o Speedtest.net](README.md#como-comparar-com-o-speedtestnet) e registrar CPU, VPN, servidor e horário. Comparar as medianas de três rodadas, uma por vez. Usar o botão de cópia para registrar as amostras de latência.
 - [ ] Repetir a medição com ICMP indisponível e conferir a ausência de valores artificiais. Cancelar durante download e upload e verificar se o último resultado válido permanece visível.
+- [ ] Repetir as três rodadas com e sem reutilização de conexões HTTPS. Registrar o modo efetivo e comparar as duas séries separadamente. Uma redução no número de conexões não garante aumento de Mbps.
+- [ ] Ativar o monitor, verificar os pontos com o mouse e conferir se uma perda isolada difere de uma queda persistente. Validar contagem única por interrupção, recuperação, parada do monitor e encerramento da janela durante o teste.
 - [ ] Conferir os relatórios, o histórico e a persistência das configurações após reiniciar.
 - [ ] Validar a atualização manual no Windows com uma publicação controlada antes de distribuir uma versão estável.
 
