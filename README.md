@@ -1,6 +1,6 @@
 # Network Diagnostic Suite
 
-Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.7.0 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
+Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.8.0 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
 
 ## Antes de testar
 
@@ -17,11 +17,32 @@ py -3.11 -m venv .venv
 ## Diagnósticos
 
 - **Visão geral** acompanha o tráfego recebido e enviado pela interface da rota IPv4 ativa. Os gráficos cobrem os últimos 60 segundos. O volume inclui os demais programas abertos na máquina.
+- **Conectividade** verifica o gateway, duas conexões TCP externas e uma consulta DNS em paralelo.
 - **Ping, Traceroute, DNS e MTR** mostram respostas, tempos e perdas. Uma ausência de resposta intermediária pode ocorrer mesmo quando o destino final responde.
 - **Teste de velocidade** mede as transferências em Mbps e mostra o servidor, a latência ICMP, o jitter e a perda. O teste pode consumir muitos dados.
 - **Wi-Fi** mostra a conexão ativa informada pelo NetworkManager no Linux ou pelo serviço WLAN no Windows. Confira a permissão de localização do sistema se o Windows restringir a consulta.
 - **Portas TCP e Caminho TCP** destinam-se a redes onde você tem autorização para fazer diagnósticos. Caminho TCP está disponível apenas no Windows e pode exigir privilégios adicionais. Um tempo esgotado isolado não determina a causa.
 - As telas com **Exportar** oferecem TXT, CSV e PDF. Confira os dados da rede antes de compartilhar um arquivo.
+
+## Conectividade
+
+Abra **Conectividade** e escolha **Verificar agora** para uma rodada ou **Monitorar a cada 5 s** para repetir. A tela não inicia consultas ao abrir. As rodadas não se sobrepõem. A marca verde no menu indica que o monitor continua ativo mesmo ao trocar de tela. Clique em **Parar** para encerrar.
+
+| Verificação | O que a suíte mede |
+| --- | --- |
+| Gateway | Ping de uma tentativa no próximo salto da rota IPv4 para 8.8.8.8. Uma rota direta ou sem gateway identificado fica inconclusiva. |
+| Internet 1 e 2 | Tempo de abertura de uma conexão TCP na porta 443 de 8.8.8.8 e 1.1.1.1. O teste fecha os sockets sem enviar requisições HTTP. |
+| DNS | Consulta do registro A de `example.com.` pelos servidores identificados pelo dnspython na configuração local. A busca por sufixos fica desativada. |
+
+Os tempos correspondem a operações diferentes. Uma conexão TCP bem-sucedida confirma acesso àquele destino e porta. O navegador pode usar um proxy ou DNS seguro diferente. Uma VPN ou uma segunda interface pode alterar o caminho de cada destino. A suíte verifica a rota de referência antes e depois de cada rodada. Se detectar uma troca, descarta as medições dessa rodada e marca a coluna como inconclusiva.
+
+- **Só o DNS falhou.** Abra **Consulta DNS** pelo atalho e confira outro nome com o mesmo resolvedor. O atalho não dispara uma nova consulta.
+- **O gateway não respondeu, mas os destinos externos responderam.** O roteador pode filtrar ICMP. O acesso externo foi observado mesmo assim.
+- **O gateway respondeu e os dois destinos externos falharam.** Confira a rota, a VPN e os filtros de saída. Esses resultados sozinhos não localizam uma falha na operadora.
+
+Uma coluna do histórico representa uma rodada. Clique nela ou use as setas, Home e End no gráfico para consultar os resultados daquele horário. **Ver mais recente** volta a acompanhar o último resultado. O histórico mantém até 60 rodadas em memória, inclusive entre testes manuais. A seleção volta à rodada mais recente quando sai dessa janela. **Limpar** só afeta esta tela e fica disponível com o monitor parado. **Copiar resumo** copia a rodada exibida com horário e alvos públicos, sem IPs locais, IP do gateway ou nome da interface.
+
+A nova tela é independente do histórico de estabilidade do teste de velocidade. Seus resultados não alteram o cálculo de disponibilidade. Os destinos externos e o resolvedor recebem as tentativas de conexão e consultas enquanto a verificação estiver ativa. O aplicativo não modifica rotas, servidores DNS ou regras de firewall.
 
 ## Como comparar com o Speedtest.net
 
@@ -83,7 +104,7 @@ sha256sum -c SHA256SUMS
 ./NetworkDiagnosticSuite
 ```
 
-A soma incluída serve para conferir a extração. Para verificar a procedência, baixe o pacote diretamente da execução do GitHub Actions deste repositório. Ping, Traceroute e MTR usam utilitários do sistema. No Ubuntu e Debian, os pacotes correspondentes são `iputils-ping` e `traceroute`. No Fedora, use `iputils` e `traceroute`. O painel de Wi-Fi lê o estado atual com `nmcli` sem solicitar nova varredura e requer o serviço NetworkManager ativo.
+A soma incluída serve para conferir a extração. Para verificar a procedência, baixe o pacote diretamente da execução do GitHub Actions deste repositório. Ping, Traceroute e MTR usam utilitários do sistema. No Ubuntu e Debian, os pacotes correspondentes são `iputils-ping` e `traceroute`. No Fedora, use `iputils` e `traceroute`. Para identificar a rota, prefira instalar `iproute2` no Ubuntu e Debian ou `iproute` no Fedora. Sem o comando `ip`, a suíte tenta localizar uma rota padrão da interface ativa em `/proc/net/route`. O painel de Wi-Fi lê o estado atual com `nmcli` sem solicitar nova varredura e requer o serviço NetworkManager ativo.
 
 Para compilar em Linux com Python 3.11 e ambiente virtual ativo, use `python -m pip install -r requirements.txt pyinstaller` e depois `bash scripts/validar-linux.sh`.
 

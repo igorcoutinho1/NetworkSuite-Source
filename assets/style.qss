@@ -59,3 +59,4 @@ QTableView#incidents { background:#191D22; alternate-background-color:#1C2127; b
 QTableView#incidents::item { padding:0 4px; }
 QTableView#incidents::item:hover { background:#25303A; }
 QTableView#incidents::item:selected { background:#244C70; color:#FFFFFF; }
+QPushButton#nav[monitoring="true"] { border-left:3px solid #5CD2BA; }

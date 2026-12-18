@@ -1,4 +1,4 @@
-# Homologação da versão 1.7.0
+# Homologação da versão 1.8.0
 
 ## Validação reproduzível
 
@@ -12,6 +12,8 @@
 - [ ] Abrir o aplicativo em uma pasta nova, conferir o ícone, a versão, o redimensionamento e o acesso a cada tela em 100% e 125% de escala.
 - [ ] Alternar entre cabo e Wi-Fi, validar o nome da interface e a reinicialização dos gráficos e das séries. Desabilitar o IP público e reabrir o aplicativo.
 - [ ] Consultar Ping, Traceroute, DNS, MTR e Wi-Fi em ambiente autorizado. Conferir as permissões de localização no Windows e o NetworkManager no Linux. Testar Caminho TCP apenas no Windows.
+- [ ] Em Conectividade, verificar uma rodada e iniciar o monitor. Selecionar uma coluna, comparar o resumo, retornar à rodada mais recente e parar. Conferir se o resumo não contém IPs locais.
+- [ ] Conferir a rota indicada com e sem VPN. Em uma rede de teste, comparar gateway com ICMP filtrado, indisponibilidade de um destino TCP e falha de DNS. Validar o cancelamento e a troca de rede.
 - [ ] Realizar a [comparação com o Speedtest.net](README.md#como-comparar-com-o-speedtestnet) e registrar CPU, VPN, servidor e horário. Comparar as medianas de três rodadas, uma por vez. Usar o botão de cópia para registrar as amostras de latência.
 - [ ] Repetir a medição com ICMP indisponível e conferir a ausência de valores artificiais. Cancelar durante download e upload e verificar se o último resultado válido permanece visível.
 - [ ] Repetir as três rodadas com e sem reutilização de conexões HTTPS. Registrar o modo efetivo e comparar as duas séries separadamente. Uma redução no número de conexões não garante aumento de Mbps.

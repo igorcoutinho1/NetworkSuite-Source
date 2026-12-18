@@ -47,6 +47,7 @@ from PySide6.QtWidgets import (
 from config import ConfigManager
 from constants import APP_NAME, APP_VERSION, ASSETS_DIR
 from ui.about_window import AboutWindow
+from ui.connectivity_window import ConnectivityWindow
 from ui.dashboard import DashboardWindow
 from ui.mtr_window import MTRWindow
 from ui.nslookup_window import NSLookupWindow
@@ -64,6 +65,7 @@ from workers.ip_worker import NetworkStatusWorker, TrafficWorker
 
 PAGES = [
     ("dashboard", "Visão geral", DashboardWindow),
+    ("connectivity", "Conectividade", ConnectivityWindow),
     ("ping", "Ping", PingWindow),
     ("tracert", "Traceroute", TracertWindow),
     ("nslookup", "Consulta DNS", NSLookupWindow),
@@ -155,6 +157,8 @@ class MainWindow(QMainWindow):
             for attr in ("btn_start", "btn_refresh", "btn_check_update", "btn_save"):
                 if hasattr(page, attr):
                     getattr(page, attr).setProperty("primary", True)
+        self.connectivity_view.open_dns.connect(self.btn_nslookup.click)
+        self.connectivity_view.monitoring.connect(self._show_monitor_status)
         self.btn_dashboard.setChecked(True)
         self._set_compact(self.width() < 1160)
         right = QVBoxLayout()
@@ -186,6 +190,15 @@ class MainWindow(QMainWindow):
         layout.addLayout(right, 1)
         self.settings_view.saved.connect(self._settings_changed)
 
+    def _show_monitor_status(self, active):
+        button = self.btn_connectivity
+        button.setProperty("monitoring", active)
+        button.setToolTip(
+            "Conectividade em monitoramento" if active else ("Conectividade" if self._compact else "")
+        )
+        button.style().unpolish(button)
+        button.style().polish(button)
+
     def _toggle_sidebar(self):
         self._manual_sidebar = not self._compact
         self._set_compact(self._manual_sidebar)
@@ -203,7 +216,11 @@ class MainWindow(QMainWindow):
         for btn in self.buttons:
             btn.setProperty("compact", value)
             btn.setText("" if value else "  " + btn.accessibleName())
-            btn.setToolTip(btn.accessibleName() if value else "")
+            btn.setToolTip(
+                "Conectividade em monitoramento"
+                if btn.property("monitoring")
+                else (btn.accessibleName() if value else "")
+            )
             btn.style().unpolish(btn)
             btn.style().polish(btn)
 
