@@ -54,13 +54,19 @@ class WifiSignalIcon(QWidget):
         if self.signal_pct >= 75:
             rect3 = QRectF(cx - 70, cy - 70, 140, 140)
             painter.drawArc(rect3, 45 * 16, 90 * 16)
+        painter.end()
 
 
 class WifiWindow(QWidget):
     def __init__(self) -> None:
         super().__init__()
-        self.worker = None
+        self.fields = []
         self._setup_ui()
+        # A janela mantém uma única tarefa, com as conexões de sinais estáveis.
+        self.worker = WifiWorker(self)
+        self.worker.result_ready.connect(self.populate_data)
+        self.worker.error.connect(self.show_error)
+        self.worker.finished.connect(self._ready)
 
     def _setup_ui(self) -> None:
         layout = QVBoxLayout(self)
@@ -103,23 +109,22 @@ class WifiWindow(QWidget):
         layout.addStretch()
 
     def run_diagnostic(self) -> None:
+        if self.worker.isRunning():
+            return
         self.btn_refresh.setEnabled(False)
-        self.lbl_signal_text.setText("Analisando...")
-
-        for i in reversed(range(self.grid_layout.count())):
-            self.grid_layout.itemAt(i).widget().setParent(None)
-
-        self.worker = WifiWorker()
-        self.worker.result_ready.connect(self.populate_data)
-        self.worker.error.connect(self.show_error)
-        self.worker.finished.connect(self._ready)
+        self.lbl_signal_text.setText("Analisando…")
+        self.wifi_icon.set_signal(0)
+        for pair in self.fields:
+            for field in pair:
+                field.clear()
+                field.hide()
         self.worker.start()
 
     def _ready(self):
         self.btn_refresh.setEnabled(True)
 
     def populate_data(self, data: dict) -> None:
-        signal = data.pop("signal_percent", 0)
+        signal = data.get("signal_percent", 0)
 
         self.wifi_icon.set_signal(signal)
         self.lbl_signal_text.setText(f"{signal}%")
@@ -151,7 +156,7 @@ class WifiWindow(QWidget):
             "receive rate (mbps)": "Taxa de recepção (Mbps)",
             "transmit rate (mbps)": "Taxa de transmissão (Mbps)",
         }
-        row, col = 0, 0
+        index = 0
         for key, value in data.items():
             key = aliases.get(key.casefold(), key)
             if (
@@ -159,17 +164,20 @@ class WifiWindow(QWidget):
                 or "Rate" in key
                 or "Authentication" in key
             ):
-                lbl_k = label(str(key))
-                lbl_v = label(str(value), "value")
-                lbl_v.setWordWrap(True)
-
-                self.grid_layout.addWidget(lbl_k, row, col)
-                self.grid_layout.addWidget(lbl_v, row, col + 1)
-
-                row += 1
-                if row > 7:  # Quebra para a segunda coluna da grid
-                    row = 0
-                    col += 2
+                if index == len(self.fields):
+                    column, row = divmod(index, 8)
+                    name = label("")
+                    reading = label("", "value")
+                    reading.setWordWrap(True)
+                    self.grid_layout.addWidget(name, row, 2 * column)
+                    self.grid_layout.addWidget(reading, row, 2 * column + 1)
+                    self.fields.append((name, reading))
+                name, reading = self.fields[index]
+                name.setText(str(key))
+                reading.setText(str(value))
+                name.show()
+                reading.show()
+                index += 1
 
     def show_error(self, msg: str) -> None:
         self.lbl_signal_text.setText("—")

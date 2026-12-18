@@ -21,6 +21,7 @@ from PySide6.QtGui import QKeyEvent
 from PySide6.QtWidgets import QApplication
 
 from ui.connectivity_window import ConnectivityWindow, copy_text
+from ui.wifi_window import WifiWindow
 from workers import connectivity_worker as engine
 from workers import ipv4_route as routing
 from workers.connectivity_worker import ConnectivityWorker, Reading, Round
@@ -292,3 +293,52 @@ class TestPage(unittest.TestCase):
         v.open_dns.connect(lambda: visits.append(True))
         v.dns_button.click()
         self.assertEqual(visits, [True])
+
+
+class TestWifiRefresh(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def test_repeat_refresh_with_real_qthread(self):
+        view = WifiWindow()
+        self.addCleanup(view.close)
+        worker = view.worker
+        samples = [
+            "Nome : Wi-Fi\nSSID : Uma rede\nSinal : 83%\nCanal : 36",
+            "Name : Wi-Fi\nSSID : Another network\nSignal : 44%\nChannel : 6",
+        ]
+        with (
+            patch("workers.wifi_worker.WINDOWS", True),
+            patch.object(worker, "_get_independent_local_ip", return_value="192.0.2.2"),
+            patch("workers.wifi_worker.subprocess.check_output", side_effect=samples * 10),
+            patch("ui.wifi_window.QMessageBox.warning") as warning,
+        ):
+            for index in range(20):
+                view.btn_refresh.click()
+                self.assertTrue(worker.wait(4000))
+                self.app.processEvents()
+                self.assertTrue(view.btn_refresh.isEnabled())
+                self.assertIs(view.worker, worker)
+                self.assertEqual(len(view.fields), 4)
+                self.assertEqual(view.lbl_signal_text.text(), "44%" if index % 2 else "83%")
+                if index == 0:
+                    original = view.fields[0]
+                self.assertIs(original, view.fields[0])
+            warning.assert_not_called()
+
+    def test_changing_data_clears_stale_fields(self):
+        view = WifiWindow()
+        self.addCleanup(view.close)
+        with patch.object(view.worker, "start"):
+            for _ in range(100):
+                view.run_diagnostic()
+                data = {"SSID": "Rede A", "Canal": "36", "Sinal": "70%", "signal_percent": 70}
+                view.populate_data(data)
+                self.assertIn("signal_percent", data)
+                view.run_diagnostic()
+                view.populate_data({"SSID": "Rede B", "signal_percent": 50})
+                self.assertEqual(view.grid_layout.count(), 4)
+                self.assertEqual(view.fields[0][1].text(), "Rede B")
+                self.assertEqual(view.fields[1][1].text(), "")
+                self.assertTrue(view.fields[1][1].isHidden())
