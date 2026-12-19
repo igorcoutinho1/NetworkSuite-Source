@@ -1,4 +1,4 @@
-# Homologação da versão 1.10.0
+# Homologação da versão 1.11.0
 
 ## Validação reproduzível
 
@@ -12,7 +12,7 @@
 - [ ] Abrir o aplicativo em uma pasta nova, conferir o ícone, a versão, o redimensionamento e o acesso a cada tela em 100% e 125% de escala.
 - [ ] Alternar entre cabo e Wi-Fi, validar o nome da interface e a reinicialização dos gráficos e das séries. Desabilitar o IP público e reabrir o aplicativo.
 - [ ] Consultar Ping, Traceroute, DNS, MTR e Wi-Fi em ambiente autorizado. Conferir as permissões de localização no Windows e o NetworkManager no Linux. Testar Caminho TCP apenas no Windows.
-- [ ] Abrir o perfil da versão 1.9.0 e conferir os cadastros, as preferências e a última velocidade salva. Verificar se a mediana começa vazia.
+- [ ] Abrir uma cópia do perfil da versão 1.10.0 e conferir os cadastros, as preferências e a última velocidade salva. Verificar se a mediana começa vazia.
 - [ ] Definir a Área de Trabalho para relatórios, fechar e reabrir. Conferir o destino do PDF, TXT e CSV. Verificar que as preferências e os bancos continuam na pasta do perfil.
 - [ ] Consultar o Histórico e filtrar por ferramenta. Testar desativação do diário, reabertura e limpeza em um perfil de teste.
 - [ ] Verificar a meta de SLA com e sem amostras, os três períodos e a seleção de um equipamento. Alternar tela cheia com F11 e sair com Esc. Reabrir no painel sem disparar coletas.
@@ -29,10 +29,12 @@
 - [ ] Abrir o histórico durante a coleta e após reiniciar. Conferir o tempo observado, a disponibilidade e a duração de cada queda. Simular uma suspensão e uma interrupção de coleta, sem presumir reconexão.
 - [ ] Conferir a mesma sessão em PDF, CSV e TXT com horários em UTC. Desativar o armazenamento de novas sessões e conferir a preservação das anteriores.
 - [ ] Conferir os relatórios, o histórico e a persistência das configurações após reiniciar.
-- [ ] Validar a atualização manual no Windows com uma publicação controlada antes de distribuir uma versão estável.
+- [ ] Em um perfil de teste, recusar a redução dos prazos e conferir que os dados continuam disponíveis. Repetir com confirmação e verificar a remoção apenas dos registros expirados. Salvar um teste resumido e confirmar a ausência do destino no diário.
+- [ ] Desativar a gravação de velocidade e fazer um teste. Verificar o resultado na sessão e reabrir para confirmar que o teste ficou fora do banco. Conferir a limpeza separada da velocidade.
+- [ ] Validar a atualização manual no Windows e no Linux com uma publicação controlada. Cancelar uma transferência, repetir o download e comparar os pacotes com o manifesto.
 
 ## Próximas entregas
 
 1. Avaliar um segundo motor de velocidade, conforme as medições em campo e as condições de distribuição.
-2. Revisar assinatura de pacotes, dependências e retenção do histórico. Preparar a distribuição estável e o atualizador para Linux.
+2. Avaliar assinatura independente dos pacotes, revisão das dependências e backup local criptografado.
 3. Avaliar orientações assistidas após a estabilização e limitar as recomendações ao sistema operacional detectado.

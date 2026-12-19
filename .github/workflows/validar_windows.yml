@@ -1,6 +1,7 @@
 name: Validar Windows
 
 on:
+  workflow_call:
   push:
     branches:
       - 'fase-*'

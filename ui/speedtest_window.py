@@ -309,6 +309,7 @@ class SpeedtestWindow(QWidget):
         self.lbl_status.setText("Preparando…")
         tone(self.lbl_status, "secondary")
         worker = SpeedtestWorker(None if discovery else self.server.currentData(), discovery)
+        worker.save_history = self.config.get("save_speed")
         worker.transfer_service.persistent = self.config.get("persistent_https")
         self.worker = worker
         worker.progress_msg.connect(self.update_status_msg)
@@ -404,9 +405,31 @@ class SpeedtestWindow(QWidget):
         )
         saved = data.get("saved", True)
         self.lbl_status.setText(
-            ("Teste concluído. " if saved else "Histórico indisponível. ") + data.get("diagnosis", "")
+            (
+                "Teste concluído. "
+                if saved
+                else "Somente nesta sessão. "
+                if saved is None
+                else "Histórico indisponível. "
+            )
+            + data.get("diagnosis", "")
         )
-        tone(self.lbl_status, "good" if saved and not data.get("alert") else "warning")
+        tone(self.lbl_status, "good" if saved is not False and not data.get("alert") else "warning")
+
+    def discard_history(self):
+        if self.worker:
+            return
+        self.batch.clear()
+        self.batch_key = None
+        self.previous = None
+        self.copy.setEnabled(False)
+        self.details_btn.setEnabled(False)
+        self.series.hide()
+        self._reset_values()
+        self.lbl_info.setText("Selecione um servidor ou use o modo automático.")
+        self.lbl_info.setToolTip("")
+        self.lbl_status.setText("Histórico de velocidade limpo.")
+        tone(self.lbl_status, "secondary")
 
     def _restore_previous(self):
         if not self.previous:

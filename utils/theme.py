@@ -1,6 +1,6 @@
 import pyqtgraph as pg
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QFontDatabase, QIcon, QPainter, QPixmap
+from PySide6.QtGui import QColor, QFontDatabase, QIcon, QPainter, QPalette, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QAbstractItemView, QLabel
 
@@ -66,6 +66,10 @@ def tone(widget, value):
 
 def apply_theme(app):
     app.setStyle("Fusion")
+    checks = app.palette("QCheckBox")
+    checks.setColor(QPalette.Base, QColor("#253442"))
+    checks.setColor(QPalette.Text, QColor("#EDF1F5"))
+    app.setPalette(checks, "QCheckBox")
     app.setStyleSheet((ASSETS_DIR / "style.qss").read_text(encoding="utf-8"))
     pg.setConfigOptions(background="#1B1F24", foreground=SUB, antialias=True)
 

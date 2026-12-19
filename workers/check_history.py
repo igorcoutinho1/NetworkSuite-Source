@@ -11,6 +11,7 @@ from queue import Queue
 
 from PySide6.QtCore import QThread, Signal
 
+from config import JOURNAL_DAYS, SPEED_DAYS
 from constants import DATA_DIR
 from workers.connectivity_worker import HISTORY_LIMIT, Reading, Round
 from workers.ipv4_route import Route
@@ -135,23 +136,45 @@ def recent_speed(path=DB_FILE):
     return results
 
 
+def maintain_speed(path, days, *, clear=False, now=None):
+    if type(days) is not int or days not in SPEED_DAYS:
+        raise ValueError("Prazo de retenção inválido.")
+    if not (days or clear) or not path.is_file():
+        return
+    cutoff = datetime.fromtimestamp((time.time() if now is None else now) - days * 86400).isoformat()
+    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=rw", uri=True, timeout=1)) as db, db:
+        db.execute("PRAGMA trusted_schema=OFF")
+        db.execute("PRAGMA foreign_keys=ON")
+        db.execute("PRAGMA secure_delete=ON")
+        db.execute("BEGIN IMMEDIATE")
+        if clear:
+            db.execute("DELETE FROM speedtest_history")
+        else:
+            db.execute("DELETE FROM speedtest_history WHERE datetime(timestamp)<datetime(?)", (cutoff,))
+
+
 class Journal:
     def __init__(self, path=None, speed=None):
         self.path = path or DATA_DIR / "database" / "checks.sqlite"
         self.speed = speed or DB_FILE
 
-    def query(self, write=None, clear=None, now=None):
+    def query(self, write=None, clear=None, now=None, days=KEEP_DAYS):
+        if type(days) is not int or days not in JOURNAL_DAYS:
+            raise ValueError("Prazo do diário inválido.")
         self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         now = time.time() if now is None else now
         with closing(sqlite3.connect(self.path, timeout=0.5)) as db, db:
             db.execute("PRAGMA trusted_schema=OFF")
+            db.execute("PRAGMA secure_delete=ON")
             db.execute("""CREATE TABLE IF NOT EXISTS checks(
                 id INTEGER PRIMARY KEY, stamp REAL, name TEXT, summary TEXT, detail TEXT, payload TEXT)""")
             if clear:
                 if clear == CONNECT:
                     db.execute("DELETE FROM checks WHERE name=?", (CONNECT,))
-                else:
+                elif clear == "all":
                     db.execute("DELETE FROM checks")
+                else:
+                    raise ValueError("Seleção inválida.")
             if write:
                 payload = None
                 if write.name == CONNECT:
@@ -163,7 +186,7 @@ class Journal:
                     "INSERT INTO checks(stamp,name,summary,detail,payload) VALUES(?,?,?,?,?)",
                     (write.at, write.name, write.summary[:480], write.detail[:24000], payload),
                 )
-            db.execute("DELETE FROM checks WHERE stamp<?", (now - KEEP_DAYS * 86400,))
+            db.execute("DELETE FROM checks WHERE stamp<?", (now - days * 86400,))
             for op, limit in (("=", HISTORY_LIMIT), ("<>", LIMIT)):
                 db.execute(
                     f"""DELETE FROM checks WHERE id IN
@@ -188,6 +211,7 @@ class Journal:
 
 class JournalWorker(QThread):
     changed = Signal(object, bool, str)
+    speed_removed = Signal()
 
     def __init__(self, parent, store=None):
         super().__init__(parent)
@@ -208,18 +232,25 @@ class JournalWorker(QThread):
         saved = []
         speed = []
         errors = {}
+        days, speed_days = KEEP_DAYS, 0
         while (job := self.jobs.get()) is not None:
             kind, entry = job
-            if kind in ("startup", "speed", "reload"):
+            if kind in ("startup", "policy") and entry is not None:
+                days, speed_days = entry
+                entry = None
+            if kind in ("startup", "speed", "reload", "policy", "clear_speed"):
                 try:
+                    maintain_speed(self.store.speed, speed_days, clear=kind == "clear_speed")
                     speed = recent_speed(self.store.speed)
+                    if kind == "clear_speed":
+                        self.speed_removed.emit()
                     errors.pop(SPEED, None)
                 except (sqlite3.Error, OSError, ValueError):
                     errors[SPEED] = "Histórico de velocidade indisponível."
-            if kind != "speed":
+            if kind not in ("speed", "clear_speed"):
                 try:
                     saved = self.store.query(
-                        write=entry, clear=kind if kind in ("all", CONNECT) else None
+                        write=entry, clear=kind if kind in ("all", CONNECT) else None, days=days
                     )
                     errors.pop(CONNECT, None)
                 except (sqlite3.Error, OSError, TypeError, ValueError):

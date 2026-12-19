@@ -290,6 +290,8 @@ class MainWindow(QMainWindow):
             self._set_compact(self.width() < 1160)
 
     def _settings_changed(self):
+        if self.checks_view.worker.isRunning():
+            self.checks_view.worker.submit("policy", self.checks_view.policy())
         if not self.config.get("lookup_public_ip"):
             self._public_ip = ""
         self._display_address()

@@ -127,6 +127,7 @@ class ConnectivityWindow(QWidget):
         super().__init__()
         self.worker = None
         self.history = deque(maxlen=HISTORY_LIMIT)
+        self._restored = set()
         self.selected = None
         self.stopping = False
         self.error = False
@@ -361,24 +362,45 @@ class ConnectivityWindow(QWidget):
         if not rows or self.history or self.worker:
             return
         self.history.extend(rows)
+        self._restored = {row.stamp for row in rows}
         self.render_round()
         self.clear_button.setEnabled(True)
         self.copy.setEnabled(True)
         self.status.setText(f"Histórico recuperado   ·   {rows[-1].stamp:%d/%m/%Y   %H:%M:%S}")
         self.info.setText("Dados de uma sessão anterior. Verifique agora para consultar a rede atual.")
 
+    def reconcile_history(self, retained):
+        expired = self._restored - retained
+        if not expired:
+            return
+        self._restored.difference_update(expired)
+        current = [row for row in self.history if row.stamp not in expired]
+        self.history.clear()
+        self.history.extend(current)
+        if self.selected and self.selected.stamp in expired:
+            self.selected = None
+        if current:
+            self.render_round()
+        else:
+            self._clear_display()
+
     def clear(self, *, notify=True):
         if self.worker is not None:
             return
         self.history.clear()
+        self._restored.clear()
         if notify:
             self.cleared.emit()
+        self._clear_display()
+
+    def _clear_display(self):
         self.selected = None
         self.follow.hide()
         self.dns_button.hide()
         self.copy.setEnabled(False)
         self.clear_button.setEnabled(False)
-        self.status.setText("Histórico limpo.")
+        if not self.worker:
+            self.status.setText("Histórico limpo.")
         self.stamp.clear()
         self.count.setText(f"Histórico   ·   até {HISTORY_LIMIT} rodadas")
         self.hint.setText("Cada coluna representa uma rodada.")

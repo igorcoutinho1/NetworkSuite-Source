@@ -1,5 +1,4 @@
-import sys
-
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QProgressBar,
@@ -11,7 +10,13 @@ from PySide6.QtWidgets import (
 from constants import APP_NAME, APP_VERSION, AUTHOR, DOWNLOADS_DIR
 from ui.dashboard import panel
 from utils.theme import label, tone
-from workers.update_worker import UpdateCheckerWorker, UpdateDownloaderWorker
+from workers.update_worker import (
+    ARTIFACT,
+    LINUX_PACKAGE,
+    PACKAGES,
+    UpdateCheckerWorker,
+    UpdateDownloaderWorker,
+)
 
 
 class AboutWindow(QWidget):
@@ -19,6 +24,7 @@ class AboutWindow(QWidget):
         super().__init__()
         self.current_version = f"v{APP_VERSION}"
         self.checker_worker = self.downloader_worker = self.asset = None
+        self.busy = False
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 20, 24, 20)
         layout.setSpacing(16)
@@ -28,76 +34,124 @@ class AboutWindow(QWidget):
         body.addWidget(label(f"{self.current_version}   /   Desenvolvido por {AUTHOR}"))
         layout.addWidget(box)
         box, body = panel()
-        body.addWidget(label("Atualizações", "section"))
-        self.lbl_update_status = label("O download é manual. O arquivo é verificado antes de ser salvo.")
+        head = QHBoxLayout()
+        head.addWidget(label("Atualizações", "section"), 1)
+        head.addWidget(label(PACKAGES.get(ARTIFACT, "Plataforma sem pacote")))
+        body.addLayout(head)
+        self.lbl_update_status = label("A consulta é manual e considera as versões estáveis do GitHub.")
         self.lbl_update_status.setWordWrap(True)
         body.addWidget(self.lbl_update_status)
+        self.package = label("")
+        self.package.setWordWrap(True)
+        self.package.setTextInteractionFlags(Qt.TextSelectableByMouse | Qt.TextSelectableByKeyboard)
+        self.package.hide()
+        body.addWidget(self.package)
         self.progress_bar = QProgressBar()
         self.progress_bar.setFixedHeight(6)
         self.progress_bar.hide()
         body.addWidget(self.progress_bar)
         controls = QHBoxLayout()
         self.btn_check_update = QPushButton("Verificar atualizações")
-        self.btn_download = QPushButton("Baixar para Windows")
+        self.btn_check_update.setEnabled(ARTIFACT is not None)
+        self.btn_download = QPushButton("Baixar para " + PACKAGES.get(ARTIFACT, ""))
         self.btn_download.hide()
+        self.btn_cancel = QPushButton("Cancelar")
+        self.btn_cancel.hide()
         self.btn_check_update.clicked.connect(self.check_for_updates)
         self.btn_download.clicked.connect(self.start_download)
-        controls.addWidget(self.btn_check_update)
-        controls.addWidget(self.btn_download)
+        self.btn_cancel.clicked.connect(self.cancel)
+        for button in (self.btn_check_update, self.btn_download, self.btn_cancel):
+            controls.addWidget(button)
         controls.addStretch()
         body.addLayout(controls)
         layout.addWidget(box)
+        info = label(
+            "O aplicativo confere o tamanho e o SHA-256 informado pelo GitHub antes de salvar em Downloads. A instalação é manual."
+        )
+        info.setWordWrap(True)
+        layout.addWidget(info)
         layout.addStretch()
 
+    def message(self, text, kind="secondary"):
+        self.lbl_update_status.setText(text)
+        tone(self.lbl_update_status, kind)
+
     def check_for_updates(self):
+        if self.busy or not ARTIFACT:
+            return
+        self.busy = True
         self.btn_check_update.setEnabled(False)
         self.btn_download.hide()
+        self.package.hide()
         self.asset = None
-        self.lbl_update_status.setText("Consultando o GitHub…")
-        tone(self.lbl_update_status, "secondary")
-        self.checker_worker = UpdateCheckerWorker(self.current_version)
-        self.checker_worker.update_found.connect(self.on_update_checked)
-        self.checker_worker.error.connect(self.on_update_error)
-        self.checker_worker.finished.connect(self._ready)
+        self.message("Consultando o GitHub…")
+        if self.checker_worker is None:
+            self.checker_worker = UpdateCheckerWorker(self.current_version, ARTIFACT, self)
+            self.checker_worker.update_found.connect(self.on_update_checked)
+            self.checker_worker.error.connect(self.on_update_error)
+            self.checker_worker.finished.connect(self._ready)
         self.checker_worker.start()
 
     def _ready(self):
+        self.busy = False
         self.btn_check_update.setEnabled(True)
         self.btn_download.setEnabled(True)
+        self.btn_cancel.hide()
         self.progress_bar.hide()
 
     def on_update_checked(self, asset):
         self.asset = asset
         if asset is None:
-            self.lbl_update_status.setText("Nenhuma versão mais recente disponível")
-        elif sys.platform != "win32":
-            self.lbl_update_status.setText(f"A versão {asset.tag} está disponível apenas para Windows.")
+            self.message("Nenhuma versão mais recente disponível.", "good")
         else:
-            self.lbl_update_status.setText(f"Versão {asset.tag} disponível para Windows")
+            self.message(f"Versão {asset.tag} disponível para {PACKAGES[asset.name]}.", "info")
+            size = f"{asset.size / 1000000:.1f}".replace(".", ",")
+            self.package.setText(f"{asset.name}   ·   {size} MB\nSHA-256    {asset.digest}")
+            self.package.show()
             self.btn_download.show()
 
     def start_download(self):
-        if self.asset is None or sys.platform != "win32":
+        if self.busy or self.asset is None or self.asset.name != ARTIFACT:
             return
+        self.busy = True
         self.btn_download.setEnabled(False)
         self.btn_check_update.setEnabled(False)
+        self.btn_cancel.setEnabled(True)
+        self.btn_cancel.show()
         self.progress_bar.setValue(0)
         self.progress_bar.show()
-        self.lbl_update_status.setText("Baixando e verificando SHA-256…")
-        self.downloader_worker = UpdateDownloaderWorker(self.asset, DOWNLOADS_DIR)
-        self.downloader_worker.progress.connect(self.progress_bar.setValue)
-        self.downloader_worker.downloaded.connect(self.on_download_finished)
-        self.downloader_worker.error.connect(self.on_update_error)
-        self.downloader_worker.finished.connect(self._ready)
+        self.message("Baixando e verificando o pacote…")
+        if self.downloader_worker is None:
+            self.downloader_worker = UpdateDownloaderWorker(self.asset, DOWNLOADS_DIR, self)
+            self.downloader_worker.progress.connect(self.progress_bar.setValue)
+            self.downloader_worker.downloaded.connect(self.on_download_finished)
+            self.downloader_worker.cancelled.connect(self.on_cancelled)
+            self.downloader_worker.error.connect(self.on_update_error)
+            self.downloader_worker.finished.connect(self._ready)
+        self.downloader_worker.asset = self.asset
         self.downloader_worker.start()
 
+    def cancel(self):
+        if self.downloader_worker and self.downloader_worker.isRunning():
+            self.btn_cancel.setEnabled(False)
+            self.message("Cancelando o download…")
+            self.downloader_worker.requestInterruption()
+
+    def on_cancelled(self):
+        self.message("Download cancelado.")
+
     def on_update_error(self, message):
-        self.lbl_update_status.setText(message)
-        tone(self.lbl_update_status, "error")
+        self.message(message, "error")
 
     def on_download_finished(self, filename):
         self.btn_download.hide()
-        self.lbl_update_status.setText(
-            f"Arquivo verificado. Feche esta versão antes de abrir {filename}"
-        )
-        tone(self.lbl_update_status, "good")
+        self.package.setText(filename + "\nSHA-256    " + self.asset.digest)
+        if self.asset.name == LINUX_PACKAGE:
+            self.message(
+                "Pacote verificado. Extraia em uma nova pasta e feche a versão atual antes de abrir o aplicativo.",
+                "good",
+            )
+        else:
+            self.message(
+                "Arquivo verificado. Feche a versão atual antes de abrir o novo executável.", "good"
+            )

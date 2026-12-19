@@ -6,6 +6,9 @@ from PySide6.QtCore import QIODevice, QSaveFile
 
 from constants import CONFIG_FILE, REPORTS_DIR
 
+JOURNAL_DAYS = (1, 7, 30, 90)
+SPEED_DAYS = (0, 7, 30, 90, 365)
+
 
 class ConfigManager:
     """Preferências comuns às telas com gravação atômica por usuário."""
@@ -26,6 +29,10 @@ class ConfigManager:
                 "persistent_https": True,
                 "save_stability": True,
                 "remember_checks": True,
+                "save_speed": True,
+                "summary_only": False,
+                "journal_days": 30,
+                "speed_days": 0,
                 "start_noc": False,
                 "sla": 9990,
                 "noc_hours": 1,
@@ -41,9 +48,11 @@ class ConfigManager:
             data = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
             if not isinstance(data, dict):
                 raise TypeError("Formato inválido")
-            self.config["refresh_interval"] = max(
-                10, min(300, int(data.get("refresh_interval", data.get("update_interval", 30))))
-            )
+            try:
+                interval = int(data.get("refresh_interval", data.get("update_interval", 30)))
+            except (ValueError, TypeError, OverflowError):
+                interval = 30
+            self.config["refresh_interval"] = max(10, min(300, interval))
             path = data.get("export_path")
             if isinstance(path, str) and Path(path).is_absolute():
                 self.config["export_path"] = path
@@ -52,6 +61,11 @@ class ConfigManager:
             self.config["persistent_https"] = data.get("persistent_https") is not False
             self.config["save_stability"] = data.get("save_stability") is not False
             self.config["remember_checks"] = data.get("remember_checks") is not False
+            self.config["summary_only"] = data.get("summary_only") is True
+            self.config["save_speed"] = data.get("save_speed") is not False
+            for name, allowed in (("journal_days", JOURNAL_DAYS), ("speed_days", SPEED_DAYS)):
+                if type(data.get(name)) is int and data[name] in allowed:
+                    self.config[name] = data[name]
             self.config["start_noc"] = data.get("start_noc") is True
             if type(data.get("noc_hours")) is int and data["noc_hours"] in (1, 24, 168):
                 self.config["noc_hours"] = data["noc_hours"]

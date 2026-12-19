@@ -17,10 +17,14 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Falha nos testes automatizados (código $LASTEXITCODE)" }
     Write-Host "Compilando aplicativo"
 
-    pyinstaller --noconfirm --onefile --windowed --icon="assets/icons/app_icon.png" --add-data "assets;assets" --name "NetworkDiagnosticSuite" main.py
+    pyinstaller --noconfirm --onefile --windowed --icon="assets/icons/app_icon.png" --add-data "assets;assets" --name "NetworkDiagnosticSuite" --version-file version.txt main.py
     if ($LASTEXITCODE -ne 0) { throw "Falha ao compilar" }
 
     $exe = (Resolve-Path "dist\NetworkDiagnosticSuite.exe").Path
+    $expected = (python -c "from constants import APP_VERSION; print(APP_VERSION)")
+    if ($LASTEXITCODE -ne 0 -or (Get-Item $exe).VersionInfo.ProductVersion -ne $expected) {
+        throw "A versão do executável diverge de APP_VERSION"
+    }
     $process = Start-Process -FilePath $exe -ArgumentList "--verificar-loopback" -PassThru
     if (-not $process.WaitForExit(60000)) {
         Stop-Process -Id $process.Id -ErrorAction SilentlyContinue

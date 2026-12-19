@@ -34,7 +34,7 @@ NAMES = {
 }
 
 
-def capture(key, page):
+def capture(key, page, summary_only=False):
     if key == "wifi":
         summary = "Sinal   " + page.lbl_signal_text.text()
         fields = [
@@ -48,6 +48,16 @@ def capture(key, page):
     if key == "ports":
         summary = f"{total} resultados   ·   " + page.lbl_status.text()
         return Entry(time.time(), NAMES[key], summary, "Somente o total da verificação foi salvo.")
+    if summary_only:
+        text = f"{total} registros"
+        if key == "ping" and total:
+            text = "   ·   ".join(m.text() for m in (page.lbl_sent, page.lbl_lost, page.lbl_avg))
+        return Entry(
+            time.time(),
+            NAMES[key],
+            text,
+            "Modo resumido. O destino e as linhas do teste foram omitidos.",
+        )
     field = getattr(page, "input_host", None) or getattr(page, "input_target", None)
     host = field.text().strip()[:253] if field else ""
     if "/" in host or "@" in host or " " in host:
@@ -152,12 +162,16 @@ class ChecksWindow(QWidget):
         for key in NAMES:
             page = getattr(main, ("port_scanner" if key == "ports" else key) + "_view")
             page.recorded.connect(lambda k=key, p=page: self.record(k, p))
-        self.worker.submit("startup")
+        self.worker.speed_removed.connect(self.speed.discard_history)
+        self.worker.submit("startup", self.policy())
         self.worker.start()
+
+    def policy(self):
+        return self.config.get("journal_days"), self.config.get("speed_days")
 
     def record(self, key, page):
         if self.config.get("remember_checks"):
-            self.worker.submit("save", capture(key, page))
+            self.worker.submit("save", capture(key, page, self.config.get("summary_only")))
 
     def add_round(self, row):
         if self.config.get("remember_checks"):
@@ -167,7 +181,12 @@ class ChecksWindow(QWidget):
         self.entries = entries
         if startup:
             recent = next((r for r in entries if r.name == SPEED), None)
-            if recent and not self.speed.previous and not self.speed.worker:
+            if (
+                recent
+                and self.config.get("save_speed")
+                and not self.speed.previous
+                and not self.speed.worker
+            ):
                 self.speed.populate_results(recent.data, restore=True)
             if (
                 self.config.get("remember_checks")
@@ -175,9 +194,21 @@ class ChecksWindow(QWidget):
                 and not self.network.worker
             ):
                 self.network.restore([r.data for r in reversed(entries) if r.name == CONNECT])
+        else:
+            self.network.reconcile_history({r.data.stamp for r in entries if r.name == CONNECT})
+            previous = self.speed.previous
+            if (
+                previous
+                and previous.get("historical")
+                and not any(
+                    r.name == SPEED and r.data["timestamp"] == previous["timestamp"] for r in entries
+                )
+            ):
+                self.speed.discard_history()
+        days = self.config.get("journal_days")
+        period = "1 dia" if days == 1 else f"{days} dias"
         self.status.setText(
-            error
-            or "Horários locais. O diário mantém até 200 testes e 60 rodadas de conectividade por até 30 dias."
+            error or f"Horários locais. O diário guarda até 200 testes e 60 rodadas por até {period}."
         )
         tone(self.status, "warning" if error else "secondary")
         if self.isVisible():
@@ -207,7 +238,9 @@ class ChecksWindow(QWidget):
             ):
                 self.table.setItem(i, j, QTableWidgetItem(text))
         self.count.setText(f"   {len(self.current)} resultados")
-        self.clear_btn.setEnabled(any(r.name != SPEED for r in self.entries))
+        speed = self.picker.currentText() == SPEED
+        self.clear_btn.setText("Limpar velocidade" if speed else "Limpar verificações")
+        self.clear_btn.setEnabled(any((r.name == SPEED) == speed for r in self.entries))
         if self.current:
             self.table.setCurrentCell(self.current.index(keep) if keep in self.current else 0, 0)
         else:
@@ -217,6 +250,22 @@ class ChecksWindow(QWidget):
         self.detail.setPlainText(self.current[row].detail if 0 <= row < len(self.current) else "")
 
     def clear(self):
+        if self.picker.currentText() == SPEED:
+            if self.speed.worker:
+                self.status.setText("Aguarde a conclusão do teste de velocidade.")
+                return
+            if (
+                QMessageBox.question(
+                    self,
+                    "Limpar velocidade",
+                    "Apagar todas as medições de velocidade, inclusive as anteriores às 200 exibidas? A limpeza preserva o diário, as sessões de estabilidade e os relatórios.",
+                    QMessageBox.Yes | QMessageBox.No,
+                    QMessageBox.No,
+                )
+                == QMessageBox.Yes
+            ):
+                self.worker.submit("clear_speed")
+            return
         if self.network.worker:
             self.status.setText("Pare a verificação de conectividade antes de limpar o diário.")
             return

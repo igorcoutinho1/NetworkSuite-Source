@@ -3,17 +3,20 @@ from pathlib import Path
 from PySide6.QtCore import QStandardPaths, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
+    QComboBox,
     QFileDialog,
     QFrame,
     QHBoxLayout,
     QLineEdit,
+    QMessageBox,
     QPushButton,
     QSpinBox,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
 
-from config import ConfigManager
+from config import JOURNAL_DAYS, SPEED_DAYS, ConfigManager
 from constants import DATA_DIR
 from utils.theme import label, tone
 
@@ -28,8 +31,11 @@ class SettingsWindow(QWidget):
         root.setContentsMargins(24, 20, 24, 20)
         root.setSpacing(11)
         root.addWidget(label("Configurações", "title"))
+        self.tabs = QTabWidget()
+        self.tabs.setObjectName("preferences")
+        root.addWidget(self.tabs)
         box = QFrame()
-        box.setObjectName("panel")
+        self.tabs.addTab(box, "Geral")
         body = QVBoxLayout(box)
         body.setContentsMargins(20, 20, 20, 20)
         body.setSpacing(8)
@@ -66,16 +72,45 @@ class SettingsWindow(QWidget):
         body.addWidget(self.show_public)
         self.lookup_public.toggled.connect(self.spin_interval.setEnabled)
         self.lookup_public.toggled.connect(self.show_public.setEnabled)
-        body.addWidget(label("Dados deste usuário", "section"))
-        self.remember = QCheckBox("Salvar verificações e recuperar as últimas rodadas de conectividade")
+        body.addSpacing(8)
+        body.addWidget(label("Inicialização", "section"))
         self.noc = QCheckBox("Abrir no painel NOC")
-        body.addWidget(self.remember)
         body.addWidget(self.noc)
-        location = label("Configurações e históricos   ·   " + str(DATA_DIR))
+        body.addStretch()
+        privacy = QFrame()
+        self.tabs.addTab(privacy, "Histórico e privacidade")
+        options = QVBoxLayout(privacy)
+        options.setContentsMargins(20, 16, 20, 16)
+        options.setSpacing(9)
+        self.journal_days = self._period(options, "Diário de verificações", JOURNAL_DAYS)
+        self.remember = QCheckBox("Salvar verificações e recuperar as últimas rodadas de conectividade")
+        self.summary_only = QCheckBox(
+            "Salvar apenas o resumo de Ping, Traceroute, DNS, MTR e Caminho TCP"
+        )
+        options.addWidget(self.remember)
+        options.addWidget(self.summary_only)
+        self.remember.toggled.connect(self.summary_only.setEnabled)
+        detail = label(
+            "O resumo omite o destino e as linhas de cada novo teste. A exportação continua completa."
+        )
+        detail.setWordWrap(True)
+        options.addWidget(detail)
+        options.addSpacing(4)
+        self.speed_days = self._period(options, "Teste de velocidade", SPEED_DAYS)
+        self.save_speed = QCheckBox(
+            "Salvar novos testes de velocidade e mostrar a última medição ao abrir"
+        )
+        options.addWidget(self.save_speed)
+        note = label(
+            "Os prazos também valem para os dados já salvos. Equipamentos, estabilidade e relatórios ficam fora da limpeza."
+        )
+        note.setWordWrap(True)
+        options.addWidget(note)
+        options.addStretch()
+        location = label("Dados locais   ·   " + str(DATA_DIR))
         location.setWordWrap(True)
         location.setToolTip(str(DATA_DIR))
-        body.addWidget(location)
-        root.addWidget(box)
+        options.addWidget(location)
         row = QHBoxLayout()
         self.status = label("")
         self.status.setWordWrap(True)
@@ -87,7 +122,26 @@ class SettingsWindow(QWidget):
         root.addStretch()
         self._load_current_settings()
 
+    @staticmethod
+    def _period(layout, title, choices):
+        line = QHBoxLayout()
+        line.addWidget(label(title, "section"), 1)
+        line.addWidget(label("Manter por"))
+        combo = QComboBox()
+        combo.setAccessibleName("Prazo de retenção de " + title)
+        combo.setMinimumWidth(156)
+        for days in choices:
+            combo.addItem("Sem limite" if not days else "1 dia" if days == 1 else f"{days} dias", days)
+        line.addWidget(combo)
+        layout.addLayout(line)
+        return combo
+
     def _load_current_settings(self):
+        for combo, key in ((self.journal_days, "journal_days"), (self.speed_days, "speed_days")):
+            combo.setCurrentIndex(combo.findData(self.config.get(key)))
+        self.save_speed.setChecked(self.config.get("save_speed"))
+        self.summary_only.setChecked(self.config.get("summary_only"))
+        self.summary_only.setEnabled(self.config.get("remember_checks"))
         self.input_export_path.setText(self.config.get("export_path"))
         self.remember.setChecked(self.config.get("remember_checks"))
         self.noc.setChecked(self.config.get("start_noc"))
@@ -109,8 +163,36 @@ class SettingsWindow(QWidget):
             directory = Path(self.input_export_path.text().strip()).expanduser()
             if not directory.is_absolute() or (directory.exists() and not directory.is_dir()):
                 raise ValueError("Escolha uma pasta válida com o caminho completo.")
+            shortened = []
+            for name, combo, key in (
+                ("Diário", self.journal_days, "journal_days"),
+                ("Velocidade", self.speed_days, "speed_days"),
+            ):
+                days = combo.currentData()
+                if days and days < (self.config.get(key) or float("inf")):
+                    shortened.append(f"{name}   ·   {combo.currentText()}")
+            if (
+                shortened
+                and QMessageBox.question(
+                    self,
+                    "Reduzir prazo do histórico",
+                    "Salvar agora apagará os registros anteriores aos novos prazos.\n\n"
+                    + "\n".join(shortened)
+                    + "\n\nAplicar e salvar?",
+                    QMessageBox.Yes | QMessageBox.No,
+                    QMessageBox.No,
+                )
+                != QMessageBox.Yes
+            ):
+                self.status.setText("Alterações ainda não salvas.")
+                tone(self.status, "secondary")
+                return
             self.config.update(
                 export_path=str(directory),
+                journal_days=self.journal_days.currentData(),
+                speed_days=self.speed_days.currentData(),
+                save_speed=self.save_speed.isChecked(),
+                summary_only=self.summary_only.isChecked(),
                 remember_checks=self.remember.isChecked(),
                 start_noc=self.noc.isChecked(),
                 refresh_interval=self.spin_interval.value(),

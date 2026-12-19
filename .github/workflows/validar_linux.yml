@@ -1,6 +1,7 @@
 name: Validar Linux
 
 on:
+  workflow_call:
   push:
     branches:
       - 'fase-*'

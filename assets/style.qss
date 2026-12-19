@@ -17,6 +17,8 @@ QLabel#metric[tone="good"] { color:#69D5A9; }
 QLabel#metric[tone="info"] { color:#60B5FF; }
 QLabel#metric[tone="warning"] { color:#F4C579; }
 QLabel#metric[tone="error"] { color:#FF948F; }
+QCheckBox { spacing:8px; }
+QCheckBox:focus { color:#90CBFF; }
 QCheckBox:disabled { color:#8994A0; }
 QFrame#panel, QFrame#SplashFrame { background:#1B1F24; border:1px solid #2C3239; border-radius:12px; }
 QFrame#sidebar { background:#0E1013; border-right:1px solid #292F35; }
@@ -66,3 +68,9 @@ QTableView#incidents::item { padding:0 4px; }
 QTableView#incidents::item:hover { background:#25303A; }
 QTableView#incidents::item:selected { background:#244C70; color:#FFFFFF; }
 QPushButton#nav[monitoring="true"] { border-left:3px solid #5CD2BA; }
+
+QTabWidget#preferences::pane { border:1px solid #303841; border-radius:10px; background:#171B1F; }
+QTabWidget#preferences QTabBar { background:transparent; }
+QTabWidget#preferences QTabBar::tab { border:0; border-bottom:2px solid transparent; color:#ACB8C4; padding:10px 18px; margin-right:5px; }
+QTabWidget#preferences QTabBar::tab:hover { color:#EDF1F5; }
+QTabWidget#preferences QTabBar::tab:selected { color:#86C7FF; border-color:#60B5FF; }

@@ -43,6 +43,7 @@ class SpeedtestWorker(QThread):
     def __init__(self, selected=None, discovery=False):
         super().__init__()
         self.selected = selected
+        self.save_history = True
         self.discovery = discovery
         self.cancelled = Event()
         self.location_service = LocationService()
@@ -131,10 +132,12 @@ class SpeedtestWorker(QThread):
                 version=APP_VERSION,
                 latency=report,
             )
-            try:
-                saved = HistoryService().save_result(item)
-            except OSError:
-                saved = False
+            saved = None
+            if self.save_history:
+                try:
+                    saved = HistoryService().save_result(item)
+                except OSError:
+                    saved = False
             details = []
             for phase, record in self.transfer_service.records.items():
                 amount = metric(record["bytes"] / 1e6, "MB", 1)

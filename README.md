@@ -1,10 +1,10 @@
 # Network Diagnostic Suite
 
-Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.10.0 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
+Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.11.0 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
 
 ## Antes de testar
 
-Se você usa um clone antigo, guarde uma cópia particular do histórico, das preferências e dos relatórios antes de trocar de branch. A versão 1.10.0 reutiliza o perfil da versão 1.9.0. Os arquivos de clones antigos que estão fora do perfil permanecem no local original. A alternativa mais simples é descompactar o código da versão de teste em uma pasta nova.
+Se você usa um clone antigo, guarde uma cópia particular do histórico, das preferências e dos relatórios antes de trocar de branch. A versão 1.11.0 reutiliza o perfil das versões 1.9.0 e 1.10.0. Os arquivos de clones antigos que estão fora do perfil permanecem no local original. A alternativa mais simples é descompactar o código da versão de teste em uma pasta nova.
 
 O executável pode ser aberto sem instalar Python. Para executar o código-fonte no PowerShell, use Python 3.11 e abra a pasta que contém `main.py`.
 
@@ -34,18 +34,25 @@ Em **Histórico → Pasta de dados**, abra o perfil local da suíte. No Windows,
 | Arquivo do perfil | Conteúdo e retenção |
 | --- | --- |
 | `settings.json` | Preferências da suíte, destino de exportação, meta de SLA, período e tela inicial. |
-| `database/checks.sqlite` | Últimos 200 testes das ferramentas e 60 rodadas de conectividade, por até 30 dias. A limpeza ocorre ao abrir ou gravar o diário. |
-| `database/history.sqlite` | Histórico de velocidade. A consulta exibe as últimas 200 medições e preserva as mais antigas no banco. |
+| `database/checks.sqlite` | Até 200 testes e 60 rodadas de conectividade. Escolha 1, 7, 30 ou 90 dias. O padrão é 30 dias. |
+| `database/history.sqlite` | Velocidade e latência por fase. A consulta exibe as últimas 200 medições. O padrão é sem limite de prazo. As outras opções são 7, 30, 90 ou 365 dias. |
 | `database/stability.sqlite` | Sessões do monitor de estabilidade, conforme a preferência em **Teste de velocidade → Ajustes**. |
 | `database/devices.sqlite` | Cadastros, serviços, resumos e interrupções. O painel lê séries por minuto de até sete dias. Uma rodada nova descarta os pontos de mais de oito dias. |
 
 O diário guarda o resumo e até as últimas 50 linhas por execução de Ping, Traceroute, MTR, Consulta DNS e Caminho TCP, com limite de 24 mil caracteres. Esses resultados podem conter endereços IP, nomes internos e respostas DNS. Wi-Fi guarda o sinal e características do rádio sem SSID, MAC ou IP. Portas TCP guarda o total e o estado da operação. As rodadas de Conectividade omitem gateway, interface e endereço local.
 
-Desmarque **Salvar verificações e recuperar as últimas rodadas de conectividade** em **Configurações** para interromper novas gravações no diário. Os registros existentes continuam disponíveis no Histórico. **Limpar verificações** pede confirmação e apaga o diário de todas as ferramentas. Os bancos de velocidade, estabilidade e equipamentos têm controles independentes. Os arquivos do perfil não têm criptografia própria.
+### Como controlar o histórico
+
+Em **Configurações → Histórico e privacidade**, você pode alterar os prazos, interromper a gravação do diário ou desativar a gravação dos próximos testes de velocidade. Cada opção controla também a recuperação automática na tela correspondente. O histórico salvo continua acessível até ser apagado ou expirar.
+
+- **Salvar apenas o resumo** omite o destino e as linhas dos próximos testes de Ping, Traceroute, DNS, MTR e Caminho TCP no diário. As informações na tela e nos relatórios continuam completas. O ajuste preserva os registros anteriores.
+- **Salvar configurações** pede confirmação antes de reduzir um prazo. Se você confirmar, o aplicativo excluirá também os dados antigos que já ultrapassaram esse prazo. A limpeza automática ocorre ao abrir, aplicar as preferências ou gravar novos resultados no banco correspondente.
+- Em **Histórico**, use **Limpar verificações** para apagar o diário inteiro, inclusive as rodadas de conectividade. Para apagar apenas as medições de velocidade, filtre por **Teste de velocidade** e escolha **Limpar velocidade**. A confirmação abrange todas as medições e latências salvas, inclusive as anteriores às 200 exibidas.
+- Essas duas limpezas preservam o cadastro de equipamentos, as sessões de estabilidade e os arquivos exportados. Os dados locais não têm criptografia própria.
 
 A tela de velocidade indica a data da última medição salva ao abrir. Os valores recuperados ficam fora da mediana das novas rodadas. As preferências de rede são respeitadas e os monitores só começam após uma ação do usuário.
 
-Para exportar, abra **Configurações → Pasta dos relatórios** e escolha **Área de Trabalho** ou **Escolher pasta**. Clique em **Salvar configurações**. As exportações de tabelas usam esse diretório. Os relatórios de estabilidade e equipamentos permitem confirmar o nome e o destino de cada PDF, TXT ou CSV. Alterar esse caminho mantém o perfil no mesmo lugar.
+Para exportar, abra **Configurações → Geral → Pasta dos relatórios** e escolha **Área de Trabalho** ou **Escolher pasta**. Clique em **Salvar configurações**. As exportações de tabelas usam esse diretório. Os relatórios de estabilidade e equipamentos permitem confirmar o nome e o destino de cada PDF, TXT ou CSV. Alterar esse caminho mantém o perfil no mesmo lugar.
 
 ## Painel NOC
 
@@ -145,7 +152,7 @@ A tela calcula a mediana dos três últimos testes válidos consecutivos no mesm
 
 ## Linux x86-64
 
-A validação inclui Ubuntu 24.04 LTS, Debian 13 e Fedora 43. O pacote Linux é distribuído para testes pelo GitHub Actions. O download de atualizações dentro da suíte continua exclusivo do Windows.
+A validação inclui Ubuntu 24.04 LTS, Debian 13 e Fedora 43. O pacote Linux é distribuído para testes pelo GitHub Actions. A partir da versão 1.11.0, a tela **Sobre** também reconhece o pacote Linux das futuras versões estáveis.
 
 Após extrair o ZIP do Actions, abra o terminal na pasta do arquivo comprimido. Use uma sessão gráfica com as bibliotecas do Qt e XCB disponíveis.
 
@@ -165,7 +172,8 @@ Para compilar em Linux com Python 3.11 e ambiente virtual ativo, use `python -m 
 - O histórico de velocidade armazena data, servidor, métricas e versão. A tabela adicional de latência preserva as medições da versão anterior. IP, coordenadas e provedor do usuário ficam fora do banco. Os arquivos locais não têm criptografia própria.
 - O IP público começa oculto. Por padrão, o aplicativo consulta o ipify a cada 30 segundos e ao trocar de rede. Para impedir essas consultas, desmarque **Consultar o IP público no serviço ipify** e salve.
 - Buscar servidores ou iniciar o teste de velocidade faz consultas externas de localização aproximada por IP (ipinfo.io ou ipwho.is) e ao serviço de medição. Esses serviços recebem o IP da conexão mesmo com o rodapé oculto.
-- A opção **Sobre → Verificar atualizações** consulta a publicação estável no GitHub. O download exige o nome esperado, a origem permitida, o tamanho e o SHA-256 informados na publicação. A verificação usa os metadados da mesma origem e não substitui uma assinatura independente. O aplicativo não inicia o executável recebido.
+- **Sobre → Verificar atualizações** consulta a versão estável do repositório público. A suíte aceita o executável de Windows x64 ou o arquivo compactado de Linux x86-64 conforme o sistema. Se faltar o pacote esperado, a tela avisa. Versões de homologação ficam fora da consulta.
+- O download usa HTTPS e confere a origem, o nome, o tamanho e o SHA-256 do arquivo. O hash vem do próprio GitHub e não autentica o autor por uma assinatura independente. **Cancelar** interrompe o download e remove o arquivo parcial. Ao concluir, a tela mostra o caminho em Downloads. Feche a versão em uso antes de abrir o novo executável ou de iniciar o programa extraído no Linux. A instalação é manual.
 
 ## Verificar e compilar
 
@@ -188,9 +196,13 @@ python -m pip install pyinstaller Pillow
 O script usa o comando de empacotamento abaixo e verifica, no pacote, a abertura e o retorno de Equipamentos, Ping, Traceroute e de um serviço TCP temporário do painel NOC em 127.0.0.1. O argumento `--verificar-loopback` repete essa verificação.
 
 ```powershell
-pyinstaller --noconfirm --onefile --windowed --icon="assets/icons/app_icon.png" --add-data "assets;assets" --name "NetworkDiagnosticSuite" main.py
+pyinstaller --noconfirm --onefile --windowed --icon="assets/icons/app_icon.png" --add-data "assets;assets" --name "NetworkDiagnosticSuite" --version-file version.txt main.py
 ```
 
-A versão exibida na janela, na abertura e em Sobre vem de `APP_VERSION` em `constants.py`. Antes de uma publicação, confira também `version.txt` e a tag. O fluxo de publicação existente é reservado às tags `v*`.
+### Publicação de uma versão estável
+
+A janela, a abertura e a tela Sobre usam `APP_VERSION` em `constants.py`. O recurso de versão do Windows vem de `version.txt`. O comando `python -I scripts/release.py v1.11.0` confere os dois arquivos localmente. Ao acrescentar `--packages pasta`, informe uma pasta que contenha os dois pacotes e ainda não tenha um arquivo `SHA256SUMS`. A verificação gera esse arquivo sem enviar nada ao GitHub.
+
+O fluxo de publicação exige uma tag estável no formato `vX.Y.Z` que corresponda à versão do código. Os testes e a compilação rodam nos mesmos fluxos da homologação. Só o passo final recebe `PUBLIC_REPO_TOKEN`. O script recusa uma versão igual ou inferior à última estável e cria um rascunho no repositório público com os dois pacotes e `SHA256SUMS`. A publicação depende da conferência do tamanho e do SHA-256 de cada arquivo enviado. Se uma conferência falhar, revise o rascunho antes de tentar novamente.
 
 Consulte os [critérios de homologação](ROADMAP.md) antes de promover uma versão.

@@ -15,7 +15,7 @@ os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
 from PySide6.QtCore import QStandardPaths, Qt
 from PySide6.QtGui import QKeyEvent
-from PySide6.QtWidgets import QApplication, QPushButton
+from PySide6.QtWidgets import QApplication, QMessageBox, QPushButton
 
 import config
 import main
@@ -28,6 +28,7 @@ from workers.check_history import (
     SPEED,
     Entry,
     Journal,
+    maintain_speed,
     recent_speed,
     round_entry,
 )
@@ -313,7 +314,7 @@ class TestServices(unittest.TestCase):
             tcp.assert_called_once()
 
 
-class TestProfileUi(TempProfile):
+class ProfileUi(TempProfile):
     @classmethod
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
@@ -355,6 +356,8 @@ class TestProfileUi(TempProfile):
         w.deleteLater()
         self.app.processEvents()
 
+
+class TestProfileUi(ProfileUi):
     def test_desktop_only_for_reports_and_reload_config(self):
         win = self.window()
         settings = win.settings_view
@@ -449,3 +452,108 @@ class TestProfileUi(TempProfile):
         self.assertFalse(w._kiosk)
         self.assertFalse(w.sidebar.isHidden())
         self.assertFalse(w.devices_view.running)
+
+
+class TestPrivacy(ProfileUi):
+    def age_speed(self):
+        with closing(sqlite3.connect(self.journal.speed)) as db, db:
+            db.execute(
+                "UPDATE speedtest_history SET timestamp=?",
+                (datetime.fromtimestamp(time.time() - 10 * 86400).isoformat(),),
+            )
+
+    def test_expiration_preserves_other_results_and_fk(self):
+        self.write_speed()
+        self.age_speed()
+        self.write_speed()
+        self.journal.query(Entry(time.time(), "Ping", "1", "2"))
+        maintain_speed(self.journal.speed, 0)
+        self.assertEqual(len(recent_speed(self.journal.speed)), 2)
+        maintain_speed(self.journal.speed, 7)
+        self.assertEqual(len(recent_speed(self.journal.speed)), 1)
+        with closing(sqlite3.connect(self.journal.speed)) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM speedtest_latency").fetchone()[0], 1)
+            self.assertFalse(db.execute("PRAGMA foreign_key_check").fetchall())
+        self.assertEqual(len(self.journal.query()), 1)
+
+    def test_invalid_settings_do_not_shortcut_privacy(self):
+        self.data.mkdir()
+        config.CONFIG_FILE.write_text(
+            '{"refresh_interval":null,"save_speed":false,"remember_checks":false,"journal_days":true,"speed_days":1}',
+            encoding="utf-8",
+        )
+        manager = config.ConfigManager()
+        self.assertEqual(manager.get("journal_days"), 30)
+        self.assertEqual(manager.get("speed_days"), 0)
+        self.assertFalse(manager.get("remember_checks"))
+        self.assertFalse(manager.get("save_speed"))
+        for bad in (True, -1, "7", 2):
+            with self.assertRaises(ValueError):
+                maintain_speed(self.journal.speed, bad)
+            with self.assertRaises(ValueError):
+                self.journal.query(days=bad)
+
+    def test_confirm_both_retention_changes_once_and_refresh_views(self):
+        self.write_speed()
+        self.age_speed()
+        self.journal.query(round_entry(check(time.time() - 10 * 86400)))
+        win = self.window()
+        self.assertTrue(win.speedtest_view.previous)
+        self.assertTrue(win.connectivity_view.history)
+        settings = win.settings_view
+        for box in (settings.journal_days, settings.speed_days):
+            box.setCurrentIndex(box.findData(7))
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.No) as confirm:
+            settings._save_settings()
+            confirm.assert_called_once()
+            self.assertEqual(confirm.call_args.args[-1], QMessageBox.No)
+        self.assertEqual(win.checks_view.policy(), (30, 0))
+        self.assertEqual(len(win.checks_view.entries), 2)
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
+            settings._save_settings()
+        self.until(lambda: not win.checks_view.entries)
+        self.assertEqual(win.checks_view.policy(), (7, 7))
+        self.assertIsNone(win.speedtest_view.previous)
+        self.assertFalse(win.connectivity_view.history)
+        self.assertFalse(recent_speed(self.journal.speed))
+        self.assertFalse(self.journal.query())
+
+    def test_clear_speed_only_including_hidden_older_records(self):
+        self.write_speed()
+        with closing(sqlite3.connect(self.journal.speed)) as db, db:
+            db.executemany(
+                """INSERT INTO speedtest_history(timestamp,server_name,download,upload)
+                              VALUES (?,?,?,?)""",
+                [(datetime.now().isoformat(), "Local", 123, 45)] * 210,
+            )
+        self.journal.query(Entry(time.time(), "Ping", "1", "2"))
+        report = self.base / "relatorio.csv"
+        report.write_bytes(b"conteudo")
+        win = self.window()
+        win.btn_checks.click()
+        view = win.checks_view
+        view.picker.setCurrentText(SPEED)
+        self.assertEqual(len(view.current), 200)
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.No):
+            view.clear_btn.click()
+        self.assertEqual(len(view.current), 200)
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
+            view.clear_btn.click()
+        self.until(lambda: not view.current)
+        self.assertFalse(recent_speed(self.journal.speed))
+        self.assertEqual(len(self.journal.query()), 1)
+        self.assertIsNone(win.speedtest_view.previous)
+        self.assertEqual(report.read_bytes(), b"conteudo")
+
+    def test_no_restore_when_disabled_and_summary_only(self):
+        self.write_speed()
+        config.ConfigManager().update(save_speed=False, summary_only=True)
+        win = self.window()
+        self.assertIsNone(win.speedtest_view.previous)
+        self.assertEqual(len(win.checks_view.entries), 1)
+        win.ping_view.input_host.setText("privado.invalid")
+        win.ping_view.on_ping_finished()
+        self.until(lambda: len(win.checks_view.entries) == 2)
+        row = self.journal.query()[0]
+        self.assertNotIn("privado.invalid", row.detail + row.summary)
+        self.assertIn("omitidos", row.detail)
