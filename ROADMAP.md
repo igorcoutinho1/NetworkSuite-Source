@@ -1,17 +1,20 @@
-# Homologação da versão 1.8.0
+# Homologação da versão 1.9.0
 
 ## Validação reproduzível
 
 - Execute `python tests/verificar_suite.py .` para os 56 critérios de regressão. A opção `--json` gera resultados por critério.
 - Execute `python -m unittest discover -s tests -p "test_*.py"` para verificar medições sob carga, privacidade, compatibilidade do histórico, ferramentas nativas e mudança de interface.
 - A simulação usa dados conhecidos para verificar cálculos e falhas. A velocidade da conexão e a disponibilidade externa dos servidores exigem medições em campo.
-- Os fluxos de homologação em branches `fase-*` compilam e abrem o pacote no Windows e no Linux. A verificação de loopback usa Ping e Traceroute com 127.0.0.1. A matriz Linux verifica o mesmo arquivo em contêineres do Ubuntu 24.04, Debian 13 e Fedora 43.
+- Os fluxos de homologação em branches `fase-*` compilam e abrem o pacote no Windows e no Linux. A verificação de loopback usa Equipamentos, Ping e Traceroute com 127.0.0.1. A matriz Linux verifica o mesmo arquivo em contêineres do Ubuntu 24.04, Debian 13 e Fedora 43.
 
 ## Validação em campo
 
 - [ ] Abrir o aplicativo em uma pasta nova, conferir o ícone, a versão, o redimensionamento e o acesso a cada tela em 100% e 125% de escala.
 - [ ] Alternar entre cabo e Wi-Fi, validar o nome da interface e a reinicialização dos gráficos e das séries. Desabilitar o IP público e reabrir o aplicativo.
 - [ ] Consultar Ping, Traceroute, DNS, MTR e Wi-Fi em ambiente autorizado. Conferir as permissões de localização no Windows e o NetworkManager no Linux. Testar Caminho TCP apenas no Windows.
+- [ ] Em Equipamentos, cadastrar dois destinos de teste autorizados. Conferir a recusa de endereço repetido. Iniciar o monitor e trocar de tela. Verificar a indicação no menu e parar durante a coleta.
+- [ ] Em laboratório, testar uma perda isolada e depois três perdas consecutivas. Conferir no Windows uma notificação de interrupção e outra de recuperação com os alertas habilitados. Conferir os avisos na tela com a bandeja indisponível.
+- [ ] Reabrir a suíte e verificar a persistência do cadastro sem início automático. Comparar o histórico individual e consolidado nos três formatos. Remover somente um cadastro de teste e conferir a preservação do outro.
 - [ ] Em Conectividade, verificar uma rodada e iniciar o monitor. Selecionar uma coluna, comparar o resumo, retornar à rodada mais recente e parar. Conferir se o resumo não contém IPs locais.
 - [ ] Conferir a rota indicada com e sem VPN. Em uma rede de teste, comparar gateway com ICMP filtrado, indisponibilidade de um destino TCP e falha de DNS. Validar o cancelamento e a troca de rede.
 - [ ] Realizar a [comparação com o Speedtest.net](README.md#como-comparar-com-o-speedtestnet) e registrar CPU, VPN, servidor e horário. Comparar as medianas de três rodadas, uma por vez. Usar o botão de cópia para registrar as amostras de latência.

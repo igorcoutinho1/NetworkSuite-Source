@@ -49,6 +49,7 @@ from constants import APP_NAME, APP_VERSION, ASSETS_DIR
 from ui.about_window import AboutWindow
 from ui.connectivity_window import ConnectivityWindow
 from ui.dashboard import DashboardWindow
+from ui.devices_window import DevicesWindow
 from ui.mtr_window import MTRWindow
 from ui.nslookup_window import NSLookupWindow
 from ui.ping_window import PingWindow
@@ -66,6 +67,7 @@ from workers.ip_worker import NetworkStatusWorker, TrafficWorker
 PAGES = [
     ("dashboard", "Visão geral", DashboardWindow),
     ("connectivity", "Conectividade", ConnectivityWindow),
+    ("devices", "Equipamentos", DevicesWindow),
     ("ping", "Ping", PingWindow),
     ("tracert", "Traceroute", TracertWindow),
     ("nslookup", "Consulta DNS", NSLookupWindow),
@@ -108,7 +110,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.sidebar)
         bar = QVBoxLayout(self.sidebar)
         bar.setContentsMargins(12, 12, 12, 12)
-        bar.setSpacing(4)
+        bar.setSpacing(3)
         header = QHBoxLayout()
         self.logo = label("")
         self.logo.setPixmap(self.windowIcon().pixmap(28, 28))
@@ -122,7 +124,7 @@ class MainWindow(QMainWindow):
         header.addWidget(self.brand, 1)
         header.addWidget(self.toggle, 0, Qt.AlignCenter)
         bar.addLayout(header)
-        bar.addSpacing(16)
+        bar.addSpacing(10)
         self.stacked_widget = QStackedWidget()
         self.buttons = []
         for key, title, ctor in PAGES:
@@ -158,7 +160,12 @@ class MainWindow(QMainWindow):
                 if hasattr(page, attr):
                     getattr(page, attr).setProperty("primary", True)
         self.connectivity_view.open_dns.connect(self.btn_nslookup.click)
-        self.connectivity_view.monitoring.connect(self._show_monitor_status)
+        self.connectivity_view.monitoring.connect(
+            lambda active: self._show_monitor_status(self.btn_connectivity, active)
+        )
+        self.devices_view.monitoring.connect(
+            lambda active: self._show_monitor_status(self.btn_devices, active)
+        )
         self.btn_dashboard.setChecked(True)
         self._set_compact(self.width() < 1160)
         right = QVBoxLayout()
@@ -190,11 +197,12 @@ class MainWindow(QMainWindow):
         layout.addLayout(right, 1)
         self.settings_view.saved.connect(self._settings_changed)
 
-    def _show_monitor_status(self, active):
-        button = self.btn_connectivity
+    def _show_monitor_status(self, button, active):
         button.setProperty("monitoring", active)
         button.setToolTip(
-            "Conectividade em monitoramento" if active else ("Conectividade" if self._compact else "")
+            button.accessibleName() + " em monitoramento"
+            if active
+            else (button.accessibleName() if self._compact else "")
         )
         button.style().unpolish(button)
         button.style().polish(button)
@@ -217,7 +225,7 @@ class MainWindow(QMainWindow):
             btn.setProperty("compact", value)
             btn.setText("" if value else "  " + btn.accessibleName())
             btn.setToolTip(
-                "Conectividade em monitoramento"
+                btn.accessibleName() + " em monitoramento"
                 if btn.property("monitoring")
                 else (btn.accessibleName() if value else "")
             )
@@ -292,7 +300,7 @@ class MainWindow(QMainWindow):
             page = self.stacked_widget.widget(index)
             workers.extend(
                 getattr(page, key, None)
-                for key in ("worker", "monitor_worker", "checker_worker", "downloader_worker")
+                for key in ("worker", "monitor_worker", "checker_worker", "downloader_worker", "storage")
             )
         active = [w for w in workers if isinstance(w, QThread) and w.isRunning()]
         if active:
@@ -307,6 +315,7 @@ class MainWindow(QMainWindow):
                         worker.stop()
             QTimer.singleShot(80, self.close)
             return
+        self.devices_view.tray.hide()
         event.accept()
 
 
@@ -337,7 +346,19 @@ def main():
             and bool(app.styleSheet())
         )
         if valid and loopback:
-            # Exercita os dois utilitários empacotados apenas contra a própria máquina.
+            # Teste do pacote com inventário temporário e tráfego só de loopback.
+            from pathlib import Path
+            from tempfile import TemporaryDirectory
+
+            from workers.device_history import Inventory
+
+            temporary = TemporaryDirectory()
+            inventory = Inventory(Path(temporary.name) / "test.sqlite")
+            inventory.devices()
+            local = inventory.register("Loopback", "127.0.0.1")
+            monitor = DevicesWindow(inventory)
+            monitor.populate([local])
+            monitor.toggle()
             ping = window.ping_view
             trace = window.tracert_view
             ping.input_host.setText("127.0.0.1")
@@ -350,17 +371,28 @@ def main():
             def verify():
                 if ping.table.rowCount() and ping.worker.isRunning():
                     ping.stop_ping()
-                if not ping.worker.isRunning() and not trace.worker.isRunning():
+                responded = monitor.table.item(0, 2).text() == "Respondeu"
+                if responded:
+                    monitor.worker.stop()
+                if (
+                    not ping.worker.isRunning()
+                    and not trace.worker.isRunning()
+                    and not monitor.worker.isRunning()
+                ):
                     matched = (
-                        ping.table.rowCount() > 0
+                        responded
+                        and inventory.records([local])[0].stats.replies > 0
+                        and ping.table.rowCount() > 0
                         and trace.table.rowCount() > 0
                         and ping.table.item(0, 2).text() == "127.0.0.1"
                         and trace.table.item(0, 2).text() == "127.0.0.1"
                     )
+                    temporary.cleanup()
                     app.exit(0 if matched else 2)
 
             timer.timeout.connect(verify)
             timer.start()
+            QTimer.singleShot(15000, monitor.worker.stop)
             QTimer.singleShot(15000, ping.stop_ping)
             QTimer.singleShot(15000, trace.stop_tracert)
         else:

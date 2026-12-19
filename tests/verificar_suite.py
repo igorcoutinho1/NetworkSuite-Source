@@ -127,6 +127,7 @@ def audit(directory: Path) -> list[dict]:
         nav = [
             "dashboard",
             "connectivity",
+            "devices",
             "ping",
             "tracert",
             "nslookup",

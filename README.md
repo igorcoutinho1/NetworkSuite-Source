@@ -1,6 +1,6 @@
 # Network Diagnostic Suite
 
-Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.8.0 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
+Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.9.0 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
 
 ## Antes de testar
 
@@ -18,11 +18,29 @@ py -3.11 -m venv .venv
 
 - **Visão geral** acompanha o tráfego recebido e enviado pela interface da rota IPv4 ativa. Os gráficos cobrem os últimos 60 segundos. O volume inclui os demais programas abertos na máquina.
 - **Conectividade** verifica o gateway, duas conexões TCP externas e uma consulta DNS em paralelo.
+- **Equipamentos** monitora a resposta ICMP dos endereços cadastrados e registra interrupções por equipamento.
 - **Ping, Traceroute, DNS e MTR** mostram respostas, tempos e perdas. Uma ausência de resposta intermediária pode ocorrer mesmo quando o destino final responde.
 - **Teste de velocidade** mede as transferências em Mbps e mostra o servidor, a latência ICMP, o jitter e a perda. O teste pode consumir muitos dados.
 - **Wi-Fi** mostra a conexão ativa informada pelo NetworkManager no Linux ou pelo serviço WLAN no Windows. Confira a permissão de localização do sistema se o Windows restringir a consulta.
 - **Portas TCP e Caminho TCP** destinam-se a redes onde você tem autorização para fazer diagnósticos. Caminho TCP está disponível apenas no Windows e pode exigir privilégios adicionais. Um tempo esgotado isolado não determina a causa.
 - As telas com **Exportar** oferecem TXT, CSV e PDF. Confira os dados da rede antes de compartilhar um arquivo.
+
+## Equipamentos
+
+1. Abra **Equipamentos → Cadastrar**. Informe um nome que identifique o equipamento e um IPv4 ou nome DNS autorizado. O limite é de 24 cadastros. Para manter a associação com um equipamento, prefira um IP reservado ou um nome DNS estável.
+2. Marque **Alertas do sistema** se quiser receber avisos nesta execução. A opção depende da bandeja e das permissões de notificação do sistema. Cada alerta inclui o nome cadastrado. Escolha nomes que possam aparecer na tela.
+3. Clique em **Iniciar monitor**. A suíte envia um ping por equipamento em cada rodada, com até seis consultas em paralelo. As rodadas começam a cada 10 segundos ou ao terminar a anterior, se demorar mais. A marca verde no menu indica coleta ativa. Trocar de tela mantém a coleta. Parar ou fechar o programa encerra o monitor.
+4. Em **Histórico e relatórios**, selecione um equipamento ou mantenha **Todos os equipamentos**. O diálogo mostra o histórico acumulado no instante da abertura. Reabra para atualizar. **Exportar** salva o mesmo recorte em PDF, CSV ou TXT, com nomes, endereços e horários em UTC. A tela usa hora local. No CSV, a coluna Tipo separa totais, resumos e interrupções.
+
+### Como ler as medições
+
+A tabela principal mostra a sessão atual. Cada faixa cobre as últimas 30 rodadas, com a mais recente à direita. Verde significa resposta e amarelo identifica perda ainda sem confirmação. Três perdas seguidas marcam uma interrupção em vermelho desde a primeira perda. O monitor avisa na confirmação e quando o destino volta a responder. Alertas simultâneos podem aparecer agrupados. Um firewall pode bloquear ICMP mesmo com o equipamento em funcionamento.
+
+Cinza indica medição inconclusiva, por exemplo quando o nome não resolve ou o utilitário ping está indisponível. Uma pausa superior a 20 segundos, uma mudança brusca do relógio ou uma medição inconclusiva quebra a sequência. **Fim da observação** indica que a coleta terminou ou foi interrompida sem registrar uma resposta de recuperação.
+
+A disponibilidade é a parcela do tempo observado fora das interrupções confirmadas. Intervalos entre uma perda isolada e a próxima resposta, pausas e períodos inconclusivos ficam fora do cálculo. Sem tempo suficiente, a tela mostra um traço. O consolidado soma os tempos dos equipamentos antes de calcular a porcentagem. A latência média considera apenas respostas recebidas.
+
+Os cadastros, resumos e interrupções ficam em `database/devices.sqlite` no perfil local, sem criptografia própria ou exclusão automática. Cada rodada completa é salva em uma única transação. A preferência do histórico do teste de velocidade é independente. Para apagar um equipamento e seu histórico, pare o monitor, selecione a linha, clique em **Remover** e confirme. Os relatórios já exportados permanecem nos destinos escolhidos.
 
 ## Conectividade
 
@@ -111,7 +129,7 @@ Para compilar em Linux com Python 3.11 e ambiente virtual ativo, use `python -m 
 ## Privacidade e atualizações
 
 - O histórico, os logs e as preferências ficam no perfil do usuário, em `NetworkDiagnosticSuite` dentro do diretório de dados do sistema. No Windows, normalmente fica em `%LOCALAPPDATA%\NetworkDiagnosticSuite`. A pasta de relatórios pode ser alterada nas configurações.
-- O histórico novo armazena data, servidor, métricas e versão. A tabela adicional de latência preserva as medições da versão anterior. IP, coordenadas e provedor do usuário ficam fora do banco. Os arquivos locais não têm criptografia própria.
+- O histórico de velocidade armazena data, servidor, métricas e versão. A tabela adicional de latência preserva as medições da versão anterior. IP, coordenadas e provedor do usuário ficam fora do banco. Os arquivos locais não têm criptografia própria.
 - O IP público começa oculto. Por padrão, o aplicativo consulta o ipify a cada 30 segundos e ao trocar de rede. Para impedir essas consultas, desmarque **Consultar o IP público no serviço ipify** e salve.
 - Buscar servidores ou iniciar o teste de velocidade faz consultas externas de localização aproximada por IP (ipinfo.io ou ipwho.is) e ao serviço de medição. Esses serviços recebem o IP da conexão mesmo com o rodapé oculto.
 - A opção **Sobre → Verificar atualizações** consulta a publicação estável no GitHub. O download exige o nome esperado, a origem permitida, o tamanho e o SHA-256 informados na publicação. A verificação usa os metadados da mesma origem e não substitui uma assinatura independente. O aplicativo não inicia o executável recebido.
@@ -134,7 +152,7 @@ python -m pip install pyinstaller Pillow
 .\scripts\validar-windows.ps1
 ```
 
-O script usa o comando de empacotamento abaixo e verifica, no pacote, a abertura e o retorno de Ping e Traceroute em 127.0.0.1. O argumento `--verificar-loopback` repete essa verificação.
+O script usa o comando de empacotamento abaixo e verifica, no pacote, a abertura e o retorno de Equipamentos, Ping e Traceroute em 127.0.0.1. O argumento `--verificar-loopback` repete essa verificação.
 
 ```powershell
 pyinstaller --noconfirm --onefile --windowed --icon="assets/icons/app_icon.png" --add-data "assets;assets" --name "NetworkDiagnosticSuite" main.py
