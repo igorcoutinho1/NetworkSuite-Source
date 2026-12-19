@@ -2,7 +2,7 @@ import unicodedata
 from collections import deque
 from statistics import median
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -47,6 +47,8 @@ class ServerCompleter(QCompleter):
 
 
 class SpeedtestWindow(QWidget):
+    recorded = Signal()
+
     def __init__(self):
         super().__init__()
         self.worker = self.monitor_worker = None
@@ -174,12 +176,19 @@ class SpeedtestWindow(QWidget):
         cols.setContentsMargins(22, 18, 22, 18)
         cols.setSpacing(14)
         cols.addWidget(
-            label(f"{data['server']} · {data['location']} · ID {data['server_id']}", "section")
+            label(
+                data["server"]
+                if data.get("historical")
+                else f"{data['server']} · {data['location']} · ID {data['server_id']}",
+                "section",
+            )
         )
         date = data["timestamp"].replace("T", " ")
         cols.addWidget(
             label(
-                f"{date}    /    {data.get('transport', 'HTTPS')}    /    {data.get('interface') or '—'}"
+                f"{date}    /    Histórico"
+                if data.get("historical")
+                else f"{date}    /    {data.get('transport', 'HTTPS')}    /    {data.get('interface') or '—'}"
             )
         )
         graph = LatencyPanel()
@@ -370,6 +379,19 @@ class SpeedtestWindow(QWidget):
                 )
             )
         r = data.get("latency")
+        if data.get("historical"):
+            self.lbl_info.setText("Histórico   ·   " + data["server"])
+            self.lbl_info.setToolTip("")
+            self.lbl_status.setText("Último teste salvo   ·   " + data["saved_date"])
+            tone(self.lbl_status, "secondary")
+            self.latency_text.setText("Ping médio   " + metric(data.get("ping_ms")))
+            if r:
+                self.latency_text.setText(
+                    f"Ping ICMP   {metric(r.idle.ms)}     ·     Download   {metric(r.download.ms)}     ·     Upload   {metric(r.upload.ms)}"
+                )
+            return
+        if not restore and data.get("saved"):
+            self.recorded.emit()
         if r:
             self.latency_text.setText(
                 f"Ping ICMP   {metric(r.idle.ms)}     ·     Download   {metric(r.download.ms)}     ·     Upload   {metric(r.upload.ms)}"

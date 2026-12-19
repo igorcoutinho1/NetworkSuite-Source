@@ -1,4 +1,4 @@
-from PySide6.QtCore import QRectF, Qt
+from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (
     QFrame,
@@ -58,6 +58,8 @@ class WifiSignalIcon(QWidget):
 
 
 class WifiWindow(QWidget):
+    recorded = Signal()
+
     def __init__(self) -> None:
         super().__init__()
         self.fields = []
@@ -121,6 +123,7 @@ class WifiWindow(QWidget):
         self.worker.start()
 
     def _ready(self):
+        self.recorded.emit()
         self.btn_refresh.setEnabled(True)
 
     def populate_data(self, data: dict) -> None:

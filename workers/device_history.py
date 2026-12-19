@@ -69,6 +69,9 @@ class Stats:
     total_ms: float = 0
     outages: int = 0
 
+    def values(self):
+        return self.observed, self.downtime, self.probes, self.replies, self.total_ms, self.outages
+
     @property
     def availability(self):
         if self.observed <= 0:
@@ -119,6 +122,7 @@ class Tracker:
         self.pending = 0
         self.event = None
         self.failure_start = None
+        self.service_result = None
 
     def add(self, sample):
         old = self.previous
@@ -191,6 +195,8 @@ class Inventory:
             yield db
 
     def devices(self):
+        from workers.noc import SCHEMA
+
         with self.connect() as db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS devices(
@@ -204,6 +210,7 @@ class Inventory:
                     run TEXT REFERENCES runs(id) ON DELETE CASCADE, seq INTEGER,
                     start REAL, end REAL, seconds REAL, recovered INTEGER, PRIMARY KEY(run,seq));
             """)
+            db.executescript(SCHEMA)
             rows = db.execute("SELECT id,name,host FROM devices ORDER BY rowid").fetchall()
             if len(rows) > MAX_DEVICES:
                 raise ValueError("Limite de equipamentos excedido.")
@@ -226,8 +233,14 @@ class Inventory:
             db.execute("DELETE FROM devices WHERE id=?", (device.key,))
 
     def checkpoint(self, trackers):
+        from workers.noc import prune, record
+
         with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if trackers:
+                prune(db, trackers[0].previous.wall)
             for track in trackers:
+                record(db, track)
                 s = track.stats
                 db.execute(
                     """INSERT INTO runs VALUES(?,?,?,?,?,?,?,?,?,?)

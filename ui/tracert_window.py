@@ -1,4 +1,4 @@
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QHBoxLayout,
@@ -18,6 +18,8 @@ from workers.tracert_worker import TracertWorker
 
 
 class TracertWindow(QWidget):
+    recorded = Signal()
+
     def __init__(self) -> None:
         super().__init__()
         self.worker = None
@@ -130,3 +132,4 @@ class TracertWindow(QWidget):
         self.btn_start.setEnabled(True)
         self.btn_stop.setEnabled(False)
         self.input_host.setEnabled(True)
+        self.recorded.emit()

@@ -201,7 +201,12 @@ class DeviceHistory(QDialog):
 
     def choose(self, ext):
         folder = Path(ConfigManager().get("export_path"))
-        dialog = QFileDialog(self, "Salvar relatório", str(folder if folder.is_dir() else Path.home()))
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            self.status.setText("Confira a pasta de relatórios e as permissões.")
+            return
+        dialog = QFileDialog(self, "Salvar relatório", str(folder))
         dialog.setAcceptMode(QFileDialog.AcceptSave)
         dialog.setNameFilter(f"{ext.upper()} (*.{ext})")
         dialog.setDefaultSuffix(ext)

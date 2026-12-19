@@ -118,6 +118,8 @@ class HistoryStrip(QWidget):
 
 
 class ConnectivityWindow(QWidget):
+    recorded = Signal(object)
+    cleared = Signal()
     open_dns = Signal()
     monitoring = Signal(bool)
 
@@ -308,6 +310,7 @@ class ConnectivityWindow(QWidget):
         if self.stopping:
             return
         self.history.append(row)
+        self.recorded.emit(row)
         if not any(x is self.selected for x in self.history):
             self.selected = None
         self.render_round()
@@ -354,10 +357,22 @@ class ConnectivityWindow(QWidget):
             QApplication.clipboard().setText(copy_text(self.current()))
             self.status.setText("Resumo copiado sem os endereços locais.")
 
-    def clear(self):
+    def restore(self, rows):
+        if not rows or self.history or self.worker:
+            return
+        self.history.extend(rows)
+        self.render_round()
+        self.clear_button.setEnabled(True)
+        self.copy.setEnabled(True)
+        self.status.setText(f"Histórico recuperado   ·   {rows[-1].stamp:%d/%m/%Y   %H:%M:%S}")
+        self.info.setText("Dados de uma sessão anterior. Verifique agora para consultar a rede atual.")
+
+    def clear(self, *, notify=True):
         if self.worker is not None:
             return
         self.history.clear()
+        if notify:
+            self.cleared.emit()
         self.selected = None
         self.follow.hide()
         self.dns_button.hide()

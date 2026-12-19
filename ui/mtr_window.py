@@ -1,5 +1,5 @@
 import pyqtgraph as pg
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QHBoxLayout,
@@ -19,6 +19,8 @@ from workers.mtr_worker import MTRWorker
 
 
 class MTRWindow(QWidget):
+    recorded = Signal()
+
     def __init__(self) -> None:
         super().__init__()
         self.worker = None
@@ -198,3 +200,4 @@ class MTRWindow(QWidget):
         self.btn_start.setEnabled(True)
         self.btn_stop.setEnabled(False)
         self.input_host.setEnabled(True)
+        self.recorded.emit()

@@ -1,3 +1,4 @@
+from PySide6.QtCore import Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QHBoxLayout,
@@ -18,6 +19,8 @@ from workers.tcp_path_worker import TCPPathWorker
 
 
 class TCPPathWindow(QWidget):
+    recorded = Signal()
+
     def __init__(self) -> None:
         super().__init__()
         self.worker = None
@@ -146,3 +149,4 @@ class TCPPathWindow(QWidget):
         if "Rastreando" in self.lbl_status.text():
             self.lbl_status.setText("Rastreamento concluído.")
             tone(self.lbl_status, "good")
+        self.recorded.emit()

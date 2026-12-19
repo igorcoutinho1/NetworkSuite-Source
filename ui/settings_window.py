@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import QStandardPaths, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QFileDialog,
@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 )
 
 from config import ConfigManager
+from constants import DATA_DIR
 from utils.theme import label, tone
 
 
@@ -25,13 +26,13 @@ class SettingsWindow(QWidget):
         self.config = ConfigManager()
         root = QVBoxLayout(self)
         root.setContentsMargins(24, 20, 24, 20)
-        root.setSpacing(16)
+        root.setSpacing(11)
         root.addWidget(label("Configurações", "title"))
         box = QFrame()
         box.setObjectName("panel")
         body = QVBoxLayout(box)
         body.setContentsMargins(20, 20, 20, 20)
-        body.setSpacing(12)
+        body.setSpacing(8)
         body.addWidget(label("Pasta dos relatórios", "section"))
         row = QHBoxLayout()
         self.input_export_path = QLineEdit()
@@ -39,6 +40,13 @@ class SettingsWindow(QWidget):
         row.addWidget(self.input_export_path)
         self.btn_browse = QPushButton("Escolher pasta")
         self.btn_browse.clicked.connect(self._browse_folder)
+        desktop = QPushButton("Área de Trabalho")
+        desktop.clicked.connect(
+            lambda: self.input_export_path.setText(
+                QStandardPaths.writableLocation(QStandardPaths.DesktopLocation)
+            )
+        )
+        row.addWidget(desktop)
         row.addWidget(self.btn_browse)
         body.addLayout(row)
         body.addSpacing(8)
@@ -58,6 +66,15 @@ class SettingsWindow(QWidget):
         body.addWidget(self.show_public)
         self.lookup_public.toggled.connect(self.spin_interval.setEnabled)
         self.lookup_public.toggled.connect(self.show_public.setEnabled)
+        body.addWidget(label("Dados deste usuário", "section"))
+        self.remember = QCheckBox("Salvar verificações e recuperar as últimas rodadas de conectividade")
+        self.noc = QCheckBox("Abrir no painel NOC")
+        body.addWidget(self.remember)
+        body.addWidget(self.noc)
+        location = label("Configurações e históricos   ·   " + str(DATA_DIR))
+        location.setWordWrap(True)
+        location.setToolTip(str(DATA_DIR))
+        body.addWidget(location)
         root.addWidget(box)
         row = QHBoxLayout()
         self.status = label("")
@@ -72,6 +89,8 @@ class SettingsWindow(QWidget):
 
     def _load_current_settings(self):
         self.input_export_path.setText(self.config.get("export_path"))
+        self.remember.setChecked(self.config.get("remember_checks"))
+        self.noc.setChecked(self.config.get("start_noc"))
         self.spin_interval.setValue(self.config.get("refresh_interval"))
         self.lookup_public.setChecked(self.config.get("lookup_public_ip"))
         self.spin_interval.setEnabled(self.lookup_public.isChecked())
@@ -92,6 +111,8 @@ class SettingsWindow(QWidget):
                 raise ValueError("Escolha uma pasta válida com o caminho completo.")
             self.config.update(
                 export_path=str(directory),
+                remember_checks=self.remember.isChecked(),
+                start_noc=self.noc.isChecked(),
                 refresh_interval=self.spin_interval.value(),
                 show_public_ip=self.show_public.isChecked(),
                 lookup_public_ip=self.lookup_public.isChecked(),

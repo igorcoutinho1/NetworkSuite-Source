@@ -1,4 +1,4 @@
-# Homologação da versão 1.9.0
+# Homologação da versão 1.10.0
 
 ## Validação reproduzível
 
@@ -12,6 +12,11 @@
 - [ ] Abrir o aplicativo em uma pasta nova, conferir o ícone, a versão, o redimensionamento e o acesso a cada tela em 100% e 125% de escala.
 - [ ] Alternar entre cabo e Wi-Fi, validar o nome da interface e a reinicialização dos gráficos e das séries. Desabilitar o IP público e reabrir o aplicativo.
 - [ ] Consultar Ping, Traceroute, DNS, MTR e Wi-Fi em ambiente autorizado. Conferir as permissões de localização no Windows e o NetworkManager no Linux. Testar Caminho TCP apenas no Windows.
+- [ ] Abrir o perfil da versão 1.9.0 e conferir os cadastros, as preferências e a última velocidade salva. Verificar se a mediana começa vazia.
+- [ ] Definir a Área de Trabalho para relatórios, fechar e reabrir. Conferir o destino do PDF, TXT e CSV. Verificar que as preferências e os bancos continuam na pasta do perfil.
+- [ ] Consultar o Histórico e filtrar por ferramenta. Testar desativação do diário, reabertura e limpeza em um perfil de teste.
+- [ ] Verificar a meta de SLA com e sem amostras, os três períodos e a seleção de um equipamento. Alternar tela cheia com F11 e sair com Esc. Reabrir no painel sem disparar coletas.
+- [ ] Validar um serviço autorizado HTTP, HTTPS com nome e certificado válidos e TCP. Conferir que o indicador de serviço continua independente de ICMP.
 - [ ] Em Equipamentos, cadastrar dois destinos de teste autorizados. Conferir a recusa de endereço repetido. Iniciar o monitor e trocar de tela. Verificar a indicação no menu e parar durante a coleta.
 - [ ] Em laboratório, testar uma perda isolada e depois três perdas consecutivas. Conferir no Windows uma notificação de interrupção e outra de recuperação com os alertas habilitados. Conferir os avisos na tela com a bandeja indisponível.
 - [ ] Reabrir a suíte e verificar a persistência do cadastro sem início automático. Comparar o histórico individual e consolidado nos três formatos. Remover somente um cadastro de teste e conferir a preservação do outro.

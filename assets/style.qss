@@ -31,12 +31,12 @@ QPushButton[primary="true"]:hover { background:#90CBFF; }
 QPushButton[primary="true"]:pressed { background:#429CE9; }
 QPushButton:disabled, QPushButton[primary="true"]:disabled, QToolButton:disabled { color:#8994A0; background:#1A1F24; border-color:#2C3239; }
 QPushButton::menu-indicator { subcontrol-origin:padding; subcontrol-position:right center; right:4px; }
-QPushButton#nav { min-height:32px; text-align:left; border:1px solid transparent; background:transparent; color:#B7C1CB; padding:0 12px; }
+QPushButton#nav { min-height:30px; text-align:left; border:1px solid transparent; background:transparent; color:#B7C1CB; padding:0 12px; }
 QPushButton#nav[compact="true"] { text-align:center; padding:0; }
 QPushButton#nav:hover, QToolButton#flat:hover { background:#1D232A; color:#EDF1F5; }
 QPushButton#nav:checked { background:#192D40; color:#87C8FF; font-weight:600; }
 QToolButton#flat { background:transparent; border:1px solid transparent; padding:0; min-height:26px; }
-QLineEdit,QComboBox,QSpinBox { background:#1B2026; border:1px solid #39434D; border-radius:8px; padding:0 10px; min-height:34px; }
+QLineEdit,QComboBox,QSpinBox,QDoubleSpinBox { background:#1B2026; border:1px solid #39434D; border-radius:8px; padding:0 10px; min-height:34px; }
 QComboBox QAbstractItemView,QMenu { background:#1B1F24; color:#EDF1F5; border:1px solid #39434D; padding:4px; }
 QMenu::item { padding:8px 16px; }
 QMenu::item:selected { background:#244969; }
@@ -53,13 +53,14 @@ QToolTip { background:#242B32; color:#EDF1F5; padding:6px; border:1px solid #445
 QScrollBar { background:#161C21; border:0; width:12px; height:12px; }
 QScrollBar::handle { background:#475360; border-radius:4px; min-height:24px; min-width:24px; }
 QScrollBar::add-line, QScrollBar::sub-line { height:0; width:0; }
-QPushButton:focus, QPushButton#nav:focus, QToolButton#flat:focus, QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QTableWidget:focus { border:1px solid #90CBFF; }
+QPushButton:focus, QPushButton#nav:focus, QToolButton#flat:focus, QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus, QTableWidget:focus { border:1px solid #90CBFF; }
 QPushButton[primary="true"]:focus { border:1px solid #FFFFFF; }
 QProgressBar#idle::chunk { background:#B3C3D4; }
 QProgressBar#upload::chunk { background:#5CD2BA; }
 QLabel#value[tone="warning"] { color:#F4C579; }
 QLabel#value[tone="secondary"] { color:#A8B1BB; }
 
+QPlainTextEdit#checkDetails { background:#191D22; border:1px solid #30363D; border-radius:8px; padding:10px; }
 QTableView#incidents { background:#191D22; alternate-background-color:#1C2127; border:1px solid #30363D; border-radius:8px; gridline-color:#313942; }
 QTableView#incidents::item { padding:0 4px; }
 QTableView#incidents::item:hover { background:#25303A; }

@@ -9,8 +9,9 @@ from threading import Event
 
 from PySide6.QtCore import QThread, Signal
 
-from workers import native_tools
+from workers import native_tools, noc
 from workers.device_history import MAX_DEVICES, PERIOD, Sample, Tracker, clean_host
+from workers.services import check_service
 
 PARALLEL = 6
 TIMEOUT = 3.2
@@ -86,16 +87,31 @@ class DeviceWorker(QThread):
     def run(self):
         tracks = [Tracker(device) for device in self.devices]
         try:
+            channels = noc.services(self.inventory)
             with ThreadPoolExecutor(max_workers=PARALLEL) as pool:
                 while not self.stop_event.is_set():
                     start = time.monotonic()
                     futures = {pool.submit(probe, t.device.host, self.stop_event): t for t in tracks}
+                    extra = {
+                        t: pool.submit(
+                            check_service, t.device, channels[t.device.key][1], self.stop_event
+                        )
+                        for t in tracks
+                        if t.device.key in channels
+                    }
                     readings = []
                     for future in as_completed(futures):
                         sample = future.result()
                         if sample is None or self.stop_event.is_set():
                             return
                         readings.append(futures[future].add(sample))
+                    for track, future in extra.items():
+                        health = future.result()
+                        if health is None or self.stop_event.is_set():
+                            return
+                        track.service_result = (channels[track.device.key][0], health)
+                    if self.stop_event.is_set():
+                        return
                     self.inventory.checkpoint(tracks)
                     active = frozenset(
                         (t.key, t.stats.outages) for t in tracks if t.event and t.event.outcome == "open"

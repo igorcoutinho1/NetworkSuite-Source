@@ -25,6 +25,10 @@ class ConfigManager:
                 "outage_samples": 3,
                 "persistent_https": True,
                 "save_stability": True,
+                "remember_checks": True,
+                "start_noc": False,
+                "sla": 9990,
+                "noc_hours": 1,
             }
             obj.load()
             cls._instance = obj
@@ -47,7 +51,12 @@ class ConfigManager:
             self.config["show_public_ip"] = data.get("show_public_ip") is True
             self.config["persistent_https"] = data.get("persistent_https") is not False
             self.config["save_stability"] = data.get("save_stability") is not False
+            self.config["remember_checks"] = data.get("remember_checks") is not False
+            self.config["start_noc"] = data.get("start_noc") is True
+            if type(data.get("noc_hours")) is int and data["noc_hours"] in (1, 24, 168):
+                self.config["noc_hours"] = data["noc_hours"]
             for key, low, high in (
+                ("sla", 1, 10000),
                 ("delay_ms", 5, 2000),
                 ("jitter_ms", 1, 500),
                 ("outage_samples", 2, 10),

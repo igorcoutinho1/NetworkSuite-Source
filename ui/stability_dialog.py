@@ -322,7 +322,12 @@ class HistoryDialog(QDialog):
         session = self.session
         name = datetime.fromtimestamp(session.started).strftime("Estabilidade-%Y%m%d-%H%M%S")
         folder = Path(ConfigManager().get("export_path"))
-        chooser = QFileDialog(self, "Exportar sessão", str(folder if folder.is_dir() else Path.home()))
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            self.message("Confira a pasta de relatórios e as permissões.", True)
+            return
+        chooser = QFileDialog(self, "Exportar sessão", str(folder))
         chooser.setAcceptMode(QFileDialog.AcceptSave)
         chooser.setNameFilter(f"{ext.upper()} (*.{ext})")
         chooser.setDefaultSuffix(ext)

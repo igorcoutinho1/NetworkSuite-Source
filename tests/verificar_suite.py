@@ -126,6 +126,7 @@ def audit(directory: Path) -> list[dict]:
         win._traffic_sample(dict(name="Ethernet", ip="192.0.2.10", down=2, up=1, time=1))
         nav = [
             "dashboard",
+            "noc",
             "connectivity",
             "devices",
             "ping",
@@ -136,6 +137,7 @@ def audit(directory: Path) -> list[dict]:
             "wifi",
             "ports",
             "tcp_path",
+            "checks",
             "about",
             "settings",
         ]

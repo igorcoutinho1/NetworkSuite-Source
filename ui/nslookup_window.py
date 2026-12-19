@@ -1,4 +1,4 @@
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QHBoxLayout,
@@ -18,6 +18,8 @@ from workers.nslookup_worker import NSLookupWorker
 
 
 class NSLookupWindow(QWidget):
+    recorded = Signal()
+
     def __init__(self) -> None:
         super().__init__()
         self.worker = None
@@ -152,3 +154,4 @@ class NSLookupWindow(QWidget):
             else:
                 self.lbl_status.setText("Nenhum registro encontrado para este domínio.")
                 tone(self.lbl_status, "warning")
+        self.recorded.emit()

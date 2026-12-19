@@ -47,10 +47,12 @@ from PySide6.QtWidgets import (
 from config import ConfigManager
 from constants import APP_NAME, APP_VERSION, ASSETS_DIR
 from ui.about_window import AboutWindow
+from ui.check_history import ChecksWindow
 from ui.connectivity_window import ConnectivityWindow
 from ui.dashboard import DashboardWindow
 from ui.devices_window import DevicesWindow
 from ui.mtr_window import MTRWindow
+from ui.noc_window import NocWindow
 from ui.nslookup_window import NSLookupWindow
 from ui.ping_window import PingWindow
 from ui.port_scanner_window import PortScannerWindow
@@ -66,6 +68,7 @@ from workers.ip_worker import NetworkStatusWorker, TrafficWorker
 
 PAGES = [
     ("dashboard", "Visão geral", DashboardWindow),
+    ("noc", "Painel NOC", NocWindow),
     ("connectivity", "Conectividade", ConnectivityWindow),
     ("devices", "Equipamentos", DevicesWindow),
     ("ping", "Ping", PingWindow),
@@ -76,6 +79,7 @@ PAGES = [
     ("wifi", "Wi-Fi", WifiWindow),
     ("ports", "Portas TCP", PortScannerWindow),
     ("tcp_path", "Caminho TCP", TCPPathWindow),
+    ("checks", "Histórico", ChecksWindow),
     ("about", "Sobre", AboutWindow),
     ("settings", "Configurações", SettingsWindow),
 ]
@@ -90,12 +94,16 @@ class MainWindow(QMainWindow):
         self.resize(1280, 760)
         self.setMinimumSize(1024, 600)
         self._closing = False
+        self._kiosk = False
         self._compact = None
         self._manual_sidebar = None
         self._public_ip = ""
         self._local_ip = ""
         self._setup_ui()
         if monitor:
+            self.checks_view.attach(self)
+            if self.config.get("start_noc"):
+                self.btn_noc.click()
             self._start_background_workers()
 
     def _setup_ui(self):
@@ -110,7 +118,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.sidebar)
         bar = QVBoxLayout(self.sidebar)
         bar.setContentsMargins(12, 12, 12, 12)
-        bar.setSpacing(3)
+        bar.setSpacing(2)
         header = QHBoxLayout()
         self.logo = label("")
         self.logo.setPixmap(self.windowIcon().pixmap(28, 28))
@@ -124,19 +132,19 @@ class MainWindow(QMainWindow):
         header.addWidget(self.brand, 1)
         header.addWidget(self.toggle, 0, Qt.AlignCenter)
         bar.addLayout(header)
-        bar.addSpacing(10)
+        bar.addSpacing(6)
         self.stacked_widget = QStackedWidget()
         self.buttons = []
         for key, title, ctor in PAGES:
-            if key == "about":
+            if key == "checks":
                 bar.addStretch()
             if key in ("ping", "about"):
                 divider = QFrame()
                 divider.setObjectName("divider")
                 divider.setFixedHeight(1)
-                bar.addSpacing(4)
+                bar.addSpacing(2)
                 bar.addWidget(divider)
-                bar.addSpacing(4)
+                bar.addSpacing(2)
             page = ctor()
             setattr(self, ("port_scanner" if key == "ports" else key) + "_view", page)
             self.stacked_widget.addWidget(page)
@@ -159,6 +167,11 @@ class MainWindow(QMainWindow):
             for attr in ("btn_start", "btn_refresh", "btn_check_update", "btn_save"):
                 if hasattr(page, attr):
                     getattr(page, attr).setProperty("primary", True)
+        self.noc_view.bind(self.devices_view)
+        self.noc_view.fullscreen.connect(self.toggle_noc)
+        self.noc_view.inventory_requested.connect(self.btn_devices.click)
+        self.checks_view.devices_requested.connect(self.device_history)
+        self.checks_view.stability_requested.connect(self.speedtest_view.monitor.open_history)
         self.connectivity_view.open_dns.connect(self.btn_nslookup.click)
         self.connectivity_view.monitoring.connect(
             lambda active: self._show_monitor_status(self.btn_connectivity, active)
@@ -196,6 +209,45 @@ class MainWindow(QMainWindow):
         right.addWidget(self.footer)
         layout.addLayout(right, 1)
         self.settings_view.saved.connect(self._settings_changed)
+
+    def device_history(self):
+        self.btn_devices.click()
+        devices = self.devices_view
+        if devices.loaded and devices.devices and not devices.busy:
+            devices.open_history()
+        elif devices.busy:
+            devices.history_after_load = True
+
+    def toggle_noc(self):
+        if self._kiosk:
+            self._kiosk = False
+            self.sidebar.show()
+            self.footer.show()
+            self.noc_view.manage.show()
+            self.noc_view.expand.setText("Tela cheia")
+            if self._was_max:
+                self.showMaximized()
+            else:
+                self.showNormal()
+                self.restoreGeometry(self._size_before)
+        else:
+            self.btn_noc.click()
+            self._was_max = self.isMaximized()
+            self._size_before = self.saveGeometry()
+            self._kiosk = True
+            self.sidebar.hide()
+            self.footer.hide()
+            self.noc_view.manage.hide()
+            self.noc_view.expand.setText("Sair da tela cheia")
+            self.showFullScreen()
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key_F11 or (self._kiosk and event.key() == Qt.Key_Escape):
+            if not event.isAutoRepeat():
+                self.toggle_noc()
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
     def _show_monitor_status(self, button, active):
         button.setProperty("monitoring", active)
@@ -243,9 +295,10 @@ class MainWindow(QMainWindow):
         self._display_address()
         self.eye.setVisible(self.config.get("lookup_public_ip"))
         self.eye.setChecked(self.config.get("show_public_ip"))
-        self.net_worker.configure(
-            self.config.get("refresh_interval"), self.config.get("lookup_public_ip")
-        )
+        if hasattr(self, "net_worker"):
+            self.net_worker.configure(
+                self.config.get("refresh_interval"), self.config.get("lookup_public_ip")
+            )
 
     def _start_background_workers(self):
         self.net_worker = NetworkStatusWorker(
@@ -298,6 +351,8 @@ class MainWindow(QMainWindow):
         workers = [getattr(self, key, None) for key in ("net_worker", "traffic")]
         for index in range(self.stacked_widget.count()):
             page = self.stacked_widget.widget(index)
+            if page is self.checks_view:
+                continue
             workers.extend(
                 getattr(page, key, None)
                 for key in ("worker", "monitor_worker", "checker_worker", "downloader_worker", "storage")
@@ -314,6 +369,14 @@ class MainWindow(QMainWindow):
                     if hasattr(worker, "stop"):
                         worker.stop()
             QTimer.singleShot(80, self.close)
+            return
+        journal = self.checks_view.worker
+        if journal.isRunning():
+            event.ignore()
+            self.setEnabled(False)
+            self._closing = True
+            journal.finish()
+            QTimer.singleShot(60, self.close)
             return
         self.devices_view.tray.hide()
         event.accept()
@@ -350,12 +413,21 @@ def main():
             from pathlib import Path
             from tempfile import TemporaryDirectory
 
+            from PySide6.QtNetwork import QHostAddress, QTcpServer
+
             from workers.device_history import Inventory
+            from workers.noc import configure, snapshot
+            from workers.services import Service
 
             temporary = TemporaryDirectory()
             inventory = Inventory(Path(temporary.name) / "test.sqlite")
             inventory.devices()
             local = inventory.register("Loopback", "127.0.0.1")
+            listener = QTcpServer(window)
+            if not listener.listen(QHostAddress("127.0.0.1"), 0):
+                temporary.cleanup()
+                return 2
+            configure(inventory, local, Service("TCP", listener.serverPort()))
             monitor = DevicesWindow(inventory)
             monitor.populate([local])
             monitor.toggle()
@@ -382,11 +454,13 @@ def main():
                     matched = (
                         responded
                         and inventory.records([local])[0].stats.replies > 0
+                        and snapshot(inventory, 1).lines[0].successes > 0
                         and ping.table.rowCount() > 0
                         and trace.table.rowCount() > 0
                         and ping.table.item(0, 2).text() == "127.0.0.1"
                         and trace.table.item(0, 2).text() == "127.0.0.1"
                     )
+                    listener.close()
                     temporary.cleanup()
                     app.exit(0 if matched else 2)
 

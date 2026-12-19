@@ -1,10 +1,10 @@
 # Network Diagnostic Suite
 
-Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.9.0 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
+Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.10.0 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
 
 ## Antes de testar
 
-Se você usa um clone antigo, guarde uma cópia particular do histórico, das preferências e dos relatórios antes de trocar de branch. Esta versão cria um perfil separado e não importa dados antigos automaticamente. A alternativa mais simples é descompactar o código da versão de teste em uma pasta nova.
+Se você usa um clone antigo, guarde uma cópia particular do histórico, das preferências e dos relatórios antes de trocar de branch. A versão 1.10.0 reutiliza o perfil da versão 1.9.0. Os arquivos de clones antigos que estão fora do perfil permanecem no local original. A alternativa mais simples é descompactar o código da versão de teste em uma pasta nova.
 
 O executável pode ser aberto sem instalar Python. Para executar o código-fonte no PowerShell, use Python 3.11 e abra a pasta que contém `main.py`.
 
@@ -17,6 +17,8 @@ py -3.11 -m venv .venv
 ## Diagnósticos
 
 - **Visão geral** acompanha o tráfego recebido e enviado pela interface da rota IPv4 ativa. Os gráficos cobrem os últimos 60 segundos. O volume inclui os demais programas abertos na máquina.
+- **Painel NOC** compara a disponibilidade observada com a meta de SLA e reúne as interrupções e os resultados dos serviços.
+- **Histórico** reúne testes recentes por ferramenta e dá acesso às sessões de estabilidade e aos registros dos equipamentos.
 - **Conectividade** verifica o gateway, duas conexões TCP externas e uma consulta DNS em paralelo.
 - **Equipamentos** monitora a resposta ICMP dos endereços cadastrados e registra interrupções por equipamento.
 - **Ping, Traceroute, DNS e MTR** mostram respostas, tempos e perdas. Uma ausência de resposta intermediária pode ocorrer mesmo quando o destino final responde.
@@ -24,6 +26,37 @@ py -3.11 -m venv .venv
 - **Wi-Fi** mostra a conexão ativa informada pelo NetworkManager no Linux ou pelo serviço WLAN no Windows. Confira a permissão de localização do sistema se o Windows restringir a consulta.
 - **Portas TCP e Caminho TCP** destinam-se a redes onde você tem autorização para fazer diagnósticos. Caminho TCP está disponível apenas no Windows e pode exigir privilégios adicionais. Um tempo esgotado isolado não determina a causa.
 - As telas com **Exportar** oferecem TXT, CSV e PDF. Confira os dados da rede antes de compartilhar um arquivo.
+
+## Dados e relatórios
+
+Em **Histórico → Pasta de dados**, abra o perfil local da suíte. No Windows, em geral fica em `%LOCALAPPDATA%\NetworkDiagnosticSuite`. No Linux, fica em `$XDG_DATA_HOME/NetworkDiagnosticSuite` ou `~/.local/share/NetworkDiagnosticSuite`. O perfil continua disponível quando o executável muda de pasta. Cada usuário do sistema tem seu próprio perfil.
+
+| Arquivo do perfil | Conteúdo e retenção |
+| --- | --- |
+| `settings.json` | Preferências da suíte, destino de exportação, meta de SLA, período e tela inicial. |
+| `database/checks.sqlite` | Últimos 200 testes das ferramentas e 60 rodadas de conectividade, por até 30 dias. A limpeza ocorre ao abrir ou gravar o diário. |
+| `database/history.sqlite` | Histórico de velocidade. A consulta exibe as últimas 200 medições e preserva as mais antigas no banco. |
+| `database/stability.sqlite` | Sessões do monitor de estabilidade, conforme a preferência em **Teste de velocidade → Ajustes**. |
+| `database/devices.sqlite` | Cadastros, serviços, resumos e interrupções. O painel lê séries por minuto de até sete dias. Uma rodada nova descarta os pontos de mais de oito dias. |
+
+O diário guarda o resumo e até as últimas 50 linhas por execução de Ping, Traceroute, MTR, Consulta DNS e Caminho TCP, com limite de 24 mil caracteres. Esses resultados podem conter endereços IP, nomes internos e respostas DNS. Wi-Fi guarda o sinal e características do rádio sem SSID, MAC ou IP. Portas TCP guarda o total e o estado da operação. As rodadas de Conectividade omitem gateway, interface e endereço local.
+
+Desmarque **Salvar verificações e recuperar as últimas rodadas de conectividade** em **Configurações** para interromper novas gravações no diário. Os registros existentes continuam disponíveis no Histórico. **Limpar verificações** pede confirmação e apaga o diário de todas as ferramentas. Os bancos de velocidade, estabilidade e equipamentos têm controles independentes. Os arquivos do perfil não têm criptografia própria.
+
+A tela de velocidade indica a data da última medição salva ao abrir. Os valores recuperados ficam fora da mediana das novas rodadas. As preferências de rede são respeitadas e os monitores só começam após uma ação do usuário.
+
+Para exportar, abra **Configurações → Pasta dos relatórios** e escolha **Área de Trabalho** ou **Escolher pasta**. Clique em **Salvar configurações**. As exportações de tabelas usam esse diretório. Os relatórios de estabilidade e equipamentos permitem confirmar o nome e o destino de cada PDF, TXT ou CSV. Alterar esse caminho mantém o perfil no mesmo lugar.
+
+## Painel NOC
+
+1. Cadastre os alvos em **Equipamentos**. Em **Painel NOC**, use **Configurar serviço** com o monitor parado para associar um serviço autorizado a cada equipamento, se desejar.
+2. Clique em **Iniciar monitor**. As telas Equipamentos e Painel NOC compartilham a mesma coleta. Há até seis operações simultâneas. Cada rodada verifica o ICMP e o serviço escolhido, se houver.
+3. Selecione **Última hora**, **Últimas 24 h** ou **Últimos 7 dias**. Clique em uma linha para filtrar os gráficos e a meta por equipamento. Volte a **Todos os equipamentos** para consolidar. A tabela ordena as interrupções de toda a lista, com desempate pelo tempo sem resposta.
+4. Use F11 para alternar a tela cheia e Esc para sair. A preferência **Abrir no painel NOC** restaura o painel com as séries anteriores sem iniciar tráfego de monitoramento.
+
+A meta inicial é de 99,90% e pode ser alterada no painel. O cálculo usa o tempo observado em ICMP. O total soma os períodos dos equipamentos selecionados e pode exceder a duração da janela. A latência média é ponderada pelo número de respostas. Os pontos representam 1 minuto, 15 minutos ou 2 horas conforme a janela, com o último minuto em curso. O painel atribui os intervalos à rodada em que foram contabilizados, incluindo a confirmação retroativa de perdas. As lacunas ficam sem linha. O indicador é uma referência operacional e depende da cobertura da coleta e dos filtros ICMP.
+
+Um serviço TCP abre a conexão e fecha sem enviar dados. HTTP e HTTPS enviam `HEAD /` sem credenciais, cookies ou redirecionamentos. Uma resposta de 200 a 399 é considerada bem-sucedida. HTTPS exige certificado válido para o nome cadastrado. Um servidor pode rejeitar HEAD mesmo quando aceita GET. Aponte para o nome de serviço correto e confira o resultado separadamente do ICMP. O tempo do serviço e o resultado mais recente aparecem na tabela. Passe o mouse para consultar os totais. Trocar o serviço exclui os pontos anteriores daquele serviço. Os resumos e incidentes ICMP permanecem.
 
 ## Equipamentos
 
@@ -58,7 +91,7 @@ Os tempos correspondem a operações diferentes. Uma conexão TCP bem-sucedida c
 - **O gateway não respondeu, mas os destinos externos responderam.** O roteador pode filtrar ICMP. O acesso externo foi observado mesmo assim.
 - **O gateway respondeu e os dois destinos externos falharam.** Confira a rota, a VPN e os filtros de saída. Esses resultados sozinhos não localizam uma falha na operadora.
 
-Uma coluna do histórico representa uma rodada. Clique nela ou use as setas, Home e End no gráfico para consultar os resultados daquele horário. **Ver mais recente** volta a acompanhar o último resultado. O histórico mantém até 60 rodadas em memória, inclusive entre testes manuais. A seleção volta à rodada mais recente quando sai dessa janela. **Limpar** só afeta esta tela e fica disponível com o monitor parado. **Copiar resumo** copia a rodada exibida com horário e alvos públicos, sem IPs locais, IP do gateway ou nome da interface.
+Uma coluna do histórico representa uma rodada. Clique nela ou use as setas, Home e End no gráfico para consultar os resultados daquele horário. **Ver mais recente** volta a acompanhar o último resultado. O histórico recupera até 60 rodadas anteriores quando o diário está habilitado. O gateway de rodadas anteriores aparece sem o endereço local. A seleção volta à rodada mais recente quando sai dessa janela. **Limpar** apaga essas rodadas da tela e do diário com o monitor parado. **Copiar resumo** copia a rodada exibida com horário e alvos públicos, sem IPs locais, IP do gateway ou nome da interface.
 
 A nova tela é independente do histórico de estabilidade do teste de velocidade. Seus resultados não alteram o cálculo de disponibilidade. Os destinos externos e o resolvedor recebem as tentativas de conexão e consultas enquanto a verificação estiver ativa. O aplicativo não modifica rotas, servidores DNS ou regras de firewall.
 
@@ -152,7 +185,7 @@ python -m pip install pyinstaller Pillow
 .\scripts\validar-windows.ps1
 ```
 
-O script usa o comando de empacotamento abaixo e verifica, no pacote, a abertura e o retorno de Equipamentos, Ping e Traceroute em 127.0.0.1. O argumento `--verificar-loopback` repete essa verificação.
+O script usa o comando de empacotamento abaixo e verifica, no pacote, a abertura e o retorno de Equipamentos, Ping, Traceroute e de um serviço TCP temporário do painel NOC em 127.0.0.1. O argumento `--verificar-loopback` repete essa verificação.
 
 ```powershell
 pyinstaller --noconfirm --onefile --windowed --icon="assets/icons/app_icon.png" --add-data "assets;assets" --name "NetworkDiagnosticSuite" main.py

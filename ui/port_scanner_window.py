@@ -1,3 +1,4 @@
+from PySide6.QtCore import Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QGroupBox,
@@ -18,6 +19,8 @@ from workers.port_scanner_worker import PortScannerWorker
 
 
 class PortScannerWindow(QWidget):
+    recorded = Signal()
+
     def __init__(self) -> None:
         super().__init__()
         self.worker = None
@@ -162,3 +165,4 @@ class PortScannerWindow(QWidget):
             self.progress_bar.setValue(100)
             self.lbl_status.setText("Verificação concluída")
             tone(self.lbl_status, "good")
+        self.recorded.emit()

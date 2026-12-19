@@ -93,6 +93,7 @@ class DevicesWindow(QWidget):
         self.active = frozenset()
         self.running = False
         self.loaded = False
+        self.history_after_load = False
         self.busy = False
         self.history = None
         self.worker = DeviceWorker(self.inventory, self)
@@ -216,6 +217,10 @@ class DevicesWindow(QWidget):
         elif not getattr(self.window(), "_closing", False):
             callback(result)
         self.controls()
+        if self.history_after_load:
+            self.history_after_load = False
+            if self.devices and not self.history and not getattr(self.window(), "_closing", False):
+                self.open_history()
 
     def message(self, text, kind="secondary"):
         self.status.setText(text)
@@ -311,7 +316,9 @@ class DevicesWindow(QWidget):
         self.btn_start.setText("Parar monitor")
         self.monitoring.emit(True)
         self.session.setText("Sessão em andamento")
-        self.message("O filtro de ICMP de um equipamento pode impedir respostas.")
+        self.message(
+            "Filtros podem bloquear ICMP. O monitor também verifica os serviços configurados no painel NOC."
+        )
         self.controls()
 
     def failed(self, text):
