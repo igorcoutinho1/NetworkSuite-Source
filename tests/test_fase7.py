@@ -225,6 +225,18 @@ class TestNoc(TempProfile):
 
 
 class TestServices(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    @staticmethod
+    def respond(client, *names):
+        def emit(*_):
+            for name in names:
+                getattr(client, name).connect.call_args.args[0]()
+
+        return emit
+
     def setUp(self):
         self.device = Device.create("ERP", "erp.invalid")
         self.stop = threading.Event()
@@ -238,6 +250,7 @@ class TestServices(unittest.TestCase):
         for code, ok in [(200, True), (302, True), (403, False), (503, False)]:
             with patch.object(services, "QTcpSocket") as tcp:
                 client = tcp.return_value
+                client.connectToHost.side_effect = self.respond(client, "connected", "readyRead")
                 client.write.side_effect = len
                 client.readLine.return_value = f"HTTP/1.1 {code} Status\r\n".encode()
                 result = services.check_service(self.device, Service("HTTP", 80), self.stop)
@@ -250,7 +263,9 @@ class TestServices(unittest.TestCase):
 
     def test_tls_fails_closed(self):
         with patch.object(services, "QSslSocket") as tls:
-            tls.return_value.waitForEncrypted.return_value = False
+            tls.return_value.connectToHostEncrypted.side_effect = self.respond(
+                tls.return_value, "errorOccurred"
+            )
             result = services.check_service(self.device, Service("HTTPS", 443), self.stop)
             self.assertFalse(result.ok)
             tls.return_value.setPeerVerifyMode.assert_called_once_with(tls.VerifyPeer)
@@ -258,8 +273,38 @@ class TestServices(unittest.TestCase):
             tls.supportsSsl.return_value = False
             self.assertIsNone(services.check_service(self.device, Service("HTTPS", 443), self.stop).ok)
 
+    def test_delayed_https_does_not_block_other_events(self):
+        from PySide6.QtCore import QTimer
+
+        with patch.object(services, "QSslSocket") as tls:
+            client = tls.return_value
+            client.write.side_effect = len
+            client.readLine.return_value = b"HTTP/1.1 204 No Content\r\n"
+            ticks = []
+
+            def delayed(*_):
+                QTimer.singleShot(0, lambda: ticks.append("tick"))
+                QTimer.singleShot(60, self.respond(client, "encrypted", "readyRead"))
+
+            client.connectToHostEncrypted.side_effect = delayed
+            status = services.check_service(self.device, Service("HTTPS", 443), self.stop)
+            self.assertTrue(status.ok)
+            self.assertEqual(ticks, ["tick"])
+            client.waitForEncrypted.assert_not_called()
+            client.waitForReadyRead.assert_not_called()
+
+    def test_cancel_while_waiting(self):
+        from PySide6.QtCore import QTimer
+
+        with patch.object(services, "QTcpSocket") as tcp:
+            QTimer.singleShot(10, self.stop.set)
+            result = services.check_service(self.device, Service("HTTP", 80), self.stop)
+            self.assertIsNone(result)
+            tcp.return_value.abort.assert_called_once()
+
     def test_tcp_no_payload_and_stop(self):
         with patch.object(services, "QTcpSocket") as tcp:
+            tcp.return_value.connectToHost.side_effect = self.respond(tcp.return_value, "connected")
             service = Service("TCP", 443)
             self.assertTrue(services.check_service(self.device, service, self.stop).ok)
             tcp.return_value.write.assert_not_called()
