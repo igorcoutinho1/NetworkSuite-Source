@@ -1,14 +1,17 @@
 """Transporte das transferências HTTPS do speedtest-cli 2.1.3."""
 
+import secrets
 import ssl
 import time
 from threading import Lock
-from urllib.parse import urlsplit
-from urllib.request import OpenerDirector, getproxies
+from urllib.parse import urlsplit, urlunsplit
+from urllib.request import OpenerDirector, Request, getproxies
 
 import urllib3
 
 from constants import APP_VERSION
+
+from .diagnostics import InvalidTransfer, Rejected, validate_download
 
 
 class PhaseMeter:
@@ -66,13 +69,13 @@ def origin(url):
 class PersistentHTTPS:
     """Um pool limitado ao servidor escolhido, sem repetição nem redirecionamento."""
 
-    def __init__(self, url, limit, context=None):
+    def __init__(self, url, limit, context=None, *, timeout=None):
         self.endpoint = origin(url)
         self.pool = urllib3.HTTPSConnectionPool(
             *self.endpoint,
             maxsize=limit,
             block=True,
-            timeout=urllib3.Timeout(connect=5, read=8),
+            timeout=timeout or urllib3.Timeout(connect=5, read=8),
             retries=False,
             cert_reqs=ssl.CERT_REQUIRED,
             ssl_context=context or ssl.create_default_context(),
@@ -106,7 +109,7 @@ class PersistentHTTPS:
         if response.status != 200:
             response.close()
             response.release_conn()
-            raise OSError("O servidor recusou a transferência.")
+            raise Rejected(response.status)
         return response
 
     def close(self):
@@ -116,7 +119,40 @@ class PersistentHTTPS:
 def make_transport(client, limit, enabled):
     # Preserva o transporte fornecido pelo chamador e as políticas locais de proxy.
     if enabled and isinstance(client._opener, OpenerDirector):
-        proxies = getproxies()
-        if not (proxies.get("https") or proxies.get("all")):
+        if direct_connection():
             return PersistentHTTPS(client.best["url"], limit)
     return None
+
+
+def check_download(server, parallel=False):
+    """Prova curta de download. As amostras ficam fora da taxa e da latência sob carga."""
+    endpoint = urlsplit(server.url)
+    size = 500 if parallel else 350
+    folder = endpoint.path.rpartition("/")[0]
+    url = urlunsplit(
+        (
+            endpoint.scheme,
+            endpoint.netloc,
+            f"{folder}/random{size}x{size}.jpg",
+            "x=" + secrets.token_hex(10),
+            "",
+        )
+    )
+    pool = PersistentHTTPS(server.url, 1, timeout=urllib3.Timeout(connect=2, read=3))
+    try:
+        response = pool.open(Request(url, headers={"Cache-Control": "no-cache"}))
+        try:
+            data = response.read(1024)
+            validate_download(response.headers, data)
+            if len(data) < 1024:
+                raise InvalidTransfer("Amostra de download incompleta")
+        finally:
+            response.close()
+            response.release_conn()
+    finally:
+        pool.close()
+
+
+def direct_connection():
+    proxies = getproxies()
+    return not (proxies.get("https") or proxies.get("all"))

@@ -1,5 +1,6 @@
 import unicodedata
 from collections import deque
+from datetime import datetime
 from statistics import median
 
 from PySide6.QtCore import Qt, Signal
@@ -16,15 +17,17 @@ from PySide6.QtWidgets import (
 )
 
 from config import ConfigManager
+from constants import APP_VERSION
 from ui.dashboard import panel
 from ui.latency_panel import LatencyPanel
 from ui.speed_charts import Gauge
 from ui.speed_comparison import SpeedComparison
 from ui.speed_monitor import MeasurementSettings, MonitorPanel
 from utils.theme import label, tone
+from workers.speedtest_engine.diagnostics import suggestion
 from workers.speedtest_worker import SpeedtestWorker, metric
 
-AUTO = "Automático · menor latência entre servidores próximos"
+AUTO = "Automático · latência e download HTTPS"
 
 
 def search_key(text):
@@ -58,6 +61,10 @@ class SpeedtestWindow(QWidget):
         self.saved_records = []
         self.references = {}
         self.pending_server = None
+        self.want_id = ""
+        self.attempts = ()
+        self.attempt_time = ""
+        self.was_check = False
         self.network = None
         self.batch = deque(maxlen=3)
         self.batch_key = None
@@ -106,12 +113,20 @@ class SpeedtestWindow(QWidget):
         self.btn_stop.hide()
         row.addWidget(self.server, 1)
         self.pin = QPushButton("Fixar servidor")
-        self.pin.setToolTip("Selecionar o servidor automático para repetir a medição")
+        self.pin.setToolTip("Selecionar o ID da última medição válida. Não inicia o teste.")
         self.pin.hide()
         self.pin.clicked.connect(self.pin_server)
-        self.server.currentIndexChanged.connect(lambda: self.pin.hide())
+        self.server.currentIndexChanged.connect(
+            lambda: self.offer_last_id() if not self.worker else self.pin.hide()
+        )
         row.addWidget(self.pin)
         row.addWidget(self.btn_servers)
+        self.probe_btn = QPushButton("Verificar HTTPS")
+        self.probe_btn.setToolTip(
+            "Lê 1 KiB e envia 32 KiB de dados de teste pelo HTTPS. Não gera medição de velocidade."
+        )
+        self.probe_btn.clicked.connect(lambda: self.start_test(check_only=True))
+        row.addWidget(self.probe_btn)
         row.addWidget(self.btn_start)
         row.addWidget(self.btn_stop)
         layout.addLayout(row)
@@ -148,7 +163,13 @@ class SpeedtestWindow(QWidget):
 
         self.lbl_status = label(self.ready_text())
         self.lbl_status.setWordWrap(True)
-        layout.addWidget(self.lbl_status)
+        status = QHBoxLayout()
+        status.addWidget(self.lbl_status, 1)
+        self.diagnose = QPushButton("Diagnóstico")
+        self.diagnose.clicked.connect(self.show_diagnostic)
+        self.diagnose.hide()
+        status.addWidget(self.diagnose)
+        layout.addLayout(status)
         holder, body = panel()
         body.setContentsMargins(14, 7, 14, 10)
         self.monitor = MonitorPanel()
@@ -167,9 +188,36 @@ class SpeedtestWindow(QWidget):
         dialog.exec()
         dialog.deleteLater()
 
+    def last_id(self):
+        key = str((self.previous or {}).get("server_id", ""))
+        return key if key.isascii() and key.isdecimal() else ""
+
+    def offer_last_id(self):
+        key = self.last_id()
+        visible = bool(key and self.server.currentIndex() == 0 and not self.network_changed)
+        self.pin.setText("Fixar ID " + key)
+        self.pin.setVisible(visible)
+
     def pin_server(self):
-        if self.pending_server and self.worker is None:
-            item = self.pending_server
+        if self.worker is not None or not self.last_id():
+            return
+        if self.pending_server and self.pending_server.server_id == self.last_id():
+            self.select_target(self.pending_server)
+            return
+        if not self.select_id(self.last_id()):
+            self.start_test(discovery=True, want_id=self.last_id())
+
+    def select_id(self, key):
+        for i in range(1, self.server.count()):
+            if self.server.itemData(i).server_id == key:
+                self.server.setCurrentIndex(i)
+                self.lbl_status.setText(f"Servidor {key} selecionado. {self.ready_text()}")
+                tone(self.lbl_status, "secondary")
+                return True
+        return False
+
+    def select_target(self, item):
+        if item is not None and self.worker is None:
             if not self.server.isEditable():
                 self.load_servers([item])
             idx = next(
@@ -188,6 +236,106 @@ class SpeedtestWindow(QWidget):
             self.lbl_status.setText(f"Servidor {item.server_id} selecionado. {self.ready_text()}")
             tone(self.lbl_status, "secondary")
             self.pin.hide()
+
+    def set_diagnostic(self, attempts):
+        self.attempts = attempts
+        self.attempt_time = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
+        self.diagnose.setVisible(bool(attempts))
+
+    def diagnostic_note(self):
+        last = self.attempts[-1]
+        if last.phase == "Resultado":
+            return "A seleção automática descartou os servidores que falharam na verificação inicial."
+        if last.success:
+            return (
+                "O servidor aceitou as duas amostras. Um teste completo pode ter um resultado diferente."
+            )
+        return suggestion(last.reason)
+
+    def diagnostic_text(self):
+        if not self.attempts:
+            return ""
+        lines = [f"Network Diagnostic Suite {APP_VERSION}    /    {self.attempt_time}"]
+        lines.extend(a.detail() for a in self.attempts)
+        lines.append(self.diagnostic_note())
+        if self.last_id() and self.attempts[-1].phase != "Resultado":
+            lines.append(f"Os mostradores preservam o resultado anterior do ID {self.last_id()}.")
+        return "\n\n".join(lines)
+
+    def diagnostic_dialog(self):
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Diagnóstico de velocidade")
+        dialog.setMinimumWidth(580)
+        body = QVBoxLayout(dialog)
+        body.setContentsMargins(22, 18, 22, 18)
+        body.setSpacing(10)
+        body.addWidget(label("Diagnóstico da última tentativa", "section"))
+        body.addWidget(label(f"{self.attempt_time}    /    {self.attempts[-1].mode}"))
+        box, rows = panel()
+        rows.setContentsMargins(14, 12, 14, 12)
+        for attempt in self.attempts:
+            line = label(attempt.line())
+            line.setWordWrap(True)
+            line.setTextInteractionFlags(Qt.TextSelectableByMouse | Qt.TextSelectableByKeyboard)
+            tone(line, "good" if attempt.success else "warning")
+            rows.addWidget(line)
+            if attempt.count:
+                rows.addWidget(label(attempt.detail().splitlines()[-1], "meta"))
+        body.addWidget(box)
+        note = label(self.diagnostic_note())
+        note.setWordWrap(True)
+        body.addWidget(note)
+        if self.last_id() and self.attempts[-1].phase != "Resultado":
+            body.addWidget(
+                label(f"Última medição válida nos mostradores    ·    ID {self.last_id()}", "meta")
+            )
+        controls = QHBoxLayout()
+        copy = QPushButton("Copiar diagnóstico")
+        copy.clicked.connect(lambda: QApplication.clipboard().setText(self.diagnostic_text()))
+        copy.clicked.connect(lambda: copy.setText("Copiado"))
+        controls.addWidget(copy)
+        controls.addStretch()
+        if self.pending_server and self.pending_server.server_id == self.attempts[-1].server_id:
+            if self.server.currentData() != self.pending_server:
+                use = QPushButton(f"Fixar ID {self.pending_server.server_id}")
+                use.clicked.connect(dialog.accept)
+                controls.addWidget(use)
+            if not self.attempts[-1].success:
+                again = QPushButton("Repetir verificação" if self.was_check else "Repetir teste")
+                again.setProperty("primary", True)
+                again.setToolTip(f"Usar o ID {self.pending_server.server_id} nesta tentativa.")
+                again.clicked.connect(lambda: dialog.done(2))
+                controls.addWidget(again)
+        close = QPushButton("Fechar")
+        close.setDefault(True)
+        close.clicked.connect(dialog.reject)
+        controls.addWidget(close)
+        body.addLayout(controls)
+        return dialog
+
+    def show_diagnostic(self):
+        if not self.attempts or self.worker:
+            return
+        dialog = self.diagnostic_dialog()
+        result = dialog.exec()
+        dialog.deleteLater()
+        if result in (QDialog.Accepted, 2) and self.pending_server:
+            item = self.pending_server
+            self.select_target(item)
+            if result == 2 and self.server.currentData() == item:
+                self.start_test(check_only=self.was_check)
+
+    def checked_server(self, item):
+        if self.cancelling:
+            return
+        self._restore_previous()
+        if not self.previous:
+            self.lbl_info.setText(f"{item.sponsor} · {item.name} · ID {item.server_id}")
+        hint = " Abra Diagnóstico para fixar o ID." if self.server.currentIndex() == 0 else ""
+        self.lbl_status.setText(
+            f"ID {item.server_id}   ·   Amostras de download e upload HTTPS confirmadas." + hint
+        )
+        tone(self.lbl_status, "good")
 
     def settings(self):
         dialog = MeasurementSettings(self)
@@ -325,7 +473,7 @@ class SpeedtestWindow(QWidget):
             self.pending_server = item
             self.lbl_info.setText(f"Servidor   {item.sponsor} · {item.name} · ID {item.server_id}")
 
-    def start_test(self, discovery=False):
+    def start_test(self, discovery=False, *, check_only=False, want_id=""):
         if self.worker is not None:
             return
         if not discovery and self.server.isEditable():
@@ -346,6 +494,17 @@ class SpeedtestWindow(QWidget):
             self.server.setCurrentIndex(index)
         self.cancelling = False
         self.network_changed = False
+        self.was_check = check_only
+        if discovery and not want_id:
+            query = self.server.currentText().strip()
+            if query.isascii() and query.isdecimal():
+                want_id = query
+            elif self.server.currentData():
+                want_id = self.server.currentData().server_id
+        self.want_id = want_id
+        self.set_diagnostic(())
+        self.diagnose.setEnabled(False)
+        self.probe_btn.setEnabled(False)
         self.pending_server = None
         self.pin.hide()
         self.compare.setEnabled(False)
@@ -354,7 +513,7 @@ class SpeedtestWindow(QWidget):
         self.btn_stop.setEnabled(True)
         for widget in (self.server, self.btn_servers, self.copy, self.settings_btn, self.details_btn):
             widget.setEnabled(False)
-        if not discovery:
+        if not discovery and not check_only:
             self.series.hide()
             self._reset_values()
         self.lbl_info.setToolTip("")
@@ -362,6 +521,9 @@ class SpeedtestWindow(QWidget):
         self.lbl_status.setText("Preparando…")
         tone(self.lbl_status, "secondary")
         worker = SpeedtestWorker(None if discovery else self.server.currentData(), discovery)
+        worker.check_only = check_only
+        worker.diagnostics.connect(self.set_diagnostic)
+        worker.checked.connect(self.checked_server)
         worker.save_history = self.config.get("save_speed")
         worker.streams = self.config.get("speed_streams")
         worker.transfer_service.persistent = self.config.get("persistent_https")
@@ -397,6 +559,15 @@ class SpeedtestWindow(QWidget):
             self.lbl_info.setText(
                 "Digite a cidade, o provedor ou o ID do servidor. A distância é uma estimativa por IP."
             )
+        if self.want_id:
+            if not self.select_id(self.want_id):
+                self.server.setCurrentIndex(-1)
+                self.server.setEditText(self.want_id)
+                self.lbl_status.setText(
+                    f"ID {self.want_id} ausente do catálogo atual. Nenhum teste foi iniciado."
+                )
+                tone(self.lbl_status, "warning")
+            return
         self.lbl_status.setText(
             f"{len(servers)} servidores encontrados. Busque por cidade, provedor ou ID."
         )
@@ -435,6 +606,8 @@ class SpeedtestWindow(QWidget):
             )
         r = data.get("latency")
         if data.get("historical"):
+            if self.worker is None:
+                self.offer_last_id()
             self.lbl_info.setText("Histórico   ·   " + data["server"])
             self.lbl_info.setToolTip("")
             self.lbl_status.setText("Último teste salvo   ·   " + data["saved_date"])
@@ -477,6 +650,7 @@ class SpeedtestWindow(QWidget):
         self.batch_key = None
         self.references.clear()
         self.saved_records.clear()
+        self.set_diagnostic(())
         self.pin.hide()
         self.pending_server = None
         self.previous = None
@@ -494,7 +668,11 @@ class SpeedtestWindow(QWidget):
             self._reset_values()
             return
         self.populate_results(self.previous, restore=True)
-        self.lbl_info.setText("Último teste válido   ·   " + self.lbl_info.text())
+        date = self.previous.get("saved_date", "")
+        if date:
+            self.lbl_info.setText(f"Último teste válido   ·   {date}   ·   {self.previous['server']}")
+        else:
+            self.lbl_info.setText("Último teste válido   ·   " + self.lbl_info.text())
 
     def show_error(self, msg):
         if not self.cancelling:
@@ -519,15 +697,16 @@ class SpeedtestWindow(QWidget):
         self.server.setEnabled(True)
         self.btn_servers.setEnabled(True)
         self.compare.setEnabled(True)
-        if (
-            self.pending_server
-            and self.previous
-            and self.server.currentIndex() == 0
-            and self.previous.get("server_id") == self.pending_server.server_id
-            and not self.network_changed
-        ):
-            self.pin.setText("Fixar ID " + self.pending_server.server_id)
-            self.pin.show()
+        self.probe_btn.setEnabled(True)
+        self.diagnose.setEnabled(True)
+        if self.want_id and self.server.currentIndex() == 0 and not self.network_changed:
+            # Uma consulta interrompida também não deve transformar um ID solicitado em Automático.
+            self.server.setEditable(True)
+            self.server.setInsertPolicy(QComboBox.NoInsert)
+            self.server.setCurrentIndex(-1)
+            self.server.setEditText(self.want_id)
+        self.offer_last_id()
+        self.want_id = ""
         self.btn_start.show()
         self.btn_stop.hide()
         if self.worker and self.worker.discovery and self.server.isEditable():

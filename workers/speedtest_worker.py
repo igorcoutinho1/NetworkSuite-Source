@@ -6,11 +6,13 @@ import speedtest
 from PySide6.QtCore import QThread, Signal
 
 from workers.speedtest_engine.constants import APP_VERSION, PING_PACKETS
+from workers.speedtest_engine.diagnostics import Attempt, describe
 from workers.speedtest_engine.download_upload_service import (
     DownloadUploadService,
     InvalidTransfer,
 )
 from workers.speedtest_engine.history_service import HistoryService
+from workers.speedtest_engine.https_transport import check_download, direct_connection
 from workers.speedtest_engine.jitter_service import JitterService
 from workers.speedtest_engine.latency import (
     JITTER_ALERT_MS,
@@ -21,7 +23,7 @@ from workers.speedtest_engine.latency import (
 )
 from workers.speedtest_engine.location_service import LocationService
 from workers.speedtest_engine.models import HistoryItem
-from workers.speedtest_engine.parallel import ParallelHTTPS
+from workers.speedtest_engine.parallel import ParallelHTTPS, check_upload
 from workers.speedtest_engine.ping_service import PingService
 from workers.speedtest_engine.server_selector import ServerSelector
 
@@ -40,10 +42,17 @@ class SpeedtestWorker(QThread):
     result = Signal(dict)
     servers_found = Signal(list)
     error = Signal(str)
+    diagnostics = Signal(object)
+    checked = Signal(object)
 
     def __init__(self, selected=None, discovery=False):
         super().__init__()
         self.selected = selected
+        self.check_only = False
+        self.candidates = []
+        self.observations = []
+        self.phase = "Localização"
+        self.target = None
         self.save_history = True
         self.streams = 0
         self.discovery = discovery
@@ -74,7 +83,7 @@ class SpeedtestWorker(QThread):
             servers, location, len(servers) if self.discovery else 5
         )
         if not candidates:
-            raise ConnectionError("Nenhum servidor na região estimada.")
+            raise InvalidTransfer("Nenhum servidor na região estimada.")
         if self.discovery:
             self.servers_found.emit(candidates)
             return None
@@ -84,7 +93,78 @@ class SpeedtestWorker(QThread):
             _, samples = self.ping_service.execute_icmp_ping(server.host, 3, self._check_cancel)
             if len(samples) >= 2:
                 scores.append((median(samples), server.distance, i))
-        return candidates[min(scores)[2]] if scores else candidates[0]
+        ranked = [i for _, _, i in sorted(scores)]
+        ranked.extend(i for i in range(len(candidates)) if i not in ranked)
+        self.candidates = [candidates[i] for i in ranked]
+        return self.candidates[0]
+
+    def _mode(self):
+        if self.check_only:
+            name = "Verificação HTTPS"
+        elif self.streams:
+            name = f"HTTPS paralelo · {self.streams}"
+        elif self.phase in ("Download", "Upload") and self.transfer_service.failed_record:
+            name = (
+                "HTTPS persistente"
+                if self.transfer_service.failed_record["pooled"]
+                else "HTTPS compatível"
+            )
+        else:
+            name = "Clássico"
+        return ("Manual" if self.selected else "Automático") + "   /   " + name
+
+    def _validate_target(self, preferred):
+        self.target = preferred
+        if not self.check_only and (self.selected or len(self.candidates) < 2):
+            return preferred
+        self.phase = "Amostra de download"
+        if not direct_connection():
+            if self.check_only:
+                raise InvalidTransfer(
+                    "Há um proxy configurado. Use o teste clássico pela rota do sistema."
+                )
+            return preferred
+        choices = [preferred] if self.selected else self.candidates[:3]
+        for i, candidate in enumerate(choices):
+            self.target = candidate
+            self.stage(39, f"Conferindo o download HTTPS   ·   ID {candidate.server_id}")
+            try:
+                check_download(candidate, bool(self.streams))
+            except Exception as exc:
+                if self._check_cancel():
+                    raise InterruptedError from exc
+                if i == len(choices) - 1:
+                    raise InvalidTransfer(describe(exc)) from exc
+                self.observations.append(
+                    Attempt(candidate.server_id, self.phase, self._mode(), describe(exc))
+                )
+                continue
+            return candidate
+        raise InvalidTransfer("Nenhum servidor para verificar.")
+
+    def _report_failure(self, exc):
+        if self._check_cancel():
+            return
+        reason = describe(exc)
+        if self.phase == "Localização" and type(exc) is ConnectionError:
+            reason = "Não foi possível estimar a região da conexão."
+        elif self.phase == "Catálogo" and type(exc) is ConnectionError:
+            reason = "Não foi possível obter a lista de servidores."
+        record = self.transfer_service.failed_record if self.phase in ("Download", "Upload") else {}
+        last = Attempt(
+            self.target.server_id if self.target else "",
+            self.phase,
+            self._mode(),
+            reason,
+            record.get("attempts", 0),
+            record.get("failures", 0),
+            record.get("bytes", 0),
+            record.get("seconds", 0),
+        )
+        if self.phase == "Amostra de download" and self.target is not None:
+            self.selected_server.emit(self.target)
+        self.diagnostics.emit(tuple([*self.observations, last]))
+        self.error.emit(last.line())
 
     def _measure(self, client, phase, host):
         probe = LoadProbe(self.ping_service, host, self._check_cancel)
@@ -98,12 +178,37 @@ class SpeedtestWorker(QThread):
 
     def run(self):
         try:
-            self.stage(5, "Identificando a região aproximada…")
-            location = self.location_service.get_location()
+            if not self.selected:
+                self.stage(5, "Identificando a região aproximada…")
+                location = self.location_service.get_location()
+            else:
+                location = None
+            self.phase = "Catálogo"
             target = self._choose(location)
             if not target:
                 return
+            target = self._validate_target(target)
+            if self._check_cancel():
+                return
             self.selected_server.emit(target)
+            if self.check_only:
+                self.observations.append(
+                    Attempt(target.server_id, self.phase, self._mode(), "1 KiB recebido", success=True)
+                )
+                self.phase = "Amostra de upload"
+                self.stage(65, f"Verificando upload HTTPS   ·   ID {target.server_id}   ·   32 KiB")
+                check_upload(target, self._check_cancel)
+                if self._check_cancel():
+                    return
+                self.observations.append(
+                    Attempt(
+                        target.server_id, self.phase, self._mode(), "32 KiB confirmados", success=True
+                    )
+                )
+                self.diagnostics.emit(tuple(self.observations))
+                self.checked.emit(target)
+                return
+            self.phase = "Latência"
             self.stage(40, f"Medindo latência em {target.name}…")
             ping, samples = self.ping_service.execute_icmp_ping(
                 target.host, PING_PACKETS, self._check_cancel
@@ -113,6 +218,7 @@ class SpeedtestWorker(QThread):
                 self.reading.emit("jitter", float(jitter))
             if ping.packet_loss is not None:
                 self.reading.emit("loss", float(ping.packet_loss))
+            self.phase = "Configuração do motor"
             self.stage(50, "Preparando conexão segura…")
             if self.streams:
                 client = target
@@ -120,10 +226,13 @@ class SpeedtestWorker(QThread):
             else:
                 client = speedtest.Speedtest(secure=True, timeout=8, shutdown_event=self.cancelled)
                 client._best = {"url": target.url, "id": target.server_id, "host": target.host}
+            self.phase = "Download"
             self.stage(60, "Medindo download…")
             down, loaded_down = self._measure(client, "download", target.host)
+            self.phase = "Upload"
             self.stage(82, "Medindo upload…")
             up, loaded_up = self._measure(client, "upload", target.host)
+            self.phase = "Resultado"
             report = LatencyReport(Latency.from_samples(samples), loaded_down, loaded_up)
             self.stage(96, "Conferindo resultado…")
             records = self.transfer_service.records
@@ -162,6 +271,11 @@ class SpeedtestWorker(QThread):
                     f"{phase.capitalize()}   {amount} em {duration} · {record['attempts']} requisições"
                 )
             self.stage(100, "Teste concluído")
+            if self.observations:
+                self.observations.append(
+                    Attempt(target.server_id, "Resultado", method, "Teste concluído", success=True)
+                )
+                self.diagnostics.emit(tuple(self.observations))
             self.result.emit(
                 dict(
                     details="       /       ".join(details),
@@ -197,19 +311,15 @@ class SpeedtestWorker(QThread):
                     loss=metric(ping.packet_loss, "%"),
                     download=metric(down, "Mbps", 2),
                     upload=metric(up, "Mbps", 2),
-                    isp=location.isp,
+                    isp=location.isp if location else "Não consultado",
                     distance=metric(target.distance, "km", 1),
                     saved=saved,
                 )
             )
         except InterruptedError:
             return
-        except (ConnectionError, InvalidTransfer) as exc:
-            if not self._check_cancel():
-                self.error.emit(str(exc))
-        except Exception:
-            if not self._check_cancel():
-                self.error.emit("Teste indisponível. Confira a conexão e tente outro servidor HTTPS.")
+        except Exception as exc:
+            self._report_failure(exc)
 
     def stop(self):
         self.cancelled.set()

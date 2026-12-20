@@ -1,16 +1,23 @@
 import math
 import threading
+from collections import Counter
 from time import perf_counter
 from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, OpenerDirector
 
 from speedtest import SpeedtestUploadTimeout
 
+from .diagnostics import InvalidTransfer, Rejected, describe, validate_download
 from .https_transport import PersistentHTTPS, PhaseMeter, UploadBody, make_transport
 from .utils import bps_to_mbps
 
 
-class InvalidTransfer(RuntimeError):
-    pass
+class NoRedirect(HTTPRedirectHandler):
+    handler_order = 100
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        fp.close()
+        raise Rejected(code)
 
 
 class CheckedResponse:
@@ -29,19 +36,27 @@ class CheckedResponse:
             if not self.download and isinstance(self.tracker.opener, PersistentHTTPS):
                 size = 4096
             data = self.stream.read(size)
-        except Exception:
-            self.tracker.mark_failure()
+            if not self.received:
+                headers = getattr(self.stream, "headers", {})
+                if self.download:
+                    validate_download(headers, data)
+                elif not data:
+                    raise InvalidTransfer("Confirmação de upload vazia")
+                elif "html" in headers.get("Content-Type", "").lower() or data.lstrip().startswith(b"<"):
+                    raise InvalidTransfer(
+                        "O servidor devolveu uma página em vez da confirmação de upload"
+                    )
+        except Exception as exc:
+            self.tracker.mark_failure(describe(exc))
             self.close()
             raise OSError("Falha de leitura") from None
         self.received += len(data)
         if self.download:
             self.tracker.meter.record(len(data))
-        if not self.download and not self.received:
-            self.tracker.mark_failure()
         if self.download and not data:
             expected = getattr(self.stream, "headers", {}).get("Content-Length")
-            if not self.received or (expected and str(self.received) != str(expected)):
-                self.tracker.mark_failure()
+            if self.received < 1024 or (expected and str(self.received) != str(expected)):
+                self.tracker.mark_failure("Download incompleto")
         return data
 
     def close(self):
@@ -59,10 +74,12 @@ class CheckedOpener:
         self.lock = threading.Lock()
         self.attempts = 0
         self.failures = 0
+        self.causes = Counter()
 
-    def mark_failure(self):
+    def mark_failure(self, reason):
         with self.lock:
             self.failures += 1
+            self.causes[reason] += 1
 
     def open(self, request, *args, **kwargs):
         try:
@@ -85,13 +102,15 @@ class CheckedOpener:
                 and urlsplit(getattr(reply, "url", request.full_url)).scheme != "https"
             ):
                 reply.close()
-                raise OSError("Resposta de transferência inválida")
+                if getattr(reply, "status", 200) != 200:
+                    raise Rejected(reply.status)
+                raise InvalidTransfer("Redirecionamento para fora de HTTPS recusado")
             return CheckedResponse(reply, self, request.data is None)
         except SpeedtestUploadTimeout:
             # O próprio motor encerra os envios ao esgotar a janela de medição.
             raise
         except Exception as exc:
-            self.mark_failure()
+            self.mark_failure(describe(exc))
             raise OSError("Falha na transferência") from exc
 
 
@@ -100,12 +119,19 @@ class DownloadUploadService:
         self.notify = notify
         self.persistent = True
         self.records = {}
+        self.failed_record = {}
 
     def measure(self, client, phase, cancelled, on_first=None):
         # A API pública da versão 2.1.3 omite a contagem de falhas HTTP.
         original = client._opener
         limit = max(1, min(int(client.config["threads"][phase]), 16))
         pool = make_transport(client, limit, self.persistent)
+        if (
+            pool is None
+            and isinstance(original, OpenerDirector)
+            and not any(isinstance(h, NoRedirect) for h in original.handlers)
+        ):
+            original.add_handler(NoRedirect())
         tracker = CheckedOpener(pool or original, cancelled, on_first, PhaseMeter(phase, self.notify))
         client._opener = tracker
         try:
@@ -126,12 +152,17 @@ class DownloadUploadService:
             failures=tracker.failures,
             pooled=pool is not None,
         )
-        if not math.isfinite(bps) or bps <= 0 or size <= 0:
-            raise InvalidTransfer(f"Sem dados válidos no {phase}. Tente outro servidor.")
-        if tracker.failures:
-            raise InvalidTransfer(
-                f"Falha parcial no {phase} ({tracker.failures} de {tracker.attempts} solicitações). Repita o teste ou troque de servidor."
-            )
+        self.failed_record = self.records[phase]
+        if tracker.causes:
+            cause = tracker.causes.most_common(1)[0][0]
+            raise InvalidTransfer(cause)
+        if not tracker.attempts:
+            raise InvalidTransfer("A janela do teste terminou antes da primeira requisição")
+        if size <= 0:
+            raise InvalidTransfer("A etapa terminou sem transferir bytes")
+        if not math.isfinite(bps) or bps <= 0:
+            raise InvalidTransfer("Taxa inválida para o tempo e volume medidos")
+        self.failed_record = {}
         if self.notify:
             self.notify(phase, bps_to_mbps(bps))
         return bps_to_mbps(bps)

@@ -8,7 +8,9 @@ from time import perf_counter
 from urllib.parse import urlsplit, urlunsplit
 from urllib.request import Request, getproxies
 
-from .download_upload_service import InvalidTransfer
+import urllib3
+
+from .diagnostics import InvalidTransfer, describe, validate_download
 from .https_transport import PersistentHTTPS, PhaseMeter
 
 WINDOW = 8.0
@@ -49,8 +51,7 @@ def transfer(pool, url, payload, check):
         check()
         content_type = reply.headers.get("Content-Type", "").lower()
         if (
-            (payload is None and (content_type.startswith("text/") or "json" in content_type))
-            or "html" in content_type
+            "html" in content_type
             or reply.headers.get("Content-Encoding", "identity").lower() != "identity"
         ):
             raise InvalidTransfer("O servidor retornou uma resposta incompatível.")
@@ -63,23 +64,45 @@ def transfer(pool, url, payload, check):
                 or len(ack) > 4096
                 or not (match and int(match[1]) == len(body) or ack.strip().lower() == b"ok")
             ):
-                raise InvalidTransfer("O servidor não confirmou o upload. Tente o modo clássico.")
+                raise InvalidTransfer("O servidor não confirmou o volume do upload.")
             return len(body)
         total = 0
         declared = reply.headers.get("Content-Length")
-        if declared and not 1024 <= int(declared) <= MAX_IMAGE:
+        if declared and (
+            not str(declared).isdigit() or len(str(declared)) > 12 or int(declared) > MAX_IMAGE
+        ):
             raise InvalidTransfer("Tamanho de download incompatível.")
         while chunk := reply.read(131072):
             check()
+            if not total:
+                validate_download(reply.headers, chunk)
             total += len(chunk)
             if total > MAX_IMAGE:
                 raise InvalidTransfer("Resposta acima do limite do teste.")
+        if not total:
+            raise InvalidTransfer("Resposta vazia do servidor")
         if total < 1024 or (declared and total != int(declared)):
             raise InvalidTransfer("Download incompleto.")
         return total
     finally:
         reply.close()
         reply.release_conn()
+
+
+def check_upload(server, cancelled):
+    """Uma única confirmação de 32 KiB, sem salvar nem estimar Mbps."""
+
+    def check():
+        if cancelled():
+            raise InterruptedError
+
+    check()
+    pool = PersistentHTTPS(server.url, 1, timeout=urllib3.Timeout(connect=2, read=3))
+    try:
+        payload = b"content1=" + b"x" * (32768 - 9)
+        return transfer(pool, server.url, payload, check)
+    finally:
+        pool.close()
 
 
 class ParallelHTTPS:
@@ -89,6 +112,7 @@ class ParallelHTTPS:
         self.streams = streams
         self.notify = notify
         self.records = {}
+        self.failed_record = {}
 
     def measure(self, target, phase, cancelled, on_first=None):
         if phase not in ("download", "upload"):
@@ -189,16 +213,20 @@ class ParallelHTTPS:
             pool.close()
         if cancelled() or isinstance(failure, InterruptedError):
             raise InterruptedError
-        if isinstance(failure, InvalidTransfer):
-            raise failure
-        if failure is not None or not total or end is None or end <= start:
-            raise InvalidTransfer(
-                f"Falha no {phase} paralelo. Tente outro servidor ou o modo clássico."
-            ) from failure
-        seconds = end - start
-        self.records[phase] = dict(
-            bytes=total, seconds=seconds, attempts=attempts, failures=0, pooled=True
+        seconds = (end if end is not None and failure is None else perf_counter()) - start
+        record = dict(
+            bytes=total,
+            seconds=seconds,
+            attempts=attempts,
+            failures=int(failure is not None),
+            pooled=True,
         )
+        if failure is not None:
+            self.failed_record = record
+            raise InvalidTransfer(describe(failure)) from failure
+        if not total or seconds <= 0:
+            raise InvalidTransfer("A etapa terminou sem uma transferência completa")
+        self.records[phase] = record
         result = total * 8 / seconds / 1_000_000
         if self.notify:
             self.notify(phase, result)

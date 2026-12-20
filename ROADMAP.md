@@ -1,4 +1,4 @@
-# Homologação da versão 1.12.0
+# Homologação da versão 1.13.0
 
 ## Validação reproduzível
 
@@ -7,12 +7,19 @@
 - A simulação usa dados conhecidos para verificar cálculos e falhas. A velocidade da conexão e a disponibilidade externa dos servidores exigem medições em campo.
 - Os fluxos de homologação em branches `fase-*` compilam e abrem o pacote no Windows e no Linux. A verificação de loopback usa Equipamentos, Ping e Traceroute com 127.0.0.1. A matriz Linux verifica o mesmo arquivo em contêineres do Ubuntu 24.04, Debian 13 e Fedora 43.
 
+## Compatibilidade dos servidores
+
+- [ ] Reabrir uma medição salva e usar **Fixar ID**. Confirmar que a busca preserva o número exato, inclusive ao atualizar o catálogo. Verificar o aviso para um ID ausente.
+- [ ] Usar **Verificar HTTPS** e conferir se as duas amostras aparecem em **Diagnóstico** sem nova medição no histórico ou na mediana. Repetir no mesmo ID após uma falha controlada.
+- [ ] Conferir a distinção entre a tentativa atual e os mostradores anteriores. Verificar se a cópia do diagnóstico omite endereços, URLs e respostas brutas.
+- [ ] Comparar uma execução em Automático com a seleção manual. Testar cancelamento, proxy e indisponibilidade do primeiro candidato em ambiente controlado.
+
 ## Validação em campo
 
 - [ ] Abrir o aplicativo em uma pasta nova, conferir o ícone, a versão, o redimensionamento e o acesso a cada tela em 100% e 125% de escala.
 - [ ] Alternar entre cabo e Wi-Fi, validar o nome da interface e a reinicialização dos gráficos e das séries. Desabilitar o IP público e reabrir o aplicativo.
 - [ ] Consultar Ping, Traceroute, DNS, MTR e Wi-Fi em ambiente autorizado. Conferir as permissões de localização no Windows e o NetworkManager no Linux. Testar Caminho TCP apenas no Windows.
-- [ ] Abrir uma cópia do perfil da versão 1.11.0 e conferir os cadastros, as preferências e a última velocidade salva. Verificar se a mediana começa vazia.
+- [ ] Abrir uma cópia do perfil da versão 1.12.0 e conferir os cadastros, as preferências e a última velocidade salva. Verificar se a mediana começa vazia.
 - [ ] Definir a Área de Trabalho para relatórios, fechar e reabrir. Conferir o destino do PDF, TXT e CSV. Verificar que as preferências e os bancos continuam na pasta do perfil.
 - [ ] Consultar o Histórico e filtrar por ferramenta. Testar desativação do diário, reabertura e limpeza em um perfil de teste.
 - [ ] Verificar a meta de SLA com e sem amostras, os três períodos e a seleção de um equipamento. Alternar tela cheia com F11 e sair com Esc. Reabrir no painel sem disparar coletas.
