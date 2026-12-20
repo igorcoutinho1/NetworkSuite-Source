@@ -19,6 +19,7 @@ from config import ConfigManager
 from ui.dashboard import panel
 from ui.latency_panel import LatencyPanel
 from ui.speed_charts import Gauge
+from ui.speed_comparison import SpeedComparison
 from ui.speed_monitor import MeasurementSettings, MonitorPanel
 from utils.theme import label, tone
 from workers.speedtest_worker import SpeedtestWorker, metric
@@ -54,6 +55,9 @@ class SpeedtestWindow(QWidget):
         self.worker = self.monitor_worker = None
         self.cancelling = False
         self.previous = None
+        self.saved_records = []
+        self.references = {}
+        self.pending_server = None
         self.network = None
         self.batch = deque(maxlen=3)
         self.batch_key = None
@@ -76,7 +80,10 @@ class SpeedtestWindow(QWidget):
         self.copy.clicked.connect(self.copy_batch)
         self.settings_btn = QPushButton("Ajustes")
         self.settings_btn.clicked.connect(self.settings)
-        for widget in (self.details_btn, self.copy, self.settings_btn):
+        self.compare = QPushButton("Comparar")
+        self.compare.setToolTip("Histórico de velocidade, plano, Speedtest.net e relatórios")
+        self.compare.clicked.connect(self.show_comparison)
+        for widget in (self.compare, self.details_btn, self.copy, self.settings_btn):
             top.addWidget(widget)
         layout.addLayout(top)
 
@@ -98,6 +105,12 @@ class SpeedtestWindow(QWidget):
         self.btn_stop.clicked.connect(self.stop_test)
         self.btn_stop.hide()
         row.addWidget(self.server, 1)
+        self.pin = QPushButton("Fixar servidor")
+        self.pin.setToolTip("Selecionar o servidor automático para repetir a medição")
+        self.pin.hide()
+        self.pin.clicked.connect(self.pin_server)
+        self.server.currentIndexChanged.connect(lambda: self.pin.hide())
+        row.addWidget(self.pin)
         row.addWidget(self.btn_servers)
         row.addWidget(self.btn_start)
         row.addWidget(self.btn_stop)
@@ -133,7 +146,7 @@ class SpeedtestWindow(QWidget):
         body.addLayout(summary)
         layout.addWidget(box, 5)
 
-        self.lbl_status = label("Pronto para medir")
+        self.lbl_status = label(self.ready_text())
         self.lbl_status.setWordWrap(True)
         layout.addWidget(self.lbl_status)
         holder, body = panel()
@@ -143,10 +156,45 @@ class SpeedtestWindow(QWidget):
         body.addWidget(self.monitor)
         layout.addWidget(holder, 6)
 
+    def ready_text(self):
+        streams = self.config.get("speed_streams")
+        if streams:
+            return f"HTTPS paralelo · {streams}    /    Até 2 GB de dados por teste."
+        return "Modo clássico   ·   Selecione o modo paralelo em Ajustes."
+
+    def show_comparison(self):
+        dialog = SpeedComparison(self)
+        dialog.exec()
+        dialog.deleteLater()
+
+    def pin_server(self):
+        if self.pending_server and self.worker is None:
+            item = self.pending_server
+            if not self.server.isEditable():
+                self.load_servers([item])
+            idx = next(
+                (
+                    i
+                    for i in range(1, self.server.count())
+                    if self.server.itemData(i).server_id == item.server_id
+                ),
+                None,
+            )
+            if idx is None:
+                self.server.addItem(f"{item.name} · {item.sponsor} · ID {item.server_id}", item)
+                idx = self.server.count() - 1
+                self.server.setItemData(idx, search_key(self.server.itemText(idx)), ServerCompleter.role)
+            self.server.setCurrentIndex(idx)
+            self.lbl_status.setText(f"Servidor {item.server_id} selecionado. {self.ready_text()}")
+            tone(self.lbl_status, "secondary")
+            self.pin.hide()
+
     def settings(self):
         dialog = MeasurementSettings(self)
         if dialog.exec() == QDialog.Accepted:
             self.monitor.describe()
+            self.lbl_status.setText(self.ready_text())
+            tone(self.lbl_status, "secondary")
         dialog.deleteLater()
 
     def toggle_monitor(self):
@@ -186,7 +234,7 @@ class SpeedtestWindow(QWidget):
         date = data["timestamp"].replace("T", " ")
         cols.addWidget(
             label(
-                f"{date}    /    Histórico"
+                f"{date}    /    Histórico    /    {data.get('transport', '—')}"
                 if data.get("historical")
                 else f"{date}    /    {data.get('transport', 'HTTPS')}    /    {data.get('interface') or '—'}"
             )
@@ -212,6 +260,7 @@ class SpeedtestWindow(QWidget):
     def set_interface(self, name, address):
         identity = (name, address)
         if self.network and identity != self.network:
+            self.references.clear()
             self.batch.clear()
             self.batch_key = None
             self.series.clear()
@@ -273,6 +322,7 @@ class SpeedtestWindow(QWidget):
 
     def _server_decided(self, item):
         if not self.cancelling:
+            self.pending_server = item
             self.lbl_info.setText(f"Servidor   {item.sponsor} · {item.name} · ID {item.server_id}")
 
     def start_test(self, discovery=False):
@@ -288,7 +338,7 @@ class SpeedtestWindow(QWidget):
                     if query and query in search_key(self.server.itemText(i))
                 ]
                 exact = [i for i in matches if self.server.itemData(i).server_id == query]
-                choice = exact or matches
+                choice = exact if query.isdecimal() else matches
                 if len(choice) != 1:
                     self.show_error("Selecione um servidor da lista ou escolha Automático.")
                     return
@@ -296,6 +346,9 @@ class SpeedtestWindow(QWidget):
             self.server.setCurrentIndex(index)
         self.cancelling = False
         self.network_changed = False
+        self.pending_server = None
+        self.pin.hide()
+        self.compare.setEnabled(False)
         self.btn_start.hide()
         self.btn_stop.show()
         self.btn_stop.setEnabled(True)
@@ -310,6 +363,7 @@ class SpeedtestWindow(QWidget):
         tone(self.lbl_status, "secondary")
         worker = SpeedtestWorker(None if discovery else self.server.currentData(), discovery)
         worker.save_history = self.config.get("save_speed")
+        worker.streams = self.config.get("speed_streams")
         worker.transfer_service.persistent = self.config.get("persistent_https")
         self.worker = worker
         worker.progress_msg.connect(self.update_status_msg)
@@ -421,6 +475,10 @@ class SpeedtestWindow(QWidget):
             return
         self.batch.clear()
         self.batch_key = None
+        self.references.clear()
+        self.saved_records.clear()
+        self.pin.hide()
+        self.pending_server = None
         self.previous = None
         self.copy.setEnabled(False)
         self.details_btn.setEnabled(False)
@@ -460,6 +518,16 @@ class SpeedtestWindow(QWidget):
         self.settings_btn.setEnabled(self.monitor_worker is None)
         self.server.setEnabled(True)
         self.btn_servers.setEnabled(True)
+        self.compare.setEnabled(True)
+        if (
+            self.pending_server
+            and self.previous
+            and self.server.currentIndex() == 0
+            and self.previous.get("server_id") == self.pending_server.server_id
+            and not self.network_changed
+        ):
+            self.pin.setText("Fixar ID " + self.pending_server.server_id)
+            self.pin.show()
         self.btn_start.show()
         self.btn_stop.hide()
         if self.worker and self.worker.discovery and self.server.isEditable():

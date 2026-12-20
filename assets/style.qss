@@ -13,6 +13,8 @@ QLabel[tone="error"], QLabel#secondary[tone="error"] { color:#FF948F; }
 QLabel[tone="warning"], QLabel#secondary[tone="warning"] { color:#F4C579; }
 QLabel[tone="info"], QLabel#secondary[tone="info"] { color:#60B5FF; }
 QLabel[tone="upload"], QLabel#secondary[tone="upload"] { color:#5CD2BA; }
+QLabel[tone="speed-down"], QLabel#secondary[tone="speed-down"] { color:#41D6DC; }
+QLabel[tone="speed-up"], QLabel#secondary[tone="speed-up"] { color:#B29BFF; }
 QLabel#metric[tone="good"] { color:#69D5A9; }
 QLabel#metric[tone="info"] { color:#60B5FF; }
 QLabel#metric[tone="warning"] { color:#F4C579; }

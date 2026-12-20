@@ -21,6 +21,7 @@ from workers.speedtest_engine.latency import (
 )
 from workers.speedtest_engine.location_service import LocationService
 from workers.speedtest_engine.models import HistoryItem
+from workers.speedtest_engine.parallel import ParallelHTTPS
 from workers.speedtest_engine.ping_service import PingService
 from workers.speedtest_engine.server_selector import ServerSelector
 
@@ -44,6 +45,7 @@ class SpeedtestWorker(QThread):
         super().__init__()
         self.selected = selected
         self.save_history = True
+        self.streams = 0
         self.discovery = discovery
         self.cancelled = Event()
         self.location_service = LocationService()
@@ -112,15 +114,23 @@ class SpeedtestWorker(QThread):
             if ping.packet_loss is not None:
                 self.reading.emit("loss", float(ping.packet_loss))
             self.stage(50, "Preparando conexão segura…")
-            client = speedtest.Speedtest(secure=True, timeout=8, shutdown_event=self.cancelled)
-            # A biblioteca usa apenas o endereço do servidor nas transferências.
-            client._best = {"url": target.url, "id": target.server_id, "host": target.host}
+            if self.streams:
+                client = target
+                self.transfer_service = ParallelHTTPS(self.streams, self.reading.emit)
+            else:
+                client = speedtest.Speedtest(secure=True, timeout=8, shutdown_event=self.cancelled)
+                client._best = {"url": target.url, "id": target.server_id, "host": target.host}
             self.stage(60, "Medindo download…")
             down, loaded_down = self._measure(client, "download", target.host)
             self.stage(82, "Medindo upload…")
             up, loaded_up = self._measure(client, "upload", target.host)
             report = LatencyReport(Latency.from_samples(samples), loaded_down, loaded_up)
             self.stage(96, "Conferindo resultado…")
+            records = self.transfer_service.records
+            if self.streams:
+                method = f"HTTPS paralelo · {self.streams}"
+            else:
+                method = "HTTPS persistente" if records["upload"]["pooled"] else "HTTPS compatível"
             item = HistoryItem(
                 timestamp=datetime.now().isoformat(timespec="seconds"),
                 server_name=f"{target.sponsor} ({target.name}) · ID {target.server_id}",
@@ -130,6 +140,12 @@ class SpeedtestWorker(QThread):
                 upload=up,
                 packet_loss=ping.packet_loss,
                 version=APP_VERSION,
+                method=method,
+                server_id=str(target.server_id),
+                download_bytes=records.get("download", {}).get("bytes"),
+                upload_bytes=records["upload"]["bytes"],
+                download_seconds=records.get("download", {}).get("seconds"),
+                upload_seconds=records["upload"]["seconds"],
                 latency=report,
             )
             saved = None
@@ -149,13 +165,16 @@ class SpeedtestWorker(QThread):
             self.result.emit(
                 dict(
                     details="       /       ".join(details),
-                    transport="HTTPS persistente"
-                    if self.transfer_service.records["upload"]["pooled"]
-                    else "HTTPS compatível",
+                    transport=method,
+                    download_bytes=item.download_bytes,
+                    upload_bytes=item.upload_bytes,
+                    download_seconds=item.download_seconds,
+                    upload_seconds=item.upload_seconds,
                     server=target.sponsor,
                     location=target.name,
                     server_id=target.server_id,
                     ping=metric(report.idle.ms),
+                    ping_ms=ping.avg_rtt,
                     latency=report,
                     diagnosis=report.diagnosis(ping.packet_loss, jitter),
                     timestamp=item.timestamp,

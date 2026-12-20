@@ -1,10 +1,10 @@
 # Network Diagnostic Suite
 
-Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.11.0 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
+Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.12.0 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
 
 ## Antes de testar
 
-Se você usa um clone antigo, guarde uma cópia particular do histórico, das preferências e dos relatórios antes de trocar de branch. A versão 1.11.0 reutiliza o perfil das versões 1.9.0 e 1.10.0. Os arquivos de clones antigos que estão fora do perfil permanecem no local original. A alternativa mais simples é descompactar o código da versão de teste em uma pasta nova.
+Se você usa um clone antigo, guarde uma cópia particular do histórico, das preferências e dos relatórios antes de trocar de branch. A versão 1.12.0 reutiliza o perfil das versões 1.9.0, 1.10.0 e 1.11.0. Os arquivos de clones antigos que estão fora do perfil permanecem no local original. A alternativa mais simples é descompactar o código da versão de teste em uma pasta nova.
 
 O executável pode ser aberto sem instalar Python. Para executar o código-fonte no PowerShell, use Python 3.11 e abra a pasta que contém `main.py`.
 
@@ -111,13 +111,31 @@ A nova tela é independente do histórico de estabilidade do teste de velocidade
 
 A lista é filtrada pelo país estimado a partir do IP. Na seleção automática, o aplicativo compara até cinco servidores próximos usando a mediana de pelo menos duas respostas entre três tentativas. Se nenhum atingir esse mínimo, usa o mais próximo da localização estimada. A localização da saída da operadora pode diferir da cidade do usuário.
 
-O motor é o [speedtest-cli 2.1.3](https://github.com/sivel/speedtest-cli#inconsistency). Os servidores disponíveis, o protocolo e o paralelismo podem diferir do teste no navegador. A suíte usa a quantidade de conexões indicada pelo motor, limitada a 16 por fase. O jitter exibido é a média das diferenças absolutas entre respostas ICMP consecutivas. O sinal “—” indica ausência de amostras suficientes. Não aplique fatores de correção para igualar medições.
+### Métodos de medição
+
+Em **Teste de velocidade → Ajustes**, selecione o método antes de medir.
+
+- **Clássico** é o modo inicial. Mantém o comportamento da versão 1.11.0. Se quiser comparar com a escolha automática do aplicativo, clique em **Fixar ID** depois de uma medição para usar esse servidor nas próximas rodadas.
+- **HTTPS paralelo** permite 1, 4 ou 8 conexões com o mesmo servidor. Comece com quatro conexões em uma rede sem franquia. A janela para iniciar requisições dura até oito segundos por etapa. Cada etapa tem limites de 256 pedidos e 1 GB de dados de teste, além do tráfego do protocolo. As requisições em andamento podem terminar após a janela. O teste completo pode consumir cerca de 2 GB. Com proxy HTTPS configurado, use o clássico.
+- O novo motor mantém conexões HTTPS, ajusta a carga de cada requisição e usa blocos de upload de 128 KB a 4 MB. Calcula a taxa em Mbps com o total de bytes das transferências completas multiplicado por oito, dividido pelo tempo real da fase e por um milhão. O tempo inclui o encerramento das transferências. Uma falha invalida a etapa. Servidores que não devolvem confirmação compatível podem exigir o modo clássico.
+- Faça cada série sem trocar de interface, servidor, método ou número de conexões. A suíte separa as séries. Um teste executado no site e outro no aplicativo podem ter rotas e protocolos diferentes.
+
+O modo clássico usa o [speedtest-cli 2.1.3](https://github.com/sivel/speedtest-cli#inconsistency). Os servidores disponíveis, o protocolo e o paralelismo podem diferir do teste no navegador. Nesse modo, a suíte segue o limite do motor, com no máximo 16 conexões por fase. O jitter exibido é a média das diferenças absolutas entre respostas ICMP consecutivas. O sinal “—” indica ausência de amostras suficientes. Não aplique fatores de correção para igualar medições.
+
+### Análise de velocidade e relatório para o provedor
+
+1. Abra **Teste de velocidade → Comparar**. Escolha o servidor e o método. Os resultados antigos sem método ficam em um grupo separado. O gráfico ordena as medições da mais antiga à mais recente, com espaço igual por teste. Alterne entre velocidade, jitter e perda ICMP. Um intervalo sem amostras aparece sem linha.
+2. Clique em um ponto ou uma linha para comparar uma única medição. **Mediana de 3** usa as três últimas rodadas consecutivas da sessão no mesmo servidor, método e interface. Cada direção tem sua própria mediana. Resultados recuperados do disco ficam fora da série atual.
+3. Em **Plano e Speedtest.net**, preencha a velocidade contratada de cada direção em Mbps. Para comparar com o site, digite um ou três pares de resultados. Confirme o ID do servidor ou, se ele não estiver disponível, a mesma empresa e cidade. Neste último caso, o relatório indica que o ID ficou sem confirmação. O percentual do plano equivale a 100 × medição / plano. A diferença para o site equivale a 100 × (medição − site) / site.
+4. Em **Exportar**, selecione PDF, CSV ou TXT. A exportação inclui o grupo exibido, marca os testes comparados e usa hora local. O PDF traz o gráfico de velocidades. O CSV e o TXT também incluem os bytes e tempos de transferência quando disponíveis. A medição e a exportação são independentes. Nenhum relatório é enviado ao provedor automaticamente.
+
+O app guarda o plano e o método escolhido nas preferências. Os dados digitados do site ficam na memória da sessão e nos arquivos que você exportar. A troca de interface ou IP local limpa essas referências. O histórico continua sujeito ao prazo da aba **Histórico e privacidade**. Desativar a gravação preserva o acesso à série atual em memória.
 
 ### Leitura dos mostradores
 
 Durante a transferência, o arco mostra a taxa parcial acumulada. Ao final da etapa, o valor vem do cálculo do motor. A escala inicial de 1.000 Mbps aumenta se necessário. Os mostradores de jitter e perda usam as dez tentativas ICMP em repouso contra o servidor do teste. Abra **Detalhes** para ver o volume, a duração, o número de requisições e a latência em cada etapa.
 
-A opção **Ajustes → Reutilizar conexões HTTPS quando possível** fica ativa inicialmente. Cada etapa tem seu próprio conjunto de conexões com o servidor escolhido. A reutilização depende do servidor. Com proxy HTTPS detectado ou com a opção desligada, a suíte mantém o transporte compatível. Para comparar os modos, copie a primeira série antes de trocar a opção e repita as três rodadas no mesmo servidor. O modo aparece junto ao resultado.
+A opção **Ajustes → Reutilizar conexões HTTPS no modo clássico** fica ativa inicialmente. Cada etapa tem seu próprio conjunto de conexões com o servidor escolhido. A reutilização depende do servidor. Com proxy HTTPS detectado ou com a opção desligada, a suíte mantém o transporte compatível. Para comparar os modos, copie a primeira série antes de trocar a opção e repita as três rodadas no mesmo servidor. O modo aparece junto ao resultado.
 
 ### Monitor de estabilidade
 
@@ -169,7 +187,7 @@ Para compilar em Linux com Python 3.11 e ambiente virtual ativo, use `python -m 
 ## Privacidade e atualizações
 
 - O histórico, os logs e as preferências ficam no perfil do usuário, em `NetworkDiagnosticSuite` dentro do diretório de dados do sistema. No Windows, normalmente fica em `%LOCALAPPDATA%\NetworkDiagnosticSuite`. A pasta de relatórios pode ser alterada nas configurações.
-- O histórico de velocidade armazena data, servidor, métricas e versão. A tabela adicional de latência preserva as medições da versão anterior. IP, coordenadas e provedor do usuário ficam fora do banco. Os arquivos locais não têm criptografia própria.
+- O histórico de velocidade armazena data, servidor, métricas, método, volumes, duração e versão. A tabela adicional de latência preserva as medições da versão anterior. IP, coordenadas e provedor do usuário ficam fora do banco. Os arquivos locais não têm criptografia própria.
 - O IP público começa oculto. Por padrão, o aplicativo consulta o ipify a cada 30 segundos e ao trocar de rede. Para impedir essas consultas, desmarque **Consultar o IP público no serviço ipify** e salve.
 - Buscar servidores ou iniciar o teste de velocidade faz consultas externas de localização aproximada por IP (ipinfo.io ou ipwho.is) e ao serviço de medição. Esses serviços recebem o IP da conexão mesmo com o rodapé oculto.
 - **Sobre → Verificar atualizações** consulta a versão estável do repositório público. A suíte aceita o executável de Windows x64 ou o arquivo compactado de Linux x86-64 conforme o sistema. Se faltar o pacote esperado, a tela avisa. Versões de homologação ficam fora da consulta.
@@ -201,7 +219,7 @@ pyinstaller --noconfirm --onefile --windowed --icon="assets/icons/app_icon.png" 
 
 ### Publicação de uma versão estável
 
-A janela, a abertura e a tela Sobre usam `APP_VERSION` em `constants.py`. O recurso de versão do Windows vem de `version.txt`. O comando `python -I scripts/release.py v1.11.0` confere os dois arquivos localmente. Ao acrescentar `--packages pasta`, informe uma pasta que contenha os dois pacotes e ainda não tenha um arquivo `SHA256SUMS`. A verificação gera esse arquivo sem enviar nada ao GitHub.
+A janela, a abertura e a tela Sobre usam `APP_VERSION` em `constants.py`. O recurso de versão do Windows vem de `version.txt`. O comando `python -I scripts/release.py v1.12.0` confere os dois arquivos localmente. Ao acrescentar `--packages pasta`, informe uma pasta que contenha os dois pacotes e ainda não tenha um arquivo `SHA256SUMS`. A verificação gera esse arquivo sem enviar nada ao GitHub.
 
 O fluxo de publicação exige uma tag estável no formato `vX.Y.Z` que corresponda à versão do código. Os testes e a compilação rodam nos mesmos fluxos da homologação. Só o passo final recebe `PUBLIC_REPO_TOKEN`. O script recusa uma versão igual ou inferior à última estável e cria um rascunho no repositório público com os dois pacotes e `SHA256SUMS`. A publicação depende da conferência do tamanho e do SHA-256 de cada arquivo enviado. Se uma conferência falhar, revise o rascunho antes de tentar novamente.
 

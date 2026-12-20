@@ -20,6 +20,10 @@ class HistoryService:
                         test_id INTEGER PRIMARY KEY REFERENCES speedtest_history(id) ON DELETE CASCADE,
                         idle_ms REAL, download_ms REAL, upload_ms REAL,
                         idle_count INTEGER, download_count INTEGER, upload_count INTEGER)""")
+                conn.execute("""CREATE TABLE IF NOT EXISTS speedtest_method (
+                        test_id INTEGER PRIMARY KEY REFERENCES speedtest_history(id) ON DELETE CASCADE,
+                        method TEXT, server_id TEXT, down_bytes INTEGER, up_bytes INTEGER,
+                        down_seconds REAL, up_seconds REAL)""")
                 cursor = conn.execute(
                     """INSERT INTO speedtest_history
                     (timestamp,server_name,ping,jitter,download,upload,packet_loss,version)
@@ -35,6 +39,21 @@ class HistoryService:
                         item.version,
                     ),
                 )
+                if item.method:
+                    conn.execute(
+                        """INSERT INTO speedtest_method
+                      (test_id,method,server_id,down_bytes,up_bytes,down_seconds,up_seconds)
+                      VALUES (?,?,?,?,?,?,?)""",
+                        (
+                            cursor.lastrowid,
+                            item.method,
+                            item.server_id,
+                            item.download_bytes,
+                            item.upload_bytes,
+                            item.download_seconds,
+                            item.upload_seconds,
+                        ),
+                    )
                 if item.latency is not None:
                     phases = (item.latency.idle, item.latency.download, item.latency.upload)
                     conn.execute(

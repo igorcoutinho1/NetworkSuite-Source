@@ -1,6 +1,7 @@
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
+    QComboBox,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
@@ -24,16 +25,31 @@ class MeasurementSettings(QDialog):
     def __init__(self, parent):
         super().__init__(parent)
         self.setWindowTitle("Ajustes de medição")
-        self.setMinimumWidth(450)
+        self.setMinimumWidth(520)
         config = ConfigManager()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(22, 20, 22, 20)
-        layout.setSpacing(14)
+        layout.setSpacing(9)
         layout.addWidget(label("Teste de velocidade", "section"))
-        self.transport = QCheckBox("Reutilizar conexões HTTPS quando possível")
+        self.method = QComboBox()
+        self.method.setAccessibleName("Método de medição")
+        self.method.addItem("Clássico · speedtest-cli", 0)
+        for streams in (1, 4, 8):
+            self.method.addItem(
+                "HTTPS paralelo · " + ("1 conexão" if streams == 1 else f"{streams} conexões"), streams
+            )
+        self.method.setCurrentIndex(self.method.findData(config.get("speed_streams")))
+        layout.addWidget(self.method)
+        self.transport = QCheckBox("Reutilizar conexões HTTPS no modo clássico")
         self.transport.setChecked(config.get("persistent_https"))
         layout.addWidget(self.transport)
-        layout.addWidget(label("Desative para comparar com o modo compatível do app.", "meta"))
+        self.method.currentIndexChanged.connect(lambda i: self.transport.setEnabled(i == 0))
+        self.transport.setEnabled(not self.method.currentData())
+        cost = label(
+            "O modo paralelo pode transferir até 2 GB por teste. Use a mesma conexão e o mesmo servidor nas comparações."
+        )
+        cost.setWordWrap(True)
+        layout.addWidget(cost)
         layout.addWidget(label("Limites do monitor", "section"))
         form = QFormLayout()
         form.setVerticalSpacing(8)
@@ -71,6 +87,7 @@ class MeasurementSettings(QDialog):
             ConfigManager().update(
                 **{key: field.value() for key, field in self.fields.items()},
                 persistent_https=self.transport.isChecked(),
+                speed_streams=self.method.currentData(),
                 save_stability=self.keep.isChecked(),
             )
         except OSError:

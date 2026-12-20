@@ -27,6 +27,9 @@ class ConfigManager:
                 "jitter_ms": 15,
                 "outage_samples": 3,
                 "persistent_https": True,
+                "speed_streams": 0,
+                "plan_down": 0,
+                "plan_up": 0,
                 "save_stability": True,
                 "remember_checks": True,
                 "save_speed": True,
@@ -59,6 +62,9 @@ class ConfigManager:
             self.config["lookup_public_ip"] = data.get("lookup_public_ip") is not False
             self.config["show_public_ip"] = data.get("show_public_ip") is True
             self.config["persistent_https"] = data.get("persistent_https") is not False
+            streams = data.get("speed_streams")
+            if type(streams) is int and streams in (0, 1, 4, 8):
+                self.config["speed_streams"] = streams
             self.config["save_stability"] = data.get("save_stability") is not False
             self.config["remember_checks"] = data.get("remember_checks") is not False
             self.config["summary_only"] = data.get("summary_only") is True
@@ -70,6 +76,8 @@ class ConfigManager:
             if type(data.get("noc_hours")) is int and data["noc_hours"] in (1, 24, 168):
                 self.config["noc_hours"] = data["noc_hours"]
             for key, low, high in (
+                ("plan_down", 0, 100000),
+                ("plan_up", 0, 100000),
                 ("sla", 1, 10000),
                 ("delay_ms", 5, 2000),
                 ("jitter_ms", 1, 500),

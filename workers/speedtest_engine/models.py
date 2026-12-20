@@ -51,3 +51,9 @@ class HistoryItem:
     packet_loss: float | None
     version: str
     latency: "LatencyReport | None" = None
+    method: str = ""
+    server_id: str = ""
+    download_bytes: int | None = None
+    upload_bytes: int | None = None
+    download_seconds: float | None = None
+    upload_seconds: float | None = None

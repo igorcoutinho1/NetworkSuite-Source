@@ -1,4 +1,4 @@
-# Homologação da versão 1.11.0
+# Homologação da versão 1.12.0
 
 ## Validação reproduzível
 
@@ -12,7 +12,7 @@
 - [ ] Abrir o aplicativo em uma pasta nova, conferir o ícone, a versão, o redimensionamento e o acesso a cada tela em 100% e 125% de escala.
 - [ ] Alternar entre cabo e Wi-Fi, validar o nome da interface e a reinicialização dos gráficos e das séries. Desabilitar o IP público e reabrir o aplicativo.
 - [ ] Consultar Ping, Traceroute, DNS, MTR e Wi-Fi em ambiente autorizado. Conferir as permissões de localização no Windows e o NetworkManager no Linux. Testar Caminho TCP apenas no Windows.
-- [ ] Abrir uma cópia do perfil da versão 1.10.0 e conferir os cadastros, as preferências e a última velocidade salva. Verificar se a mediana começa vazia.
+- [ ] Abrir uma cópia do perfil da versão 1.11.0 e conferir os cadastros, as preferências e a última velocidade salva. Verificar se a mediana começa vazia.
 - [ ] Definir a Área de Trabalho para relatórios, fechar e reabrir. Conferir o destino do PDF, TXT e CSV. Verificar que as preferências e os bancos continuam na pasta do perfil.
 - [ ] Consultar o Histórico e filtrar por ferramenta. Testar desativação do diário, reabertura e limpeza em um perfil de teste.
 - [ ] Verificar a meta de SLA com e sem amostras, os três períodos e a seleção de um equipamento. Alternar tela cheia com F11 e sair com Esc. Reabrir no painel sem disparar coletas.
@@ -23,6 +23,8 @@
 - [ ] Em Conectividade, verificar uma rodada e iniciar o monitor. Selecionar uma coluna, comparar o resumo, retornar à rodada mais recente e parar. Conferir se o resumo não contém IPs locais.
 - [ ] Conferir a rota indicada com e sem VPN. Em uma rede de teste, comparar gateway com ICMP filtrado, indisponibilidade de um destino TCP e falha de DNS. Validar o cancelamento e a troca de rede.
 - [ ] Realizar a [comparação com o Speedtest.net](README.md#como-comparar-com-o-speedtestnet) e registrar CPU, VPN, servidor e horário. Comparar as medianas de três rodadas, uma por vez. Usar o botão de cópia para registrar as amostras de latência.
+- [ ] Comparar o clássico e o paralelo com quatro conexões. Repetir com oito somente se houver franquia suficiente. Verificar os volumes, os tempos e o ID do servidor. Um teste paralelo pode consumir cerca de 2 GB.
+- [ ] Comparar as medianas com o plano e as três medições do site. Conferir a recusa de IDs diferentes, o aviso de ID ausente e a seleção de uma medição pelo gráfico. Exportar PDF, TXT e CSV. Conferir horários, campos ausentes e preservação do perfil.
 - [ ] Repetir a medição com ICMP indisponível e conferir a ausência de valores artificiais. Cancelar durante download e upload e verificar se o último resultado válido permanece visível.
 - [ ] Repetir as três rodadas com e sem reutilização de conexões HTTPS. Registrar o modo efetivo e comparar as duas séries separadamente. Uma redução no número de conexões não garante aumento de Mbps.
 - [ ] Ativar o monitor, verificar os pontos com o mouse e conferir se uma perda isolada difere de uma queda persistente. Validar contagem única por interrupção, recuperação, parada do monitor e encerramento da janela durante o teste.
@@ -35,6 +37,6 @@
 
 ## Próximas entregas
 
-1. Avaliar um segundo motor de velocidade, conforme as medições em campo e as condições de distribuição.
+1. Avaliar a compatibilidade e a variação do motor paralelo em medições de campo antes de alterar o método padrão.
 2. Avaliar assinatura independente dos pacotes, revisão das dependências e backup local criptografado.
 3. Avaliar orientações assistidas após a estabilização e limitar as recomendações ao sistema operacional detectado.

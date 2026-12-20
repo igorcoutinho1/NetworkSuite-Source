@@ -2,6 +2,7 @@
 
 import json
 import math
+import re
 import sqlite3
 import time
 from contextlib import closing
@@ -73,14 +74,36 @@ def recent_speed(path=DB_FILE):
             if has_latency
             else "NULL,NULL,NULL,NULL,NULL,NULL"
         )
-        join = "LEFT JOIN speedtest_latency ON test_id=h.id" if has_latency else ""
+        join = "LEFT JOIN speedtest_latency ON speedtest_latency.test_id=h.id" if has_latency else ""
+        has_method = db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='speedtest_method'"
+        ).fetchone()
+        metadata = "NULL,NULL,NULL,NULL,NULL,NULL"
+        if has_method:
+            metadata = "m.method,m.server_id,m.down_bytes,m.up_bytes,m.down_seconds,m.up_seconds"
+            join += " LEFT JOIN speedtest_method m ON m.test_id=h.id"
         rows = db.execute(
-            f"""SELECT timestamp,server_name,ping,jitter,download,upload,packet_loss,{phases}
+            f"""SELECT timestamp,server_name,ping,jitter,download,upload,packet_loss,{metadata},{phases}
                           FROM speedtest_history h {join} ORDER BY h.id DESC LIMIT ?""",
             (LIMIT,),
         ).fetchall()
     results = []
-    for stamp, server, ping, jitter, down, up, loss, *extra in rows:
+    for (
+        stamp,
+        server,
+        ping,
+        jitter,
+        down,
+        up,
+        loss,
+        method,
+        server_id,
+        dbs,
+        ubs,
+        dsec,
+        usec,
+        *extra,
+    ) in rows:
         try:
             at = datetime.fromisoformat(stamp).timestamp()
             if (
@@ -89,18 +112,27 @@ def recent_speed(path=DB_FILE):
                 or up is None
                 or any(
                     v is not None and (not math.isfinite(v) or v < 0)
-                    for v in (ping, jitter, down, up, loss, *extra)
+                    for v in (ping, jitter, down, up, loss, dbs, ubs, dsec, usec, *extra)
                 )
             ):
                 continue
             report = None
             if extra[3] is not None:
                 report = LatencyReport(*(Latency(int(extra[i + 3]), extra[i]) for i in range(3)))
+            match = re.search(r" · ID ([0-9]{1,10})$", server)
+            if not re.fullmatch(r"[0-9]{1,10}", str(server_id)):
+                server_id = match[1] if match else "—"
+            method = method if isinstance(method, str) and method else "Modo não registrado"
             data = dict(
                 timestamp=stamp,
                 server=server,
                 location="",
-                server_id="—",
+                server_id=str(server_id),
+                transport=method,
+                download_bytes=dbs,
+                upload_bytes=ubs,
+                download_seconds=dsec,
+                upload_seconds=usec,
                 historical=True,
                 saved_date=datetime.fromtimestamp(at).strftime("%d/%m/%Y   %H:%M:%S"),
                 latency=report,
@@ -111,7 +143,15 @@ def recent_speed(path=DB_FILE):
                 ping_ms=ping,
             )
             summary = f"↓ {down:.2f} Mbps     ↑ {up:.2f} Mbps".replace(".", ",")
-            details = [server, summary]
+            details = [server, method, summary]
+            transfers = []
+            for phase, volume, duration in (("Download", dbs, dsec), ("Upload", ubs, usec)):
+                if volume is not None and duration is not None:
+                    transfers.append(
+                        f"{phase}   {volume / 1e6:.2f} MB em {duration:.2f} s".replace(".", ",")
+                    )
+            details.extend(transfers)
+            data["details"] = "    /    ".join(transfers)
             for name, value, unit in (
                 ("Ping médio", ping, "ms"),
                 ("Jitter", jitter, "ms"),

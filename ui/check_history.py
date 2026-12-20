@@ -179,6 +179,7 @@ class ChecksWindow(QWidget):
 
     def received(self, entries, startup, error):
         self.entries = entries
+        self.speed.saved_records = [r.data for r in entries if r.name == SPEED]
         if startup:
             recent = next((r for r in entries if r.name == SPEED), None)
             if (
