@@ -21,6 +21,21 @@ from utils.theme import label, tone
 from workers.stability_worker import PRIMARY, SECONDARY, StabilityWorker
 
 
+def method_selector(config, *, compact=False):
+    menu = QComboBox()
+    menu.setAccessibleName("Método do próximo teste de velocidade")
+    menu.setToolTip(
+        "O modo paralelo pode transferir até 2 GB por teste. A escolha vale para o próximo teste."
+    )
+    menu.addItem("Clássico" if compact else "Clássico · speedtest-cli", 0)
+    for streams in (1, 4, 8):
+        units = "conexão" if streams == 1 else "conexões"
+        title = f"Paralelo · {streams}" if compact else f"HTTPS paralelo · {streams} {units}"
+        menu.addItem(title, streams)
+    menu.setCurrentIndex(menu.findData(config.get("speed_streams")))
+    return menu
+
+
 class MeasurementSettings(QDialog):
     def __init__(self, parent):
         super().__init__(parent)
@@ -31,14 +46,7 @@ class MeasurementSettings(QDialog):
         layout.setContentsMargins(22, 20, 22, 20)
         layout.setSpacing(9)
         layout.addWidget(label("Teste de velocidade", "section"))
-        self.method = QComboBox()
-        self.method.setAccessibleName("Método de medição")
-        self.method.addItem("Clássico · speedtest-cli", 0)
-        for streams in (1, 4, 8):
-            self.method.addItem(
-                "HTTPS paralelo · " + ("1 conexão" if streams == 1 else f"{streams} conexões"), streams
-            )
-        self.method.setCurrentIndex(self.method.findData(config.get("speed_streams")))
+        self.method = method_selector(config)
         layout.addWidget(self.method)
         self.transport = QCheckBox("Reutilizar conexões HTTPS no modo clássico")
         self.transport.setChecked(config.get("persistent_https"))

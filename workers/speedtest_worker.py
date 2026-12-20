@@ -76,9 +76,8 @@ class SpeedtestWorker(QThread):
         if self.selected:
             return self.selected
         self.stage(15, "Buscando servidores próximos…")
-        servers = self.server_selector.fetch_servers(
-            location, self._check_cancel, expanded=self.discovery
-        )
+        # A seleção automática deve enxergar os mesmos IDs da busca manual.
+        servers = self.server_selector.fetch_servers(location, self._check_cancel, expanded=True)
         candidates = self.server_selector.get_best_servers(
             servers, location, len(servers) if self.discovery else 5
         )
@@ -267,10 +266,14 @@ class SpeedtestWorker(QThread):
             for phase, record in self.transfer_service.records.items():
                 amount = metric(record["bytes"] / 1e6, "MB", 1)
                 duration = metric(record["seconds"], "s", 2)
+                limit = record.get("limit")
+                peak = record.get("peak")
+                concurrency = f" · pico simultâneo {peak} de {limit}" if peak and limit else ""
                 details.append(
-                    f"{phase.capitalize()}   {amount} em {duration} · {record['attempts']} requisições"
+                    f"{phase.capitalize()}   {amount} · {duration} no total · {record['attempts']} requisições{concurrency}"
                 )
             self.stage(100, "Teste concluído")
+            skipped = tuple(a.server_id for a in self.observations if not a.success)
             if self.observations:
                 self.observations.append(
                     Attempt(target.server_id, "Resultado", method, "Teste concluído", success=True)
@@ -278,7 +281,8 @@ class SpeedtestWorker(QThread):
                 self.diagnostics.emit(tuple(self.observations))
             self.result.emit(
                 dict(
-                    details="       /       ".join(details),
+                    details="\n".join(details),
+                    skipped_ids=skipped,
                     transport=method,
                     download_bytes=item.download_bytes,
                     upload_bytes=item.upload_bytes,

@@ -192,6 +192,7 @@ class SpeedComparison(QDialog):
         self.batch = tuple(Sample.from_data(d) for d in view.batch)
         self.task = None
         self.close_result = None
+        self.requested_id = ""
         self.report = None
         self.rows = ()
         self.setWindowTitle("Análise de velocidade")
@@ -227,7 +228,11 @@ class SpeedComparison(QDialog):
         self.median.setToolTip(
             "Três medições consecutivas nesta sessão, com o mesmo servidor, método e interface."
         )
+        self.use_server = QPushButton("Usar este servidor")
+        self.use_server.setToolTip("Selecionar o ID no teste de velocidade. Não inicia uma medição.")
+        self.use_server.clicked.connect(self.choose_server)
         bar.addWidget(self.picker, 1)
+        bar.addWidget(self.use_server)
         bar.addWidget(self.median)
         layout.addLayout(bar)
         self.box, body = panel()
@@ -307,10 +312,20 @@ class SpeedComparison(QDialog):
         self.mode.currentIndexChanged.connect(self.refresh)
         self.filter()
 
+    def choose_server(self):
+        if self.task or not self.rows:
+            return
+        key = self.rows[0].server_id
+        if key.isascii() and key.isdecimal():
+            self.requested_id = key
+            self.accept()
+
     def filter(self):
         idx = self.picker.currentIndex()
         self.rows = list(self.groups.values())[idx] if idx >= 0 else ()
         active = bool(self.rows)
+        key = self.rows[0].server_id if active else ""
+        self.use_server.setEnabled(key.isascii() and key.isdecimal())
         for b in (self.edit, self.export, self.box, self.table, self.picker):
             b.setEnabled(active)
         self.median.blockSignals(True)
@@ -329,8 +344,9 @@ class SpeedComparison(QDialog):
             self.table.setCurrentCell(0, 0)
             self.table.scrollToTop()
         self.table.blockSignals(False)
+        count = "1 medição" if len(self.rows) == 1 else f"{len(self.rows)} medições"
         self.status.setText(
-            f"{len(self.rows)} medições deste servidor e método. Selecione uma linha ou um ponto no gráfico."
+            f"{count} deste servidor e método. Selecione uma linha ou um ponto no gráfico."
             if active
             else "Conclua um teste para comparar as velocidades."
         )

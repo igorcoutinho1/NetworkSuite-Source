@@ -4,8 +4,10 @@ import io
 import os
 import socket
 import ssl
+import tempfile
 import unittest
 from dataclasses import replace
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from urllib.error import URLError
@@ -15,6 +17,8 @@ os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
 from PySide6.QtWidgets import QApplication, QDialog
 
+import config
+from ui.speed_comparison import SpeedComparison
 from ui.speedtest_window import SpeedtestWindow
 from workers import speedtest_worker as speed
 from workers.speedtest_engine import https_transport, parallel
@@ -24,8 +28,13 @@ from workers.speedtest_engine.diagnostics import (
     Rejected,
     describe,
 )
-from workers.speedtest_engine.download_upload_service import DownloadUploadService
-from workers.speedtest_engine.models import ServerInfo
+from workers.speedtest_engine.download_upload_service import (
+    CheckedOpener,
+    DownloadUploadService,
+)
+from workers.speedtest_engine.latency import Latency
+from workers.speedtest_engine.models import PingResult, ServerInfo
+from workers.speedtest_engine.server_selector import ServerSelector
 
 SERVER = ServerInfo(
     "https://a.invalid:8443/speedtest/upload.php",
@@ -41,6 +50,54 @@ OTHER = replace(SERVER, server_id="129550", host="b.invalid", url="https://b.inv
 
 
 class TransportTests(unittest.TestCase):
+    def test_peak_counts_overlapping_requests_and_releases_after_failure(self):
+        mock = Mock()
+        mock.open.side_effect = [io.BytesIO(b"a" * 2048), Rejected(403), io.BytesIO(b"b" * 2048)]
+        tracker = CheckedOpener(mock, lambda: False, None, Mock())
+        first = tracker.open(Request(SERVER.url))
+        with self.assertRaises(OSError):
+            tracker.open(Request(SERVER.url))
+        self.assertEqual(tracker.active, 1)
+        second = tracker.open(Request(SERVER.url))
+        self.assertEqual(tracker.peak, 2)
+        for reply in (first, second):
+            self.assertEqual(len(reply.read(4096)), 2048)
+            reply.close()
+            reply.close()
+        self.assertEqual((tracker.active, tracker.peak, tracker.attempts), (0, 2, 3))
+
+    def test_catalog_prefers_explicit_https_and_unifies_ids(self):
+        def response(rows):
+            xml = "".join(
+                f'<server id="{num}" url="{url}" lat="0" lon="0" cc="BR"/>' for num, url in rows
+            )
+            return SimpleNamespace(status_code=200, content=f"<servers>{xml}</servers>".encode())
+
+        first = response(
+            [("10", "http://example.invalid:80/upload"), ("11", "https://a.invalid/upload")]
+        )
+        second = response(
+            [
+                ("10", "https://example.invalid:443/upload"),
+                ("11", "http://b.invalid/upload"),
+                ("12", "http://c.invalid/upload"),
+            ]
+        )
+        with patch("workers.speedtest_engine.server_selector.requests.get", side_effect=[first, second]):
+            catalog = ServerSelector().fetch_servers(
+                SimpleNamespace(country="BR", lat=0, lon=0), lambda: False, expanded=True
+            )
+        self.assertEqual([x.server_id for x in catalog], ["10", "11", "12"])
+        self.assertEqual(
+            [x.url for x in catalog],
+            [
+                "https://example.invalid:443/upload",
+                "https://a.invalid/upload",
+                "https://c.invalid/upload",
+            ],
+        )
+        self.assertEqual([x.advertised_https for x in catalog], [True, True, False])
+
     def test_cause_only(self):
         for exc, expected in [
             (URLError(ssl.SSLCertVerificationError("sigilo")), "TLS"),
@@ -155,11 +212,40 @@ class WorkerTests(unittest.TestCase):
         self.download.side_effect = [Rejected(403), None]
         self.worker.run()
         self.assertEqual(self.checked, [OTHER])
+        self.assertTrue(self.catalog.call_args.kwargs["expanded"])
         self.assertEqual(self.errors, [])
         self.assertEqual([a.server_id for a in self.details[0]], ["12955", "129550", "129550"])
         self.assertEqual([a.success for a in self.details[0]], [False, True, True])
         self.assertIn("403", self.details[0][0].reason)
         self.assertEqual(self.upload.call_args.args[0], OTHER)
+
+    def test_auto_result_explains_server_change_and_real_concurrency(self):
+        self.worker.check_only = False
+        self.worker.save_history = False
+        self.worker.streams = 8
+        self.worker.ping_service.execute_icmp_ping.return_value = (
+            PingResult(3, 4, 3.5, 0, 3, 3),
+            [3, 4, 4],
+        )
+        self.download.side_effect = [Rejected(403), None]
+        records = {
+            key: dict(bytes=60000000, seconds=1.0, attempts=32, peak=n, limit=8, pooled=True)
+            for key, n in (("download", 8), ("upload", 4))
+        }
+        results = []
+        self.worker.result.connect(results.append)
+        with (
+            patch.object(speed, "ParallelHTTPS", return_value=SimpleNamespace(records=records)),
+            patch.object(self.worker, "_measure", return_value=(480, Latency(3, 4))),
+        ):
+            self.worker.run()
+        self.assertFalse(self.errors)
+        result = results[0]
+        self.assertEqual(result["server_id"], OTHER.server_id)
+        self.assertEqual(result["skipped_ids"], (SERVER.server_id,))
+        self.assertIn("pico simultâneo 4 de 8", result["details"])
+        self.assertIn("pico simultâneo 8 de 8", result["details"])
+        self.assertNotIn("https://", result["details"])
 
     def test_three_candidates_max_and_fastest_ping_first(self):
         self.catalog.return_value = [replace(SERVER, server_id=str(i)) for i in range(5)]
@@ -229,6 +315,69 @@ class WindowTests(unittest.TestCase):
             ),
             restore=True,
         )
+
+    def test_pick_older_id_from_comparison_without_running_a_speed_test(self):
+        v = self.v
+        v.load_servers([OTHER, SERVER])
+        v.server.setCurrentIndex(1)
+        v.saved_records = [
+            dict(v.previous, timestamp="2026-12-20T11:30:00", server_id=key, server=f"Servidor {key}")
+            for key in (OTHER.server_id, SERVER.server_id)
+        ]
+        dialog = SpeedComparison(v)
+
+        def choose():
+            dialog.picker.setCurrentIndex(1)
+            dialog.use_server.click()
+            return dialog.result()
+
+        with (
+            patch("ui.speedtest_window.SpeedComparison", return_value=dialog),
+            patch.object(dialog, "exec", side_effect=choose),
+        ):
+            v.show_comparison()
+        self.assertEqual(v.server.currentData(), SERVER)
+        self.assertIsNone(v.worker)
+
+    def test_select_parallel_on_screen_and_preserve_last_reading(self):
+        v = self.v
+        previous = v.previous
+        with (
+            tempfile.TemporaryDirectory() as temp,
+            patch.object(config, "CONFIG_FILE", Path(temp) / "settings.json"),
+            patch.object(v.config, "config", v.config.config.copy()),
+        ):
+            i = v.method.findData(8)
+            v.method.setCurrentIndex(i)
+            v.method.activated.emit(i)
+            self.assertIn("2 GB", v.lbl_status.text())
+            self.assertEqual(v.config.get("speed_streams"), 8)
+            v.load_servers([SERVER])
+            v.server.setCurrentIndex(1)
+            v.btn_start.click()
+            self.assertEqual(v.worker.streams, 8)
+            self.assertEqual(v.worker.selected, SERVER)
+            self.assertFalse(v.method.isEnabled())
+            v.on_test_finished()
+            self.assertTrue(v.method.isEnabled())
+            self.assertIs(v.previous, previous)
+
+    def test_copy_includes_skipped_ids_without_endpoint_or_ip(self):
+        v = self.v
+        data = dict(
+            timestamp="2026-12-20T11:30:00",
+            server_id="17",
+            server="Teste",
+            location="Local",
+            details="Upload · 100 MB · pico simultâneo 4 de 8",
+            skipped_ids=("87", "9"),
+            ip="192.0.2.7",
+        )
+        v.populate_results(data)
+        self.assertIn("ID 87 e ID 9", v.lbl_status.text())
+        self.assertIn("ID 17", v.lbl_status.text())
+        self.assertIn("pico simultâneo 4 de 8", " ".join(v.transfer_summary(data)))
+        self.assertNotIn("192.0.2.7", str(v.transfer_summary(data)))
 
     def test_exact_id_from_history(self):
         v = self.v

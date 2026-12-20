@@ -142,7 +142,7 @@ class ParallelHTTPS:
         meter = PhaseMeter(phase, self.notify)
         lock = Lock()
         aborted = Event()
-        total = reserved = attempts = 0
+        total = reserved = attempts = active = peak = 0
         end = None
         failure = None
 
@@ -153,7 +153,7 @@ class ParallelHTTPS:
                 raise InvalidTransfer("O servidor excedeu o limite de tempo. Tente outro servidor.")
 
         def stream():
-            nonlocal total, reserved, attempts, end, failure
+            nonlocal total, reserved, attempts, active, peak, end, failure
             level = 0
             try:
                 while True:
@@ -169,6 +169,8 @@ class ParallelHTTPS:
                             return
                         reserved += allowance
                         attempts += 1
+                        active += 1
+                        peak = max(peak, active)
                         ticket = attempts
                     path = (
                         endpoint.path
@@ -185,6 +187,7 @@ class ParallelHTTPS:
                         finished = end = perf_counter()
                         total += count
                         reserved -= allowance
+                        active -= 1
                     meter.record(count)
                     # Em links lentos, reduza os lotes para encurtar a última rodada.
                     elapsed = finished - before
@@ -218,6 +221,8 @@ class ParallelHTTPS:
             bytes=total,
             seconds=seconds,
             attempts=attempts,
+            limit=self.streams,
+            peak=peak,
             failures=int(failure is not None),
             pooled=True,
         )

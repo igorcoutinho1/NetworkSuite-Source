@@ -1,10 +1,10 @@
 # Network Diagnostic Suite
 
-Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.13.0 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
+Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.13.1 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
 
 ## Antes de testar
 
-Se você usa um clone antigo, guarde uma cópia particular do histórico, das preferências e dos relatórios antes de trocar de branch. A versão 1.13.0 reutiliza o perfil das versões 1.9.0, 1.10.0, 1.11.0 e 1.12.0. Os arquivos de clones antigos que estão fora do perfil permanecem no local original. A alternativa mais simples é descompactar o código da versão de teste em uma pasta nova.
+Se você usa um clone antigo, guarde uma cópia particular do histórico, das preferências e dos relatórios antes de trocar de branch. A versão 1.13.1 reutiliza o perfil das versões 1.9.0 a 1.13.0. Os arquivos de clones antigos que estão fora do perfil permanecem no local original. A alternativa mais simples é descompactar o código da versão de teste em uma pasta nova.
 
 O executável pode ser aberto sem instalar Python. Para executar o código-fonte no PowerShell, use Python 3.11 e abra a pasta que contém `main.py`.
 
@@ -106,7 +106,7 @@ A nova tela é independente do histórico de estabilidade do teste de velocidade
 
 O ID acima dos mostradores identifica a última medição válida quando a tela exibe **Último teste válido** ou **Histórico**. Em **Automático**, outra tentativa pode escolher um servidor diferente. O ID e a etapa da tentativa que falhou aparecem na linha de erro.
 
-1. Em **Teste de velocidade**, clique em **Fixar ID** para usar o servidor da última medição válida. Após reabrir a suíte, o botão procura o ID salvo no catálogo. Também é possível usar **Buscar servidores** e digitar o ID completo. Se ele estiver ausente, atualize a lista. Um número parecido não vale como substituto.
+1. Em **Teste de velocidade**, clique em **Fixar ID** para usar o servidor da última medição válida. Após reabrir a suíte, o botão procura o ID salvo no catálogo. Para voltar a um servidor anterior, entre em **Comparar**, escolha o grupo do histórico e clique em **Usar este servidor**. Confira o nome da empresa e a cidade. O botão apenas seleciona o ID. Também é possível usar **Buscar servidores** e digitar o ID completo. Se ele estiver ausente, atualize a lista. Um número parecido não vale como substituto.
 2. Clique em **Verificar HTTPS** para ler 1 KiB do arquivo de teste e enviar 32 KiB de dados artificiais ao servidor. A rede pode transferir mais bytes que a amostra lida. O aplicativo confere a resposta do envio. Essa verificação não mede Mbps, não grava um teste e não altera a mediana.
 3. Clique em **Iniciar teste** para medir a velocidade no ID selecionado. Se fez a verificação em Automático, use **Diagnóstico → Fixar ID** antes de iniciar para manter o mesmo servidor.
 4. Em caso de falha, abra **Diagnóstico**. **Repetir verificação** ou **Repetir teste** seleciona o ID da última tentativa e repete a operação correspondente. **Copiar diagnóstico** inclui horário, método, ID, etapa, motivo e contagens quando disponíveis. Os dados ficam na tela até outra operação ou o encerramento. A cópia omite URLs, endereço IP e conteúdo das respostas.
@@ -120,11 +120,13 @@ Um ping baixo indica que o servidor respondeu a ICMP. O download ainda depende d
 3. Alterne três testes em cada ferramenta, um por vez. Anote o horário, a interface, o servidor e os dois valores em Mbps. Para cada direção e ferramenta, ordene as três medidas e compare o valor central. Se os servidores forem diferentes, registre essa limitação.
 4. Se uma etapa falhar, confira o ID e a causa em **Diagnóstico**. Repita no mesmo ID para manter a comparação.
 
-A lista é filtrada pelo país estimado a partir do IP. Na seleção automática, o aplicativo compara até cinco servidores próximos usando a mediana de pelo menos duas respostas entre três tentativas. Os servidores sem respostas suficientes ficam por último, em ordem de distância. Com mais de um candidato e sem proxy, o modo automático confere uma amostra de download HTTPS em até três candidatos, parando no primeiro compatível. Só um servidor recebe o teste completo. O ID selecionado manualmente fica fixo até uma nova seleção ou o encerramento da sessão. Se houver proxy HTTPS configurado, a verificação curta fica indisponível e o modo clássico usa a rota do sistema. A localização da saída da operadora pode diferir da cidade do usuário.
+O modo automático e a busca manual consultam os dois catálogos quando disponíveis. Para IDs duplicados, a suíte prefere um endereço já anunciado como HTTPS. A lista é filtrada pelo país estimado a partir do IP. Na seleção automática, o aplicativo compara até cinco servidores próximos usando a mediana de pelo menos duas respostas entre três tentativas. Os servidores sem respostas suficientes ficam por último, em ordem de distância. Com mais de um candidato e sem proxy, o modo automático confere uma amostra de download HTTPS em até três candidatos, parando no primeiro compatível. Só um servidor recebe o teste completo. Quando um candidato falha na verificação, a tela mostra o ID descartado e o ID usado. Abra **Diagnóstico** para conferir o motivo. O ID selecionado manualmente fica fixo até uma nova seleção ou o encerramento da sessão. Se houver proxy HTTPS configurado, a verificação curta fica indisponível e o modo clássico usa a rota do sistema. A localização da saída da operadora pode diferir da cidade do usuário.
 
 ### Métodos de medição
 
-Em **Teste de velocidade → Ajustes**, selecione o método antes de medir.
+Use o seletor ao lado de **Comparar** ou abra **Ajustes**. A escolha vale para a próxima medição. O texto acima dos mostradores identifica o método usado no resultado exibido.
+
+Para investigar uma diferença de velocidade, mantenha o ID fixo. Faça uma medição em **Clássico** e, se a franquia permitir, outra em **Paralelo · 8**. Em **Detalhes** ou **Copiar medições**, confira o volume, a duração total da etapa e o pico de requisições simultâneas em relação ao limite. O pico conta requisições em andamento, inclusive as que aguardam uma resposta. No modo clássico, o tempo total inclui o preparo dos dados que o motor exclui da janela de cálculo da taxa. Uma rodada isolada serve para triagem. Repita a série separadamente em cada método para comparar medianas.
 
 - **Clássico** é o modo inicial. Se quiser comparar com a escolha automática do aplicativo, clique em **Fixar ID** depois de uma medição para usar esse servidor nas próximas rodadas.
 - **HTTPS paralelo** permite 1, 4 ou 8 conexões com o mesmo servidor. Comece com quatro conexões em uma rede sem franquia. A janela para iniciar requisições dura até oito segundos por etapa. Cada etapa tem limites de 256 pedidos e 1 GB de dados de teste, além do tráfego do protocolo. As requisições em andamento podem terminar após a janela. O teste completo pode consumir cerca de 2 GB. Com proxy HTTPS configurado, use o clássico.
@@ -230,7 +232,7 @@ pyinstaller --noconfirm --onefile --windowed --icon="assets/icons/app_icon.png" 
 
 ### Publicação de uma versão estável
 
-A janela, a abertura e a tela Sobre usam `APP_VERSION` em `constants.py`. O recurso de versão do Windows vem de `version.txt`. O comando `python -I scripts/release.py v1.13.0` confere os dois arquivos localmente. Ao acrescentar `--packages pasta`, informe uma pasta que contenha os dois pacotes e ainda não tenha um arquivo `SHA256SUMS`. A verificação gera esse arquivo sem enviar nada ao GitHub.
+A janela, a abertura e a tela Sobre usam `APP_VERSION` em `constants.py`. O recurso de versão do Windows vem de `version.txt`. O comando `python -I scripts/release.py v1.13.1` confere os dois arquivos localmente. Ao acrescentar `--packages pasta`, informe uma pasta que contenha os dois pacotes e ainda não tenha um arquivo `SHA256SUMS`. A verificação gera esse arquivo sem enviar nada ao GitHub.
 
 O fluxo de publicação exige uma tag estável no formato `vX.Y.Z` que corresponda à versão do código. Os testes e a compilação rodam nos mesmos fluxos da homologação. Só o passo final recebe `PUBLIC_REPO_TOKEN`. O script recusa uma versão igual ou inferior à última estável e cria um rascunho no repositório público com os dois pacotes e `SHA256SUMS`. A publicação depende da conferência do tamanho e do SHA-256 de cada arquivo enviado. Se uma conferência falhar, revise o rascunho antes de tentar novamente.
 

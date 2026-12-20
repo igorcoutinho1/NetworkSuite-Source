@@ -28,6 +28,7 @@ class CheckedResponse:
         self.tracker = tracker
         self.download = download
         self.received = 0
+        self.closed = False
 
     def read(self, size=-1):
         try:
@@ -60,9 +61,15 @@ class CheckedResponse:
         return data
 
     def close(self):
-        self.stream.close()
-        if isinstance(self.tracker.opener, PersistentHTTPS):
-            self.stream.release_conn()
+        if self.closed:
+            return
+        self.closed = True
+        try:
+            self.stream.close()
+            if isinstance(self.tracker.opener, PersistentHTTPS):
+                self.stream.release_conn()
+        finally:
+            self.tracker.finished()
 
 
 class CheckedOpener:
@@ -73,8 +80,13 @@ class CheckedOpener:
         self.opener = opener
         self.lock = threading.Lock()
         self.attempts = 0
+        self.active = self.peak = 0
         self.failures = 0
         self.causes = Counter()
+
+    def finished(self):
+        with self.lock:
+            self.active -= 1
 
     def mark_failure(self, reason):
         with self.lock:
@@ -82,6 +94,7 @@ class CheckedOpener:
             self.causes[reason] += 1
 
     def open(self, request, *args, **kwargs):
+        started = False
         try:
             if self.cancelled():
                 raise InterruptedError
@@ -89,6 +102,9 @@ class CheckedOpener:
                 raise OSError("Servidor sem HTTPS")
             with self.lock:
                 self.attempts += 1
+                started = True
+                self.active += 1
+                self.peak = max(self.peak, self.active)
                 if self.attempts == 1:
                     self.meter.begin()
                     if self.on_first:
@@ -105,13 +121,18 @@ class CheckedOpener:
                 if getattr(reply, "status", 200) != 200:
                     raise Rejected(reply.status)
                 raise InvalidTransfer("Redirecionamento para fora de HTTPS recusado")
-            return CheckedResponse(reply, self, request.data is None)
+            response = CheckedResponse(reply, self, request.data is None)
+            started = False  # A resposta passa a encerrar a contagem em close().
+            return response
         except SpeedtestUploadTimeout:
             # O próprio motor encerra os envios ao esgotar a janela de medição.
             raise
         except Exception as exc:
             self.mark_failure(describe(exc))
             raise OSError("Falha na transferência") from exc
+        finally:
+            if started:
+                self.finished()
 
 
 class DownloadUploadService:
@@ -149,6 +170,8 @@ class DownloadUploadService:
             bytes=size,
             seconds=elapsed,
             attempts=tracker.attempts,
+            limit=limit,
+            peak=tracker.peak,
             failures=tracker.failures,
             pooled=pool is not None,
         )

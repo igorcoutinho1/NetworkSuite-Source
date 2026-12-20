@@ -33,7 +33,9 @@ class ServerSelector:
                 continue
             received = True
             for server in self._parse(root, client_location, is_cancelled):
-                by_id.setdefault(server.server_id, server)
+                prior = by_id.get(server.server_id)
+                if prior is None or (server.advertised_https and not prior.advertised_https):
+                    by_id[server.server_id] = server
             if by_id and not expanded:
                 break
         if not received:
@@ -81,6 +83,7 @@ class ServerSelector:
                         entry.get("id", ""),
                         url.hostname,
                         distance,
+                        advertised_https=url.scheme == "https",
                     )
                 )
             except (ValueError, TypeError):

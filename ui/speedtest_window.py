@@ -22,7 +22,7 @@ from ui.dashboard import panel
 from ui.latency_panel import LatencyPanel
 from ui.speed_charts import Gauge
 from ui.speed_comparison import SpeedComparison
-from ui.speed_monitor import MeasurementSettings, MonitorPanel
+from ui.speed_monitor import MeasurementSettings, MonitorPanel, method_selector
 from utils.theme import label, tone
 from workers.speedtest_engine.diagnostics import suggestion
 from workers.speedtest_worker import SpeedtestWorker, metric
@@ -76,6 +76,9 @@ class SpeedtestWindow(QWidget):
         top = QHBoxLayout()
         top.addWidget(label("Teste de velocidade", "title"))
         top.addStretch()
+        self.method = method_selector(self.config, compact=True)
+        self.method.activated.connect(self.apply_method)
+        top.addWidget(self.method)
         self.details_btn = QPushButton("Detalhes")
         self.details_btn.setEnabled(False)
         self.details_btn.clicked.connect(self.show_details)
@@ -181,11 +184,27 @@ class SpeedtestWindow(QWidget):
         streams = self.config.get("speed_streams")
         if streams:
             return f"HTTPS paralelo · {streams}    /    Até 2 GB de dados por teste."
-        return "Modo clássico   ·   Selecione o modo paralelo em Ajustes."
+        return "Modo clássico   ·   Selecione o mesmo servidor nas duas ferramentas para comparar."
+
+    def apply_method(self, index):
+        streams = self.method.itemData(index)
+        if self.worker or streams is None:
+            self.method.setCurrentIndex(self.method.findData(self.config.get("speed_streams")))
+            return
+        try:
+            self.config.set("speed_streams", streams)
+        except OSError:
+            self.method.setCurrentIndex(self.method.findData(self.config.get("speed_streams")))
+            self.lbl_status.setText("Não foi possível salvar o método. Mantida a escolha anterior.")
+            tone(self.lbl_status, "error")
+            return
+        self.lbl_status.setText("Próximo teste   ·   " + self.ready_text())
+        tone(self.lbl_status, "secondary")
 
     def show_comparison(self):
         dialog = SpeedComparison(self)
-        dialog.exec()
+        if dialog.exec() == QDialog.Accepted and dialog.requested_id:
+            self.pin_id(dialog.requested_id)
         dialog.deleteLater()
 
     def last_id(self):
@@ -199,13 +218,15 @@ class SpeedtestWindow(QWidget):
         self.pin.setVisible(visible)
 
     def pin_server(self):
-        if self.worker is not None or not self.last_id():
+        self.pin_id(self.last_id())
+
+    def pin_id(self, key):
+        if self.worker is not None or not key.isascii() or not key.isdecimal():
             return
-        if self.pending_server and self.pending_server.server_id == self.last_id():
+        if self.pending_server and self.pending_server.server_id == key:
             self.select_target(self.pending_server)
-            return
-        if not self.select_id(self.last_id()):
-            self.start_test(discovery=True, want_id=self.last_id())
+        elif not self.select_id(key):
+            self.start_test(discovery=True, want_id=key)
 
     def select_id(self, key):
         for i in range(1, self.server.count()):
@@ -258,6 +279,8 @@ class SpeedtestWindow(QWidget):
         lines = [f"Network Diagnostic Suite {APP_VERSION}    /    {self.attempt_time}"]
         lines.extend(a.detail() for a in self.attempts)
         lines.append(self.diagnostic_note())
+        if self.attempts[-1].phase == "Resultado" and self.previous:
+            lines.extend(self.transfer_summary(self.previous))
         if self.last_id() and self.attempts[-1].phase != "Resultado":
             lines.append(f"Os mostradores preservam o resultado anterior do ID {self.last_id()}.")
         return "\n\n".join(lines)
@@ -341,6 +364,7 @@ class SpeedtestWindow(QWidget):
         dialog = MeasurementSettings(self)
         if dialog.exec() == QDialog.Accepted:
             self.monitor.describe()
+            self.method.setCurrentIndex(self.method.findData(self.config.get("speed_streams")))
             self.lbl_status.setText(self.ready_text())
             tone(self.lbl_status, "secondary")
         dialog.deleteLater()
@@ -392,7 +416,7 @@ class SpeedtestWindow(QWidget):
         cols.addWidget(graph)
         for text in [
             data.get("diagnosis", ""),
-            data.get("details", ""),
+            *self.transfer_summary(data),
             "Jitter e perda dos mostradores são medidos em repouso. O gráfico inferior usa um destino independente.",
         ]:
             paragraph = label(text)
@@ -437,6 +461,18 @@ class SpeedtestWindow(QWidget):
             ]
             self.series.setText(f"Mediana de 3   ↓ {values[0]}    ↑ {values[1]}")
 
+    @staticmethod
+    def transfer_summary(data):
+        lines = []
+        if data.get("skipped_ids"):
+            lines.append(
+                "Falha na verificação HTTPS   ·   "
+                + ", ".join("ID " + key for key in data["skipped_ids"])
+            )
+        if data.get("details"):
+            lines.append(data["details"])
+        return lines
+
     def copy_batch(self):
         if not self.batch:
             return
@@ -453,6 +489,7 @@ class SpeedtestWindow(QWidget):
                 )
             )
             lines.append(f"Jitter {entry['jitter']}  ·  Perda ICMP {entry['loss']}")
+            lines.extend(self.transfer_summary(entry))
         if len(self.batch) == 3:
             lines.append(self.series.text())
         QApplication.clipboard().setText("\n".join(lines))
@@ -508,6 +545,7 @@ class SpeedtestWindow(QWidget):
         self.pending_server = None
         self.pin.hide()
         self.compare.setEnabled(False)
+        self.method.setEnabled(False)
         self.btn_start.hide()
         self.btn_stop.show()
         self.btn_stop.setEnabled(True)
@@ -641,7 +679,18 @@ class SpeedtestWindow(QWidget):
             )
             + data.get("diagnosis", "")
         )
-        tone(self.lbl_status, "good" if saved is not False and not data.get("alert") else "warning")
+        if data.get("skipped_ids") and not restore:
+            ids = " e ".join("ID " + key for key in data["skipped_ids"])
+            message = f"Falha HTTPS ({ids}). Teste concluído no ID {data['server_id']}."
+            if saved is not True or data.get("alert"):
+                message += " " + self.lbl_status.text().removeprefix("Teste concluído. ")
+            self.lbl_status.setText(message)
+        tone(
+            self.lbl_status,
+            "good"
+            if saved is not False and not data.get("alert") and not data.get("skipped_ids")
+            else "warning",
+        )
 
     def discard_history(self):
         if self.worker:
@@ -697,6 +746,7 @@ class SpeedtestWindow(QWidget):
         self.server.setEnabled(True)
         self.btn_servers.setEnabled(True)
         self.compare.setEnabled(True)
+        self.method.setEnabled(True)
         self.probe_btn.setEnabled(True)
         self.diagnose.setEnabled(True)
         if self.want_id and self.server.currentIndex() == 0 and not self.network_changed:

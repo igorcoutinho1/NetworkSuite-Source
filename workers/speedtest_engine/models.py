@@ -28,6 +28,7 @@ class ServerInfo:
     server_id: str
     host: str
     distance: float = 0.0
+    advertised_https: bool = True
 
 
 @dataclass
