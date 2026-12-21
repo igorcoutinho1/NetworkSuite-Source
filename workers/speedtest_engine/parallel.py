@@ -11,7 +11,7 @@ from urllib.request import Request, getproxies
 import urllib3
 
 from .diagnostics import InvalidTransfer, describe, validate_download
-from .https_transport import PersistentHTTPS, PhaseMeter
+from .https_transport import EDGE_UPLOAD, PersistentHTTPS, PhaseMeter
 
 WINDOW = 8.0
 MAX_BYTES = 1_000_000_000
@@ -40,12 +40,14 @@ class Body:
         return self.payload[start : self.pos]
 
 
-def transfer(pool, url, payload, check):
+def transfer(pool, url, payload, check, *, edge_size=None):
     headers = {"Cache-Control": "no-cache, no-store"}
     body = None
     if payload is not None:
         body = Body(payload, check)
         headers["Content-length"] = str(len(body))
+        if edge_size is not None:
+            headers["Content-type"] = "application/octet-stream"
     reply = pool.open(Request(url, data=body, headers=headers))
     try:
         check()
@@ -55,9 +57,16 @@ def transfer(pool, url, payload, check):
             or reply.headers.get("Content-Encoding", "identity").lower() != "identity"
         ):
             raise InvalidTransfer("O servidor retornou uma resposta incompatível.")
+        if edge_size is not None and not reply.headers.get("cf-ray"):
+            raise InvalidTransfer("A rede alternativa não confirmou a resposta")
         if body is not None:
             ack = reply.read(4097)
             check()
+            if edge_size is not None:
+                # __up confirma o POST por HTTP, sem o campo size do upload.php.
+                if body.pos != len(body) or len(ack) > 4096 or ack.lstrip().startswith(b"<"):
+                    raise InvalidTransfer("A rede alternativa não confirmou o upload")
+                return len(body)
             match = re.fullmatch(rb"size=(\d{1,10})", ack.strip())
             if (
                 body.pos < len(body)
@@ -77,11 +86,15 @@ def transfer(pool, url, payload, check):
             if not total:
                 validate_download(reply.headers, chunk)
             total += len(chunk)
-            if total > MAX_IMAGE:
+            if total > (edge_size or MAX_IMAGE):
                 raise InvalidTransfer("Resposta acima do limite do teste.")
         if not total:
             raise InvalidTransfer("Resposta vazia do servidor")
-        if total < 1024 or (declared and total != int(declared)):
+        if (
+            total < 1024
+            or (declared and total != int(declared))
+            or (edge_size is not None and total != edge_size)
+        ):
             raise InvalidTransfer("Download incompleto.")
         return total
     finally:
@@ -100,6 +113,8 @@ def check_upload(server, cancelled):
     pool = PersistentHTTPS(server.url, 1, timeout=urllib3.Timeout(connect=2, read=3))
     try:
         payload = b"content1=" + b"x" * (32768 - 9)
+        if server.url == EDGE_UPLOAD:
+            return transfer(pool, server.url, payload, check, edge_size=len(payload))
         return transfer(pool, server.url, payload, check)
     finally:
         pool.close()
@@ -125,6 +140,7 @@ class ParallelHTTPS:
         if cancelled():
             raise InterruptedError
         upload = phase == "upload"
+        edge = target.url == EDGE_UPLOAD
         endpoint = urlsplit(target.url)
         folder = endpoint.path.rpartition("/")[0]
         nonce = secrets.token_hex(12)
@@ -159,7 +175,7 @@ class ParallelHTTPS:
                 while True:
                     check()
                     block = blocks[level] if upload else None
-                    allowance = len(block) if upload else MAX_IMAGE
+                    allowance = len(block) if upload else (SIZES[level] if edge else MAX_IMAGE)
                     with lock:
                         if (
                             attempts >= MAX_REQUESTS
@@ -178,11 +194,17 @@ class ParallelHTTPS:
                         else f"{folder}/random{DIMENSIONS[level]}x{DIMENSIONS[level]}.jpg"
                     )
                     query = f"nds={nonce}-{ticket}"
+                    if edge and not upload:
+                        path = "/__down"
+                        query += f"&bytes={allowance}"
                     if upload and endpoint.query:
                         query = endpoint.query + "&" + query
                     url = urlunsplit((endpoint.scheme, endpoint.netloc, path, query, ""))
                     before = perf_counter()
-                    count = transfer(pool, url, block, check)
+                    if edge:
+                        count = transfer(pool, url, block, check, edge_size=allowance)
+                    else:
+                        count = transfer(pool, url, block, check)
                     with lock:
                         finished = end = perf_counter()
                         total += count

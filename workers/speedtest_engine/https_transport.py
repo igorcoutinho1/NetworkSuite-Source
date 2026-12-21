@@ -13,6 +13,9 @@ from constants import APP_VERSION
 
 from .diagnostics import InvalidTransfer, Rejected, validate_download
 
+EDGE_UPLOAD = "https://speed.cloudflare.com/__up"
+EDGE_DOWNLOAD = "https://speed.cloudflare.com/__down"
+
 
 class PhaseMeter:
     """Taxa parcial dos bytes desta etapa. O resultado final vem do motor."""
@@ -138,12 +141,17 @@ def check_download(server, parallel=False):
             "",
         )
     )
+    edge = server.url == EDGE_UPLOAD
+    if edge:
+        url = f"{EDGE_DOWNLOAD}?bytes=1024&nds={secrets.token_hex(10)}"
     pool = PersistentHTTPS(server.url, 1, timeout=urllib3.Timeout(connect=2, read=3))
     try:
         response = pool.open(Request(url, headers={"Cache-Control": "no-cache"}))
         try:
-            data = response.read(1024)
+            data = response.read(1025 if edge else 1024)
             validate_download(response.headers, data)
+            if edge and (not response.headers.get("cf-ray") or len(data) != 1024):
+                raise InvalidTransfer("Amostra da rede alternativa incompatível")
             if len(data) < 1024:
                 raise InvalidTransfer("Amostra de download incompleta")
         finally:

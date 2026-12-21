@@ -53,7 +53,25 @@ def describe(exc):
             }.get(code, "redirecionamento recusado" if 300 <= code < 400 else "resposta inesperada")
             return f"HTTP {code} · {detail}"
     if has(ssl.SSLCertVerificationError):
-        return "Certificado TLS inválido ou sem confiança"
+        code = next(
+            (
+                getattr(e, "verify_code", None)
+                for e in causes
+                if isinstance(e, ssl.SSLCertVerificationError)
+            ),
+            None,
+        )
+        detail = {
+            9: "ainda não válido",
+            10: "expirado",
+            18: "autoassinado",
+            19: "cadeia sem confiança",
+            20: "emissor não reconhecido",
+            21: "cadeia incompleta",
+            62: "nome do servidor divergente",
+            64: "IP divergente",
+        }.get(code)
+        return f"Certificado TLS · {detail}" if detail else "Certificado TLS inválido ou sem confiança"
     if has(http.ProxyError, requests.exceptions.ProxyError):
         return "Não foi possível conectar ao proxy"
     if has(socket.gaierror, http.NameResolutionError):
@@ -109,9 +127,16 @@ class Attempt:
     volume: int = 0
     elapsed: float = 0
     success: bool = False
+    port: int = 0
 
     def line(self):
-        target = f"ID {self.server_id}" if self.server_id else "Sem servidor selecionado"
+        target = (
+            "Cloudflare"
+            if self.server_id == "CF"
+            else (f"ID {self.server_id}" if self.server_id else "Catálogo")
+        )
+        if self.port:
+            target += f" · TCP {self.port}"
         return f"{target}   ·   {self.phase}   ·   {self.reason}"
 
     def detail(self):
@@ -127,7 +152,7 @@ class Attempt:
 
 def suggestion(reason):
     if "TLS" in reason:
-        return "Confira a data e a hora do computador. A validação do certificado permanece ativa."
+        return "Houve resposta TLS. Confira a data e a hora do computador. A falha de certificado não confirma bloqueio de porta."
     if "429" in reason:
         return "Aguarde antes de repetir o teste com este servidor."
     if "upload" in reason.lower():

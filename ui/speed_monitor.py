@@ -45,7 +45,7 @@ class MeasurementSettings(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(22, 20, 22, 20)
         layout.setSpacing(9)
-        layout.addWidget(label("Teste de velocidade", "section"))
+        layout.addWidget(label("Método para o modo personalizado", "section"))
         self.method = method_selector(config)
         layout.addWidget(self.method)
         self.transport = QCheckBox("Reutilizar conexões HTTPS no modo clássico")

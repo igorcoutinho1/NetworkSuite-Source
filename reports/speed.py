@@ -120,6 +120,8 @@ class Reference:
             len(pair) != 2 or any(not math.isfinite(x) or x <= 0 for x in pair) for pair in self.values
         ):
             raise ValueError("Informe download e upload de uma ou três medições completas.")
+        if expected == "CF":
+            raise ValueError("O teste da Cloudflare usa outra rede. Compare com o plano contratado.")
         if self.server_id:
             if not re.fullmatch("[0-9]{1,10}", self.server_id) or self.server_id != expected:
                 raise ValueError(

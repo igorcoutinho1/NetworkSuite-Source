@@ -1,10 +1,10 @@
 # Network Diagnostic Suite
 
-Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.13.1 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
+Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.13.2 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
 
 ## Antes de testar
 
-Se você usa um clone antigo, guarde uma cópia particular do histórico, das preferências e dos relatórios antes de trocar de branch. A versão 1.13.1 reutiliza o perfil das versões 1.9.0 a 1.13.0. Os arquivos de clones antigos que estão fora do perfil permanecem no local original. A alternativa mais simples é descompactar o código da versão de teste em uma pasta nova.
+Se você usa um clone antigo, guarde uma cópia particular do histórico, das preferências e dos relatórios antes de trocar de branch. A versão 1.13.2 reutiliza o perfil das versões 1.9.0 a 1.13.1. Os arquivos de clones antigos que estão fora do perfil permanecem no local original. A alternativa mais simples é descompactar o código da versão de teste em uma pasta nova.
 
 O executável pode ser aberto sem instalar Python. Para executar o código-fonte no PowerShell, use Python 3.11 e abra a pasta que contém `main.py`.
 
@@ -102,35 +102,43 @@ Uma coluna do histórico representa uma rodada. Clique nela ou use as setas, Hom
 
 A nova tela é independente do histórico de estabilidade do teste de velocidade. Seus resultados não alteram o cálculo de disponibilidade. Os destinos externos e o resolvedor recebem as tentativas de conexão e consultas enquanto a verificação estiver ativa. O aplicativo não modifica rotas, servidores DNS ou regras de firewall.
 
-## Como repetir o teste no mesmo servidor
+## Teste de velocidade em um clique
 
-O ID acima dos mostradores identifica a última medição válida quando a tela exibe **Último teste válido** ou **Histórico**. Em **Automático**, outra tentativa pode escolher um servidor diferente. O ID e a etapa da tentativa que falhou aparecem na linha de erro.
+Abra **Teste de velocidade** e clique em **Iniciar teste**. A suíte abre em modo automático a cada sessão. O teste com até oito conexões paralelas pode usar até 2 GB de dados, além das verificações e do tráfego do protocolo.
 
-1. Em **Teste de velocidade**, clique em **Fixar ID** para usar o servidor da última medição válida. Após reabrir a suíte, o botão procura o ID salvo no catálogo. Para voltar a um servidor anterior, entre em **Comparar**, escolha o grupo do histórico e clique em **Usar este servidor**. Confira o nome da empresa e a cidade. O botão apenas seleciona o ID. Também é possível usar **Buscar servidores** e digitar o ID completo. Se ele estiver ausente, atualize a lista. Um número parecido não vale como substituto.
-2. Clique em **Verificar HTTPS** para ler 1 KiB do arquivo de teste e enviar 32 KiB de dados artificiais ao servidor. A rede pode transferir mais bytes que a amostra lida. O aplicativo confere a resposta do envio. Essa verificação não mede Mbps, não grava um teste e não altera a mediana.
-3. Clique em **Iniciar teste** para medir a velocidade no ID selecionado. Se fez a verificação em Automático, use **Diagnóstico → Fixar ID** antes de iniciar para manter o mesmo servidor.
-4. Em caso de falha, abra **Diagnóstico**. **Repetir verificação** ou **Repetir teste** seleciona o ID da última tentativa e repete a operação correspondente. **Copiar diagnóstico** inclui horário, método, ID, etapa, motivo e contagens quando disponíveis. Os dados ficam na tela até outra operação ou o encerramento. A cópia omite URLs, endereço IP e conteúdo das respostas.
+A suíte consulta a lista regional e dá preferência à cidade estimada pelo IP. Se a cidade não aparecer, faz outra busca pelo nome sem acentos e consulta catálogos complementares quando necessário. A localização pode corresponder à saída da operadora. Um servidor de baixa latência do histórico recente também pode concorrer se o ID ainda estiver no catálogo.
 
-Um ping baixo indica que o servidor respondeu a ICMP. O download ainda depende de uma conexão HTTPS, do certificado e de um arquivo válido. A versão 1.12.0 podia exibir “Sem dados válidos no download” quando várias falhas diferentes resultavam em zero bytes. Agora o diagnóstico distingue, por exemplo, resposta vazia, recusa HTTP, erro de certificado, tempo esgotado e página de login. Um servidor pode aceitar as amostras pequenas e falhar em uma transferência maior. Uma medição incompleta fica fora do histórico.
+A verificação usa a porta anunciada pelo serviço, com HTTPS e validação do certificado. A suíte verifica até seis candidatos em grupos de até três. Primeiro lê 1 KiB de cada candidato do grupo. Depois tenta confirmar um envio de 32 KiB, começando pela resposta mais rápida. As amostras ficam fora da medição e do histórico. Os bytes recebidos pela rede podem exceder a parte lida.
+
+Se nenhum candidato confirmar as duas amostras, a suíte tenta o serviço de medição da Cloudflare em TCP 443. Os resultados dessa rota ficam em uma série separada. A suíte mede um único destino por rodada. Se a transferência completa falhar, preserva o último resultado válido. Com proxy HTTPS configurado, a suíte usa o método clássico pela rota do sistema, sem as sondagens diretas.
+
+Em **Diagnóstico**, confira a cidade estimada, o número de servidores locais, a porta e as falhas observadas, quando disponíveis. Uma recusa de certificado indica que a identidade do servidor não pôde ser validada. Uma falha isolada não identifica bloqueio no roteador ou na operadora. A suíte não altera portas, regras de firewall nem certificados.
+
+### Como repetir o teste no mesmo servidor
+
+1. Clique em **Personalizar** e use **Fixar ID** para selecionar o servidor da última medição válida, quando disponível. Outra opção é **Comparar → Usar este servidor**. O botão seleciona o ID sem iniciar o teste.
+2. Se preferir, use **Buscar servidores** e digite a cidade, o provedor ou o ID completo. Confira a empresa e a cidade. **Verificar HTTPS** faz apenas as duas verificações curtas em conexões diretas.
+3. Clique em **Iniciar teste**. Um ID escolhido manualmente permanece fixo, mesmo em caso de falha. Clique em **Automático** para voltar à escolha em um clique.
+4. Em caso de falha, o identificador na linha de erro corresponde à tentativa atual. Os mostradores marcados com **Último teste válido** ou **Histórico** podem pertencer a outro servidor. **Copiar diagnóstico** omite o IP, a estimativa da cidade, as URLs e o conteúdo das respostas.
 
 ## Como comparar com o Speedtest.net
 
 1. Use o mesmo computador e a mesma interface. Pause sincronizações, downloads e outros testes. Mantenha a mesma configuração de VPN durante todas as rodadas.
-2. No [Speedtest.net](https://www.speedtest.net/pt), anote o provedor do servidor, a cidade e, se disponível, o ID. Na suíte, clique em **Buscar servidores**, digite a cidade, o provedor ou o ID e selecione uma sugestão. A busca manual reúne dois catálogos por ID quando disponíveis e aceita nomes sem acento. O ID do resultado no site identifica uma medição e não serve para selecionar o servidor.
+2. No [Speedtest.net](https://www.speedtest.net/pt), anote o provedor do servidor, a cidade e, se disponível, o ID. Na suíte, clique em **Personalizar → Buscar servidores**, digite a cidade, o provedor ou o ID e selecione uma sugestão. A busca aceita nomes sem acento. O ID do resultado no site identifica uma medição e não serve para selecionar o servidor.
 3. Alterne três testes em cada ferramenta, um por vez. Anote o horário, a interface, o servidor e os dois valores em Mbps. Para cada direção e ferramenta, ordene as três medidas e compare o valor central. Se os servidores forem diferentes, registre essa limitação.
 4. Se uma etapa falhar, confira o ID e a causa em **Diagnóstico**. Repita no mesmo ID para manter a comparação.
 
-O modo automático e a busca manual consultam os dois catálogos quando disponíveis. Para IDs duplicados, a suíte prefere um endereço já anunciado como HTTPS. A lista é filtrada pelo país estimado a partir do IP. Na seleção automática, o aplicativo compara até cinco servidores próximos usando a mediana de pelo menos duas respostas entre três tentativas. Os servidores sem respostas suficientes ficam por último, em ordem de distância. Com mais de um candidato e sem proxy, o modo automático confere uma amostra de download HTTPS em até três candidatos, parando no primeiro compatível. Só um servidor recebe o teste completo. Quando um candidato falha na verificação, a tela mostra o ID descartado e o ID usado. Abra **Diagnóstico** para conferir o motivo. O ID selecionado manualmente fica fixo até uma nova seleção ou o encerramento da sessão. Se houver proxy HTTPS configurado, a verificação curta fica indisponível e o modo clássico usa a rota do sistema. A localização da saída da operadora pode diferir da cidade do usuário.
+Em **Personalizar**, a busca combina os catálogos disponíveis e dá preferência a endereços anunciados como HTTPS para o mesmo ID. A seleção manual usa o país estimado por IP quando disponível. A série da Cloudflare mede outra rota e não serve para comparação direta com um servidor do Speedtest.net.
 
 ### Métodos de medição
 
-Use o seletor ao lado de **Comparar** ou abra **Ajustes**. A escolha vale para a próxima medição. O texto acima dos mostradores identifica o método usado no resultado exibido.
+Em **Personalizar**, use o seletor ao lado de **Comparar** ou abra **Ajustes**. A escolha vale para a próxima medição. O texto acima dos mostradores identifica o método usado no resultado exibido.
 
 Para investigar uma diferença de velocidade, mantenha o ID fixo. Faça uma medição em **Clássico** e, se a franquia permitir, outra em **Paralelo · 8**. Em **Detalhes** ou **Copiar medições**, confira o volume, a duração total da etapa e o pico de requisições simultâneas em relação ao limite. O pico conta requisições em andamento, inclusive as que aguardam uma resposta. No modo clássico, o tempo total inclui o preparo dos dados que o motor exclui da janela de cálculo da taxa. Uma rodada isolada serve para triagem. Repita a série separadamente em cada método para comparar medianas.
 
-- **Clássico** é o modo inicial. Se quiser comparar com a escolha automática do aplicativo, clique em **Fixar ID** depois de uma medição para usar esse servidor nas próximas rodadas.
+- **Clássico** usa o motor speedtest-cli. Se quiser comparar com a escolha automática do aplicativo, clique em **Fixar ID** depois de uma medição para usar esse servidor nas próximas rodadas.
 - **HTTPS paralelo** permite 1, 4 ou 8 conexões com o mesmo servidor. Comece com quatro conexões em uma rede sem franquia. A janela para iniciar requisições dura até oito segundos por etapa. Cada etapa tem limites de 256 pedidos e 1 GB de dados de teste, além do tráfego do protocolo. As requisições em andamento podem terminar após a janela. O teste completo pode consumir cerca de 2 GB. Com proxy HTTPS configurado, use o clássico.
-- O novo motor mantém conexões HTTPS, ajusta a carga de cada requisição e usa blocos de upload de 128 KB a 4 MB. Calcula a taxa em Mbps com o total de bytes das transferências completas multiplicado por oito, dividido pelo tempo real da fase e por um milhão. O tempo inclui o encerramento das transferências. Uma falha invalida a etapa. Servidores que não devolvem confirmação compatível podem exigir o modo clássico.
+- O motor paralelo mantém conexões HTTPS, ajusta a carga de cada requisição e usa blocos de upload de 128 KB a 4 MB. Calcula a taxa em Mbps com o total de bytes das transferências completas multiplicado por oito, dividido pelo tempo real da fase e por um milhão. O tempo inclui o encerramento das transferências. Uma falha invalida a etapa. Servidores que não devolvem confirmação compatível podem exigir o modo clássico.
 - Faça cada série sem trocar de interface, servidor, método ou número de conexões. A suíte separa as séries. Um teste executado no site e outro no aplicativo podem ter rotas e protocolos diferentes.
 
 O modo clássico usa o [speedtest-cli 2.1.3](https://github.com/sivel/speedtest-cli#inconsistency). Os servidores disponíveis, o protocolo e o paralelismo podem diferir do teste no navegador. Nesse modo, a suíte segue o limite do motor, com no máximo 16 conexões por fase. O jitter exibido é a média das diferenças absolutas entre respostas ICMP consecutivas. O sinal “—” indica ausência de amostras suficientes. Não aplique fatores de correção para igualar medições.
@@ -202,7 +210,7 @@ Para compilar em Linux com Python 3.11 e ambiente virtual ativo, use `python -m 
 - O histórico, os logs e as preferências ficam no perfil do usuário, em `NetworkDiagnosticSuite` dentro do diretório de dados do sistema. No Windows, normalmente fica em `%LOCALAPPDATA%\NetworkDiagnosticSuite`. A pasta de relatórios pode ser alterada nas configurações.
 - O histórico de velocidade armazena data, servidor, métricas, método, volumes, duração e versão. A tabela adicional de latência preserva as medições da versão anterior. IP, coordenadas e provedor do usuário ficam fora do banco. Os arquivos locais não têm criptografia própria.
 - O IP público começa oculto. Por padrão, o aplicativo consulta o ipify a cada 30 segundos e ao trocar de rede. Para impedir essas consultas, desmarque **Consultar o IP público no serviço ipify** e salve.
-- A busca de servidores e a seleção automática consultam serviços de localização aproximada por IP (ipinfo.io ou ipwho.is) e o catálogo. O uso de um ID já selecionado dispensa nova consulta de localização. Os serviços acessados e os servidores de medição recebem o IP da conexão mesmo com o rodapé oculto.
+- A busca e a seleção automática consultam serviços de localização por IP (ipinfo.io ou ipwho.is) e os catálogos do Speedtest. Uma busca complementar pode enviar a cidade estimada ao Speedtest. Se os servidores regionais forem incompatíveis, a alternativa automática usa speed.cloudflare.com. O uso de um ID já selecionado dispensa nova consulta de localização. Os serviços acessados e os servidores de medição recebem o IP da conexão mesmo com o rodapé oculto.
 - **Sobre → Verificar atualizações** consulta a versão estável do repositório público. A suíte aceita o executável de Windows x64 ou o arquivo compactado de Linux x86-64 conforme o sistema. Se faltar o pacote esperado, a tela avisa. Versões de homologação ficam fora da consulta.
 - O download usa HTTPS e confere a origem, o nome, o tamanho e o SHA-256 do arquivo. O hash vem do próprio GitHub e não autentica o autor por uma assinatura independente. **Cancelar** interrompe o download e remove o arquivo parcial. Ao concluir, a tela mostra o caminho em Downloads. Feche a versão em uso antes de abrir o novo executável ou de iniciar o programa extraído no Linux. A instalação é manual.
 
@@ -232,7 +240,7 @@ pyinstaller --noconfirm --onefile --windowed --icon="assets/icons/app_icon.png" 
 
 ### Publicação de uma versão estável
 
-A janela, a abertura e a tela Sobre usam `APP_VERSION` em `constants.py`. O recurso de versão do Windows vem de `version.txt`. O comando `python -I scripts/release.py v1.13.1` confere os dois arquivos localmente. Ao acrescentar `--packages pasta`, informe uma pasta que contenha os dois pacotes e ainda não tenha um arquivo `SHA256SUMS`. A verificação gera esse arquivo sem enviar nada ao GitHub.
+A janela, a abertura e a tela Sobre usam `APP_VERSION` em `constants.py`. O recurso de versão do Windows vem de `version.txt`. O comando `python -I scripts/release.py v1.13.2` confere os dois arquivos localmente. Ao acrescentar `--packages pasta`, informe uma pasta que contenha os dois pacotes e ainda não tenha um arquivo `SHA256SUMS`. A verificação gera esse arquivo sem enviar nada ao GitHub.
 
 O fluxo de publicação exige uma tag estável no formato `vX.Y.Z` que corresponda à versão do código. Os testes e a compilação rodam nos mesmos fluxos da homologação. Só o passo final recebe `PUBLIC_REPO_TOKEN`. O script recusa uma versão igual ou inferior à última estável e cria um rascunho no repositório público com os dois pacotes e `SHA256SUMS`. A publicação depende da conferência do tamanho e do SHA-256 de cada arquivo enviado. Se uma conferência falhar, revise o rascunho antes de tentar novamente.
 

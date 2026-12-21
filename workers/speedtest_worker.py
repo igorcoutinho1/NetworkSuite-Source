@@ -1,10 +1,12 @@
 from datetime import datetime
+from math import isfinite
 from statistics import median
 from threading import Event
 
 import speedtest
 from PySide6.QtCore import QThread, Signal
 
+from workers.speedtest_engine.automatic import choose, port
 from workers.speedtest_engine.constants import APP_VERSION, PING_PACKETS
 from workers.speedtest_engine.diagnostics import Attempt, describe
 from workers.speedtest_engine.download_upload_service import (
@@ -25,7 +27,7 @@ from workers.speedtest_engine.location_service import LocationService
 from workers.speedtest_engine.models import HistoryItem
 from workers.speedtest_engine.parallel import ParallelHTTPS, check_upload
 from workers.speedtest_engine.ping_service import PingService
-from workers.speedtest_engine.server_selector import ServerSelector
+from workers.speedtest_engine.server_selector import ServerSelector, city_key
 
 
 def metric(value, unit="ms", precision=1):
@@ -49,6 +51,10 @@ class SpeedtestWorker(QThread):
         super().__init__()
         self.selected = selected
         self.check_only = False
+        self.automatic = False
+        self.recent_id = ""
+        self.via_proxy = False
+        self.region_note = ""
         self.candidates = []
         self.observations = []
         self.phase = "Localização"
@@ -76,10 +82,41 @@ class SpeedtestWorker(QThread):
         if self.selected:
             return self.selected
         self.stage(15, "Buscando servidores próximos…")
-        # A seleção automática deve enxergar os mesmos IDs da busca manual.
-        servers = self.server_selector.fetch_servers(location, self._check_cancel, expanded=True)
-        candidates = self.server_selector.get_best_servers(
-            servers, location, len(servers) if self.discovery else 5
+        if self.discovery or self.automatic:
+            servers = self.server_selector.combined(
+                location, self._check_cancel, discovery=self.discovery
+            )
+            if self._check_cancel():
+                raise InterruptedError
+            if location and location.city:
+                city = city_key(location.city)
+                count = sum(city_key(s.name) == city for s in servers)
+                description = "1 servidor" if count == 1 else f"{count} servidores"
+                self.region_note = (
+                    f"Cidade estimada por IP · {location.city[:70]} · {description} no catálogo local"
+                )
+            else:
+                self.region_note = "Cidade indisponível. A seleção usa a lista regional do serviço."
+            if self.automatic and not self.discovery:
+                self.via_proxy = not direct_connection()
+                if not self.via_proxy:
+                    self.streams = 8
+                    self.phase = "Seleção automática"
+                    self.target = choose(
+                        servers,
+                        location,
+                        self.recent_id,
+                        self._check_cancel,
+                        self.stage,
+                        self.observations,
+                    )
+                    return self.target
+                # O modo clássico usa o proxy configurado no sistema.
+                self.streams = 0
+        else:
+            servers = self.server_selector.fetch_servers(location, self._check_cancel, expanded=True)
+        candidates = (
+            servers if self.discovery else self.server_selector.get_best_servers(servers, location, 5)
         )
         if not candidates:
             raise InvalidTransfer("Nenhum servidor na região estimada.")
@@ -114,6 +151,8 @@ class SpeedtestWorker(QThread):
 
     def _validate_target(self, preferred):
         self.target = preferred
+        if self.automatic and not self.selected:
+            return preferred
         if not self.check_only and (self.selected or len(self.candidates) < 2):
             return preferred
         self.phase = "Amostra de download"
@@ -135,7 +174,13 @@ class SpeedtestWorker(QThread):
                 if i == len(choices) - 1:
                     raise InvalidTransfer(describe(exc)) from exc
                 self.observations.append(
-                    Attempt(candidate.server_id, self.phase, self._mode(), describe(exc))
+                    Attempt(
+                        candidate.server_id,
+                        self.phase,
+                        self._mode(),
+                        describe(exc),
+                        port=port(candidate),
+                    )
                 )
                 continue
             return candidate
@@ -159,6 +204,9 @@ class SpeedtestWorker(QThread):
             record.get("failures", 0),
             record.get("bytes", 0),
             record.get("seconds", 0),
+            port=port(self.target)
+            if self.phase in ("Download", "Upload", "Amostra de download", "Amostra de upload")
+            else 0,
         )
         if self.phase == "Amostra de download" and self.target is not None:
             self.selected_server.emit(self.target)
@@ -179,7 +227,12 @@ class SpeedtestWorker(QThread):
         try:
             if not self.selected:
                 self.stage(5, "Identificando a região aproximada…")
-                location = self.location_service.get_location()
+                try:
+                    location = self.location_service.get_location()
+                except ConnectionError:
+                    if not (self.automatic or self.discovery):
+                        raise
+                    location = None
             else:
                 location = None
             self.phase = "Catálogo"
@@ -190,9 +243,24 @@ class SpeedtestWorker(QThread):
             if self._check_cancel():
                 return
             self.selected_server.emit(target)
+            if self.check_only and self.automatic and not self.selected:
+                if self.via_proxy:
+                    raise InvalidTransfer(
+                        "Há um proxy configurado. Use o teste clássico pela rota do sistema."
+                    )
+                self.diagnostics.emit(tuple(self.observations))
+                self.checked.emit(target)
+                return
             if self.check_only:
                 self.observations.append(
-                    Attempt(target.server_id, self.phase, self._mode(), "1 KiB recebido", success=True)
+                    Attempt(
+                        target.server_id,
+                        self.phase,
+                        self._mode(),
+                        "1 KiB recebido",
+                        success=True,
+                        port=port(target),
+                    )
                 )
                 self.phase = "Amostra de upload"
                 self.stage(65, f"Verificando upload HTTPS   ·   ID {target.server_id}   ·   32 KiB")
@@ -201,7 +269,12 @@ class SpeedtestWorker(QThread):
                     return
                 self.observations.append(
                     Attempt(
-                        target.server_id, self.phase, self._mode(), "32 KiB confirmados", success=True
+                        target.server_id,
+                        self.phase,
+                        self._mode(),
+                        "32 KiB confirmados",
+                        success=True,
+                        port=port(target),
                     )
                 )
                 self.diagnostics.emit(tuple(self.observations))
@@ -262,7 +335,14 @@ class SpeedtestWorker(QThread):
                     saved = HistoryService().save_result(item)
                 except OSError:
                     saved = False
-            details = []
+            route = "Via proxy do sistema" if self.via_proxy else "HTTPS"
+            details = [f"{route} · TCP {port(target)}"]
+            if self.automatic and not self.selected:
+                details.append(
+                    "Seleção regional automática"
+                    if target.server_id != "CF"
+                    else "Rede alternativa da Cloudflare · TCP 443"
+                )
             for phase, record in self.transfer_service.records.items():
                 amount = metric(record["bytes"] / 1e6, "MB", 1)
                 duration = metric(record["seconds"], "s", 2)
@@ -273,16 +353,27 @@ class SpeedtestWorker(QThread):
                     f"{phase.capitalize()}   {amount} · {duration} no total · {record['attempts']} requisições{concurrency}"
                 )
             self.stage(100, "Teste concluído")
-            skipped = tuple(a.server_id for a in self.observations if not a.success)
+            skipped = tuple(a.server_id for a in self.observations if a.server_id and not a.success)
             if self.observations:
                 self.observations.append(
-                    Attempt(target.server_id, "Resultado", method, "Teste concluído", success=True)
+                    Attempt(
+                        target.server_id,
+                        "Resultado",
+                        method,
+                        "Teste concluído",
+                        success=True,
+                        port=port(target),
+                    )
                 )
                 self.diagnostics.emit(tuple(self.observations))
             self.result.emit(
                 dict(
                     details="\n".join(details),
                     skipped_ids=skipped,
+                    port=port(target),
+                    automatic=self.automatic,
+                    region_note=self.region_note,
+                    via_proxy=self.via_proxy,
                     transport=method,
                     download_bytes=item.download_bytes,
                     upload_bytes=item.upload_bytes,
@@ -316,7 +407,9 @@ class SpeedtestWorker(QThread):
                     download=metric(down, "Mbps", 2),
                     upload=metric(up, "Mbps", 2),
                     isp=location.isp if location else "Não consultado",
-                    distance=metric(target.distance, "km", 1),
+                    distance=metric(target.distance, "km", 1)
+                    if isfinite(target.distance)
+                    else "Indisponível",
                     saved=saved,
                 )
             )

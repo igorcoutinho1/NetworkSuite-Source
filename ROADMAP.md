@@ -1,4 +1,4 @@
-# Homologação da versão 1.13.1
+# Homologação da versão 1.13.2
 
 ## Validação reproduzível
 
@@ -9,7 +9,11 @@
 
 ## Compatibilidade dos servidores
 
-- [ ] Conferir se a seleção automática mostra os IDs descartados e o ID final. Comparar o aviso com o registro em **Diagnóstico**.
+- [ ] Reabrir o perfil da 1.13.1. Conferir se o histórico e o método manual foram preservados e se **Iniciar teste** funciona sem escolher servidor ou protocolo.
+- [ ] Conferir em **Diagnóstico** a cidade estimada, a quantidade de servidores locais, as portas dos candidatos recusados e o destino usado. Repetir com a primeira lista sem a cidade e com o serviço de localização indisponível.
+- [ ] Simular certificado com nome incorreto, recusa de conexão, resposta incompleta e envio rejeitado. Conferir a troca automática de candidato e a alternativa da Cloudflare em TCP 443. Verificar que o modo manual mantém o ID escolhido.
+- [ ] Conferir que só uma medição válida entra no histórico e que as amostras ficam fora dos Mbps. Verificar a separação da série da Cloudflare.
+- [ ] Em campo, alternar três medições da suíte e do site na mesma rede e conferir servidores, métodos e medianas. Registrar diferenças de rota.
 - [ ] Escolher uma medição anterior em **Comparar → Usar este servidor**. Verificar o ID, a cidade e o provedor antes de medir. Confirmar que a seleção por si só não inicia um teste.
 - [ ] No mesmo servidor, alternar entre Clássico e Paralelo. Conferir os volumes e o pico de requisições em **Detalhes** e na cópia das medições. Confirmar a separação das séries e a persistência do método após reabrir.
 

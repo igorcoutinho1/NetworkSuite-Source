@@ -120,7 +120,7 @@ def recent_speed(path=DB_FILE):
             if extra[3] is not None:
                 report = LatencyReport(*(Latency(int(extra[i + 3]), extra[i]) for i in range(3)))
             match = re.search(r" · ID ([0-9]{1,10})$", server)
-            if not re.fullmatch(r"[0-9]{1,10}", str(server_id)):
+            if server_id != "CF" and not re.fullmatch(r"[0-9]{1,10}", str(server_id)):
                 server_id = match[1] if match else "—"
             method = method if isinstance(method, str) and method else "Modo não registrado"
             data = dict(
