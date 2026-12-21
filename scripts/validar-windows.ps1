@@ -1,6 +1,9 @@
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path -Parent $PSScriptRoot)
 try {
+    Write-Host "Dependências"
+    python -m pip check
+    if ($LASTEXITCODE -ne 0) { throw "Dependências incompatíveis" }
     Write-Host "Verificações offline"
     $previousTrace = $env:SUITE_QA_TRACE
     try {

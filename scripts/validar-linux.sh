@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export QT_QPA_PLATFORM=offscreen
+python -m pip check
 python tests/verificar_suite.py .
 python -m unittest discover -s tests -p 'test_*.py'
 pyinstaller --clean --noconfirm --onefile --windowed --add-data "assets:assets" --name NetworkDiagnosticSuite main.py

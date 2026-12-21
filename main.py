@@ -29,6 +29,8 @@ for fd, name in enumerate(("stdin", "stdout", "stderr")):
     if getattr(sys, name, None) is None:
         setattr(sys, name, DummyStream(fd))
 
+import sqlite3
+
 from PySide6.QtCore import QSize, Qt, QThread, QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
@@ -36,6 +38,7 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QMainWindow,
+    QMessageBox,
     QPushButton,
     QStackedWidget,
     QTableWidget,
@@ -45,8 +48,9 @@ from PySide6.QtWidgets import (
 )
 
 from config import ConfigManager
-from constants import APP_NAME, APP_VERSION, ASSETS_DIR
+from constants import APP_NAME, APP_VERSION, ASSETS_DIR, DATA_DIR
 from ui.about_window import AboutWindow
+from ui.backup import finish_restore
 from ui.check_history import ChecksWindow
 from ui.connectivity_window import ConnectivityWindow
 from ui.dashboard import DashboardWindow
@@ -65,6 +69,8 @@ from ui.wifi_window import WifiWindow
 from utils.logger import setup_logger
 from utils.theme import apply_theme, icon, label, mono, prepare_table, tone
 from workers.ip_worker import NetworkStatusWorker, TrafficWorker
+from workers.profile_backup import BackupError
+from workers.profile_restore import profile_session
 
 PAGES = [
     ("dashboard", "Visão geral", DashboardWindow),
@@ -94,6 +100,7 @@ class MainWindow(QMainWindow):
         self.resize(1280, 760)
         self.setMinimumSize(1024, 600)
         self._closing = False
+        self.restore_request = None
         self._kiosk = False
         self._compact = None
         self._manual_sidebar = None
@@ -167,6 +174,7 @@ class MainWindow(QMainWindow):
             for attr in ("btn_start", "btn_refresh", "btn_check_update", "btn_save"):
                 if hasattr(page, attr):
                     getattr(page, attr).setProperty("primary", True)
+        self.settings_view.backup.restore_requested.connect(self._restore_after_close)
         self.noc_view.bind(self.devices_view)
         self.noc_view.fullscreen.connect(self.toggle_noc)
         self.noc_view.inventory_requested.connect(self.btn_devices.click)
@@ -349,6 +357,11 @@ class MainWindow(QMainWindow):
             self.lbl_status.setText(text)
             tone(self.lbl_status, "good" if self._public_ip else "secondary")
 
+    def _restore_after_close(self, request):
+        self.restore_request = request
+        self.setEnabled(False)
+        QTimer.singleShot(0, self.close)
+
     def closeEvent(self, event):
         workers = [getattr(self, key, None) for key in ("net_worker", "traffic")]
         for index in range(self.stacked_widget.count()):
@@ -393,6 +406,23 @@ def main():
     logger = setup_logger("NetworkSuite", "main.log")
     apply_theme(app)
     app.setWindowIcon(QIcon(str(ASSETS_DIR / "icons" / "app_icon.png")))
+    if smoke:
+        return run_window(app, logger, smoke, loopback)
+    try:
+        with profile_session(DATA_DIR):
+            code = run_window(app, logger, smoke, loopback)
+    except (OSError, sqlite3.Error, BackupError) as exc:
+        detail = (
+            str(exc) if isinstance(exc, BackupError) else "Verifique o acesso à pasta de dados locais."
+        )
+        QMessageBox.warning(None, "Perfil indisponível", detail)
+        return 1
+    if not code and app.restore_request is not None:
+        return finish_restore(app.restore_request)
+    return code
+
+
+def run_window(app, logger, smoke, loopback):
     splash = SplashScreen()
     splash.show()
     app.processEvents()
@@ -412,6 +442,7 @@ def main():
         )
         if valid and loopback:
             # Teste do pacote com inventário temporário e tráfego só de loopback.
+            import secrets
             from pathlib import Path
             from tempfile import TemporaryDirectory
 
@@ -419,7 +450,21 @@ def main():
 
             from workers.device_history import Inventory
             from workers.noc import configure, snapshot
+            from workers.profile_backup import create_backup
+            from workers.profile_restore import backup_path, restore_profile
             from workers.services import Service
+
+            # Confere os componentes nativos da criptografia dentro do executável.
+            with TemporaryDirectory() as sandbox:
+                source = Path(sandbox) / "original"
+                destination = Path(sandbox) / "destino"
+                archive = backup_path(source)
+                secret = secrets.token_urlsafe(24)
+                (source / "settings.json").write_text('{"delay_ms":187}', encoding="utf-8")
+                result = create_backup(source, archive, secret)
+                restore_profile(destination, archive, secret, result.digest)
+                if '"delay_ms": 187' not in (destination / "settings.json").read_text(encoding="utf-8"):
+                    return 2
 
             temporary = TemporaryDirectory()
             inventory = Inventory(Path(temporary.name) / "test.sqlite")
@@ -473,7 +518,9 @@ def main():
             QTimer.singleShot(15000, trace.stop_tracert)
         else:
             QTimer.singleShot(100, lambda: app.exit(0 if valid else 1))
-    return app.exec()
+    code = app.exec()
+    app.restore_request = window.restore_request
+    return code
 
 
 if __name__ == "__main__":

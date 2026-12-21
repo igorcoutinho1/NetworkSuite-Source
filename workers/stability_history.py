@@ -157,6 +157,10 @@ class Archive:
             ).fetchone()
         if row is None:
             raise ValueError("Sessão indisponível")
+        return self.parse_row(row)
+
+    @staticmethod
+    def parse_row(row):
         events = tuple(Interval(*values) for values in json.loads(row[6]))
         s = Session(*row[:6], events, bool(row[7]))
         if not (

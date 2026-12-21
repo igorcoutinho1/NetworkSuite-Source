@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 
 from config import JOURNAL_DAYS, SPEED_DAYS, ConfigManager
 from constants import DATA_DIR
+from ui.backup import BackupPanel
 from utils.theme import label, tone
 
 
@@ -33,7 +34,7 @@ class SettingsWindow(QWidget):
         root.addWidget(label("Configurações", "title"))
         self.tabs = QTabWidget()
         self.tabs.setObjectName("preferences")
-        root.addWidget(self.tabs)
+        root.addWidget(self.tabs, 1)
         box = QFrame()
         self.tabs.addTab(box, "Geral")
         body = QVBoxLayout(box)
@@ -119,8 +120,19 @@ class SettingsWindow(QWidget):
         self.btn_save.clicked.connect(self._save_settings)
         row.addWidget(self.btn_save)
         root.addLayout(row)
-        root.addStretch()
+        self.backup = BackupPanel()
+        self.tabs.addTab(self.backup, "Backup local")
+        self.tabs.currentChanged.connect(self._change_tab)
         self._load_current_settings()
+
+    @property
+    def worker(self):
+        return self.backup.worker
+
+    def _change_tab(self, index):
+        editing = self.tabs.widget(index) is not self.backup
+        self.btn_save.setVisible(editing)
+        self.status.setVisible(editing)
 
     @staticmethod
     def _period(layout, title, choices):

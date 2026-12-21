@@ -1,10 +1,10 @@
 # Network Diagnostic Suite
 
-Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.13.2 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
+Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.14.0 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
 
 ## Antes de testar
 
-Se você usa um clone antigo, guarde uma cópia particular do histórico, das preferências e dos relatórios antes de trocar de branch. A versão 1.13.2 reutiliza o perfil das versões 1.9.0 a 1.13.1. Os arquivos de clones antigos que estão fora do perfil permanecem no local original. A alternativa mais simples é descompactar o código da versão de teste em uma pasta nova.
+Se você usa um clone antigo, guarde uma cópia particular do histórico, das preferências e dos relatórios antes de trocar de branch. A versão 1.14.0 reutiliza o perfil das versões 1.9.0 a 1.13.2. Os arquivos de clones antigos que estão fora do perfil permanecem no local original. A alternativa mais simples é descompactar o código da versão de teste em uma pasta nova.
 
 O executável pode ser aberto sem instalar Python. Para executar o código-fonte no PowerShell, use Python 3.11 e abra a pasta que contém `main.py`.
 
@@ -40,6 +40,18 @@ Em **Histórico → Pasta de dados**, abra o perfil local da suíte. No Windows,
 | `database/devices.sqlite` | Cadastros, serviços, resumos e interrupções. O painel lê séries por minuto de até sete dias. Uma rodada nova descarta os pontos de mais de oito dias. |
 
 O diário guarda o resumo e até as últimas 50 linhas por execução de Ping, Traceroute, MTR, Consulta DNS e Caminho TCP, com limite de 24 mil caracteres. Esses resultados podem conter endereços IP, nomes internos e respostas DNS. Wi-Fi guarda o sinal e características do rádio sem SSID, MAC ou IP. Portas TCP guarda o total e o estado da operação. As rodadas de Conectividade omitem gateway, interface e endereço local.
+
+### Backup local com senha
+
+1. Salve as preferências desejadas. Em **Configurações → Backup local**, escolha **Criar backup**. O local sugerido é a subpasta `backups` do perfil. A suíte usa outro nome a cada cópia e recusa gravar sobre um arquivo existente.
+2. Digite e confirme uma senha de 12 a 256 caracteres. Guarde a senha separadamente. Não existe recuperação de senha. Aguarde **Backup verificado**. A suíte lê o arquivo gravado e reconstrói as tabelas em memória para conferir o conteúdo.
+3. Para conferir uma cópia sem alterar o perfil, escolha **Verificar ou restaurar**, abra o arquivo `.ndsbak` e informe a senha. Confira a versão de origem, data, quantidades e preferência do IP público. Clique em **Fechar** para sair sem aplicar.
+4. Para restaurar, feche as outras instâncias, inclusive versões anteriores. Escolha **Restaurar e fechar** e confirme a substituição. A suíte encerra as tarefas em andamento, confere novamente o arquivo e cria uma cópia verificada do perfil atual em `backups/Antes-de-restaurar-*.ndsbak`. Essa cópia usa a mesma senha do backup escolhido. Se ela falhar, a troca é cancelada.
+5. Reabra a suíte. A restauração substitui as preferências e os quatro bancos do perfil. Os prazos de retenção restaurados voltam a valer. Para desfazer, restaure a cópia anterior pelo mesmo caminho.
+
+O backup contém os registros já gravados de verificações, velocidade, estabilidade, equipamentos e painel NOC. Cada banco é lido em sua própria transação. Encerre as coletas antes de criar a cópia se precisar incluir a última rodada. A pasta de exportação do computador de destino é preservada. Relatórios, logs e outras cópias não entram no arquivo. Os backups ficam fora da limpeza dos históricos e podem guardar dados de rede antigos. Mantenha uma cópia também em outra unidade sob seu controle.
+
+O formato NDSB 1 usa AES-256-GCM e Argon2id com 64 MiB, três passagens, quatro vias e salt aleatório de 16 bytes. O limite é 128 MiB de dados serializados e 4 MiB por registro. A proteção se aplica ao arquivo de backup. O perfil em uso e os arquivos temporários da restauração no diretório do usuário são locais e não recebem essa criptografia. A suíte reconstrói os bancos com seu próprio esquema. Se o processo parar no meio da troca, abra a mesma versão novamente para recuperar o perfil antes de iniciar a coleta.
 
 ### Como controlar o histórico
 
@@ -203,6 +215,8 @@ sha256sum -c SHA256SUMS
 
 A soma incluída serve para conferir a extração. Para verificar a procedência, baixe o pacote diretamente da execução do GitHub Actions deste repositório. Ping, Traceroute e MTR usam utilitários do sistema. No Ubuntu e Debian, os pacotes correspondentes são `iputils-ping` e `traceroute`. No Fedora, use `iputils` e `traceroute`. Para identificar a rota, prefira instalar `iproute2` no Ubuntu e Debian ou `iproute` no Fedora. Sem o comando `ip`, a suíte tenta localizar uma rota padrão da interface ativa em `/proc/net/route`. O painel de Wi-Fi lê o estado atual com `nmcli` sem solicitar nova varredura e requer o serviço NetworkManager ativo.
 
+A versão 1.14.0 fixa as dependências diretas em `requirements.txt` e as principais ferramentas de empacotamento em `constraints.txt`. Os dois scripts conferem a compatibilidade das dependências com `pip check`. O teste `--verificar-loopback` exercita a criação e a restauração de um perfil temporário dentro do executável.
+
 Para compilar em Linux com Python 3.11 e ambiente virtual ativo, use `python -m pip install -r requirements.txt pyinstaller` e depois `bash scripts/validar-linux.sh`.
 
 ## Privacidade e atualizações
@@ -228,7 +242,7 @@ Para testar o pacote no Windows, ative o ambiente virtual e execute o script de 
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
-python -m pip install pyinstaller Pillow
+python -m pip install -c constraints.txt pyinstaller Pillow
 .\scripts\validar-windows.ps1
 ```
 
@@ -240,7 +254,7 @@ pyinstaller --noconfirm --onefile --windowed --icon="assets/icons/app_icon.png" 
 
 ### Publicação de uma versão estável
 
-A janela, a abertura e a tela Sobre usam `APP_VERSION` em `constants.py`. O recurso de versão do Windows vem de `version.txt`. O comando `python -I scripts/release.py v1.13.2` confere os dois arquivos localmente. Ao acrescentar `--packages pasta`, informe uma pasta que contenha os dois pacotes e ainda não tenha um arquivo `SHA256SUMS`. A verificação gera esse arquivo sem enviar nada ao GitHub.
+A janela, a abertura e a tela Sobre usam `APP_VERSION` em `constants.py`. O recurso de versão do Windows vem de `version.txt`. O comando `python -I scripts/release.py v1.14.0` confere os dois arquivos localmente. Ao acrescentar `--packages pasta`, informe uma pasta que contenha os dois pacotes e ainda não tenha um arquivo `SHA256SUMS`. A verificação gera esse arquivo sem enviar nada ao GitHub.
 
 O fluxo de publicação exige uma tag estável no formato `vX.Y.Z` que corresponda à versão do código. Os testes e a compilação rodam nos mesmos fluxos da homologação. Só o passo final recebe `PUBLIC_REPO_TOKEN`. O script recusa uma versão igual ou inferior à última estável e cria um rascunho no repositório público com os dois pacotes e `SHA256SUMS`. A publicação depende da conferência do tamanho e do SHA-256 de cada arquivo enviado. Se uma conferência falhar, revise o rascunho antes de tentar novamente.
 

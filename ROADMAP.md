@@ -1,4 +1,4 @@
-# Homologação da versão 1.13.2
+# Homologação da versão 1.14.0
 
 ## Validação reproduzível
 
@@ -7,9 +7,19 @@
 - A simulação usa dados conhecidos para verificar cálculos e falhas. A velocidade da conexão e a disponibilidade externa dos servidores exigem medições em campo.
 - Os fluxos de homologação em branches `fase-*` compilam e abrem o pacote no Windows e no Linux. A verificação de loopback usa Equipamentos, Ping e Traceroute com 127.0.0.1. A matriz Linux verifica o mesmo arquivo em contêineres do Ubuntu 24.04, Debian 13 e Fedora 43.
 
+## Fase 11 · Segurança e recuperação do perfil
+
+- [ ] Criar um backup com perfis de teste na versão 1.14.0 para Windows e Linux. Verificar a abertura entre os sistemas, a data, os totais e o estado do IP público. Usar apenas dados de laboratório.
+- [ ] Conferir a recusa de senha incorreta e arquivo alterado. Fechar a prévia e recusar a confirmação para verificar que os registros foram mantidos.
+- [ ] Restaurar em um perfil de homologação. Conferir a pasta de relatórios da máquina de destino, os serviços, as séries e o histórico de velocidade. Restaurar a cópia anterior para desfazer.
+- [ ] Abrir a suíte em duas janelas da versão atual. Conferir que a suíte impede a restauração enquanto a outra instância permanece aberta.
+- [ ] Ao atualizar pacotes, conferir as versões diretas, os avisos dos mantenedores e as dependências transitivas. O comando `pip check` verifica compatibilidade, sem auditar vulnerabilidades.
+
 ## Compatibilidade dos servidores
 
-- [ ] Reabrir o perfil da 1.13.1. Conferir se o histórico e o método manual foram preservados e se **Iniciar teste** funciona sem escolher servidor ou protocolo.
+A seleção automática da 1.13.2 foi aprovada em campo. A 1.14.0 mantém esse fluxo por padrão. Os itens abaixo são verificações de regressão.
+
+- [ ] Reabrir o perfil da 1.13.2. Conferir se o histórico e o método manual foram preservados e se **Iniciar teste** funciona sem escolher servidor ou protocolo.
 - [ ] Conferir em **Diagnóstico** a cidade estimada, a quantidade de servidores locais, as portas dos candidatos recusados e o destino usado. Repetir com a primeira lista sem a cidade e com o serviço de localização indisponível.
 - [ ] Simular certificado com nome incorreto, recusa de conexão, resposta incompleta e envio rejeitado. Conferir a troca automática de candidato e a alternativa da Cloudflare em TCP 443. Verificar que o modo manual mantém o ID escolhido.
 - [ ] Conferir que só uma medição válida entra no histórico e que as amostras ficam fora dos Mbps. Verificar a separação da série da Cloudflare.
@@ -27,7 +37,7 @@
 - [ ] Abrir o aplicativo em uma pasta nova, conferir o ícone, a versão, o redimensionamento e o acesso a cada tela em 100% e 125% de escala.
 - [ ] Alternar entre cabo e Wi-Fi, validar o nome da interface e a reinicialização dos gráficos e das séries. Desabilitar o IP público e reabrir o aplicativo.
 - [ ] Consultar Ping, Traceroute, DNS, MTR e Wi-Fi em ambiente autorizado. Conferir as permissões de localização no Windows e o NetworkManager no Linux. Testar Caminho TCP apenas no Windows.
-- [ ] Abrir uma cópia do perfil da versão 1.13.0 e conferir os cadastros, as preferências e a última velocidade salva. Verificar se a mediana começa vazia.
+- [ ] Abrir uma cópia do perfil da versão 1.13.2 e conferir os cadastros, as preferências e a última velocidade salva. Verificar se a mediana começa vazia.
 - [ ] Definir a Área de Trabalho para relatórios, fechar e reabrir. Conferir o destino do PDF, TXT e CSV. Verificar que as preferências e os bancos continuam na pasta do perfil.
 - [ ] Consultar o Histórico e filtrar por ferramenta. Testar desativação do diário, reabertura e limpeza em um perfil de teste.
 - [ ] Verificar a meta de SLA com e sem amostras, os três períodos e a seleção de um equipamento. Alternar tela cheia com F11 e sair com Esc. Reabrir no painel sem disparar coletas.
@@ -52,6 +62,6 @@
 
 ## Próximas entregas
 
-1. Avaliar a compatibilidade e a variação do motor paralelo em medições de campo antes de alterar o método padrão.
-2. Avaliar assinatura independente dos pacotes, revisão das dependências e backup local criptografado.
-3. Avaliar orientações assistidas após a estabilização e limitar as recomendações ao sistema operacional detectado.
+1. Validar o transporte do backup entre instalações reais de Windows e Linux. Acompanhar o tamanho dos bancos e a duração da restauração.
+2. Para a assinatura independente das atualizações, definir quem controla a chave de publicação e como substituir ou revogar a chave pública antes de ativar a exigência no atualizador. O manifesto deverá vincular versão, plataforma, nome, tamanho e hash de cada pacote. A verificação de SHA-256 atual continua ativa. A versão 1.14.0 não introduz uma chave de assinatura.
+3. Avaliar orientações assistidas específicas do sistema operacional após a estabilização.
