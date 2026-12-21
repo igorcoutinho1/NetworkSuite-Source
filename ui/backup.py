@@ -68,7 +68,8 @@ def describe(preview):
         f"{date}   ·   Versão {preview.version}\n"
         f"Verificações   {counts['checks']}      Medições de velocidade   {counts['speedtest_history']}\n"
         f"Equipamentos   {counts['devices']}      Serviços   {counts['services']}      "
-        f"Sessões de estabilidade   {counts['sessions']}"
+        f"Sessões de estabilidade   {counts['sessions']}\n"
+        f"Incidentes do painel NOC   {counts['incidents'] + counts['noc_events']}"
     )
 
 

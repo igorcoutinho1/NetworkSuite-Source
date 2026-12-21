@@ -20,6 +20,7 @@ from workers import profile_backup as backup
 from workers import profile_restore as restore
 from workers.check_history import Entry, Journal, recent_speed
 from workers.device_history import Inventory, Sample, Tracker
+from workers.incidents import Rules, Watch
 from workers.profile_backup import BackupError, create_backup, read_backup
 from workers.profile_restore import backup_path, profile_session, restore_profile
 from workers.services import Health, Service
@@ -65,9 +66,12 @@ class ProfileTests(unittest.TestCase):
         noc.configure(inv, device, Service("HTTPS", 443))
         channel = noc.services(inv)[device.key][0]
         track = Tracker(device)
+        watch = Watch(Rules(), Service("HTTPS", 443))
         for i, state in enumerate(("miss", "miss", "miss", "ok")):
             track.add(Sample(state, 3 if state == "ok" else None, i * 10, now + i * 10))
-            track.service_result = (channel, Health(True, "OK", 3))
+            health = Health(i == 3, "Teste")
+            track.service_result = (channel, health)
+            track.changes = watch.observe(track.previous, health, 20)
             inv.checkpoint([track])
         Journal(db / "checks.sqlite").query(Entry(now, "Ping", "Resumo", "Verificação privada"))
         phase = Latency(5, 3)

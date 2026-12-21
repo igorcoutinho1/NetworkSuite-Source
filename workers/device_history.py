@@ -107,13 +107,16 @@ class Reading:
     stats: Stats
     misses: int
     signal: str = ""
+    alerts: tuple = ()
 
 
 class Tracker:
     """Confirma uma sequência desde a primeira perda. Pausas não rendem tempo observado."""
 
-    def __init__(self, device):
+    def __init__(self, device, threshold=THRESHOLD):
         self.device = device
+        self.threshold = threshold
+        self.changes = ()
         self.key = uuid4().hex
         self.stats = Stats()
         self.first = None
@@ -153,18 +156,18 @@ class Tracker:
             if not self.misses:
                 self.failure_start = sample.wall
             self.misses += 1
-            if self.misses == THRESHOLD:
+            if self.misses == self.threshold:
                 outages += 1
                 signal = "down"
                 observed += self.pending
                 downtime += self.pending
-            elif self.misses > THRESHOLD:
+            elif self.misses > self.threshold:
                 observed += delta
                 downtime += delta
-            if self.misses >= THRESHOLD:
+            if self.misses >= self.threshold:
                 self.event = Incident(self.failure_start, sample.wall, self.pending, "open")
         else:
-            if self.misses >= THRESHOLD:  # Só uma resposta em coleta contínua encerra o incidente.
+            if self.misses >= self.threshold:  # Só uma resposta em coleta contínua encerra o incidente.
                 observed += delta
                 downtime += delta
                 signal = "up"

@@ -1,4 +1,4 @@
-"""NDSB 1. Cópia autenticada dos dados lógicos do perfil, sem arquivos nem SQL externos."""
+"""NDSB 2. Cópia autenticada dos dados lógicos do perfil, sem arquivos nem SQL externos."""
 
 import hashlib
 import io
@@ -16,14 +16,16 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
 
-from config import defaults, parse_settings
+from config import NOC_DEFAULTS, defaults, parse_settings
 from constants import APP_VERSION
 from workers.backup_schema import SCHEMAS
 from workers.device_history import MAX_DEVICES, Device
+from workers.incidents import validate_event
 from workers.services import Service
 from workers.stability_history import Archive
 
-MAGIC = b"NDSB\x01"
+LEGACY = b"NDSB\x01"
+MAGIC = b"NDSB\x02"
 HEADER = len(MAGIC) + 16 + 12
 MAX_DATA = 128 * 1024 * 1024
 MAX_RECORD = 4 * 1024 * 1024
@@ -61,7 +63,7 @@ def _encrypt(data, password):
 
 
 def _decrypt(blob, password):
-    if not blob.startswith(MAGIC) or not HEADER + 16 < len(blob) <= MAX_DATA + HEADER + 16:
+    if not blob.startswith((MAGIC, LEGACY)) or not HEADER + 16 < len(blob) <= MAX_DATA + HEADER + 16:
         raise BackupError("Arquivo incompleto, grande demais ou de uma versão incompatível.")
     header = blob[:HEADER]
     try:
@@ -165,18 +167,24 @@ def _validate_row(table, columns, row, count):
         Device.create(row[1], row[2], row[0])
     elif table == "services":
         Service(*row[2:])
+    elif table == "noc_events":
+        validate_event(row)
     elif table == "sessions":
         if row[7] not in (0, 1):
             raise BackupError("Sessão de estabilidade inválida.")
         Archive.parse_row(row)
 
 
-def _unpack(data, digest, target=None, export_path=None):
+def _unpack(data, digest, target=None, export_path=None, *, legacy=False):
     """Reconstrói tabelas conhecidas. A prévia usa apenas bancos em memória."""
     records = _records(io.BytesIO(data))
     created, version, settings = next(records, (None, None, None))
     expected = defaults()
     del expected["export_path"]
+    if legacy and isinstance(settings, dict):
+        if NOC_DEFAULTS.keys() & settings.keys():
+            raise BackupError("Preferências incompatíveis com o formato antigo.")
+        settings = {**settings, **NOC_DEFAULTS}
     if (
         not isinstance(version, str)
         or not re.fullmatch(r"[0-9]{1,4}(\.[0-9]{1,4}){2}", version)
@@ -204,6 +212,9 @@ def _unpack(data, digest, target=None, export_path=None):
             db.execute("PRAGMA foreign_keys=ON")
             db.executescript(schema)
             for table, columns in _layout(db).items():
+                if legacy and table == "noc_events":
+                    counts[table] = 0
+                    continue
                 if current != table:
                     raise BackupError("Faltam dados ou há tabelas inesperadas no backup.")
                 statement = f'INSERT INTO "{table}" VALUES ({",".join("?" for _ in columns)})'
@@ -232,7 +243,7 @@ def read_backup(path, password, *, digest=None, target=None, export_path=None):
     actual = hashlib.sha256(blob).digest()
     if digest is not None and actual != digest:
         raise BackupError("O arquivo mudou depois da verificação. Abra a cópia novamente.")
-    return _unpack(_decrypt(blob, password), actual, target, export_path)
+    return _unpack(_decrypt(blob, password), actual, target, export_path, legacy=blob.startswith(LEGACY))
 
 
 def create_backup(root: Path, path: Path, password: str):

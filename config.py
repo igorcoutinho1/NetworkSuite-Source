@@ -10,6 +10,9 @@ JOURNAL_DAYS = (1, 7, 30, 90)
 SPEED_DAYS = (0, 7, 30, 90, 365)
 
 
+NOC_DEFAULTS = {"noc_losses": 3, "noc_latency_ms": 100, "noc_slow_samples": 3, "noc_failures": 3}
+
+
 def defaults():
     return {
         "refresh_interval": 30,
@@ -32,6 +35,7 @@ def defaults():
         "start_noc": False,
         "sla": 9990,
         "noc_hours": 1,
+        **NOC_DEFAULTS,
     }
 
 
@@ -67,6 +71,10 @@ def parse_settings(data):
         ("plan_down", 0, 100000),
         ("plan_up", 0, 100000),
         ("sla", 1, 10000),
+        ("noc_losses", 2, 10),
+        ("noc_latency_ms", 5, 5000),
+        ("noc_slow_samples", 2, 10),
+        ("noc_failures", 2, 10),
         ("delay_ms", 5, 2000),
         ("jitter_ms", 1, 500),
         ("outage_samples", 2, 10),

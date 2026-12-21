@@ -4,13 +4,15 @@ import time
 from dataclasses import dataclass
 from uuid import uuid4
 
+from workers import incidents
 from workers.device_history import Device, Stats
 from workers.services import Service
 
 WINDOWS = {1: (60, 60), 24: (900, 96), 168: (7200, 84)}
 RETENTION = 8 * 86400
 
-SCHEMA = """
+SCHEMA = (
+    """
 CREATE TABLE IF NOT EXISTS services(
     device TEXT PRIMARY KEY REFERENCES devices(id) ON DELETE CASCADE,
     channel TEXT UNIQUE NOT NULL, protocol TEXT NOT NULL, port INTEGER NOT NULL);
@@ -25,6 +27,8 @@ CREATE TABLE IF NOT EXISTS health(
     PRIMARY KEY(channel,minute));
 CREATE INDEX IF NOT EXISTS health_minute ON health(minute);
 """
+    + incidents.SCHEMA
+)
 
 
 def services(inventory):
@@ -55,6 +59,7 @@ def configure(inventory, device, service):
 
 
 def record(db, track):
+    incidents.save(db, track)
     when = track.previous.wall
     minute = int(when // 60) * 60
     stats = track.stats
@@ -121,9 +126,20 @@ class Snapshot:
     step: int
     now: float
     selected: str | None
+    events: tuple[incidents.Occurrence, ...] = ()
+    event_count: int = 0
+
+    @property
+    def open_count(self):
+        return sum(item.state == "open" for item in self.events)
+
+    @property
+    def service_totals(self):
+        rows = [line for line in self.lines if not self.selected or line.device.key == self.selected]
+        return sum(r.successes for r in rows), sum(r.checks for r in rows)
 
 
-def snapshot(inventory, hours, selected=None, now=None):
+def snapshot(inventory, hours, selected=None, now=None, *, active=()):
     devices = inventory.devices()
     now = time.time() if now is None else now
     step, count = WINDOWS[hours]
@@ -171,5 +187,6 @@ def snapshot(inventory, hours, selected=None, now=None):
             lines.append(
                 Line(d, Stats(*values), last, state, service, result, detail, ms, checks, successes)
             )
+        events, count = incidents.load_events(db, start, now, selected, active)
     lines.sort(key=lambda r: (-r.stats.outages, -r.stats.downtime, r.device.name.casefold()))
-    return Snapshot(tuple(lines), tuple(points), start, step, now, selected)
+    return Snapshot(tuple(lines), tuple(points), start, step, now, selected, events, count)

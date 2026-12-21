@@ -1,4 +1,4 @@
-# Homologação da versão 1.14.0
+# Homologação da versão 1.15.0
 
 ## Validação reproduzível
 
@@ -6,6 +6,19 @@
 - Execute `python -m unittest discover -s tests -p "test_*.py"` para verificar medições sob carga, privacidade, compatibilidade do histórico, ferramentas nativas e mudança de interface.
 - A simulação usa dados conhecidos para verificar cálculos e falhas. A velocidade da conexão e a disponibilidade externa dos servidores exigem medições em campo.
 - Os fluxos de homologação em branches `fase-*` compilam e abrem o pacote no Windows e no Linux. A verificação de loopback usa Equipamentos, Ping e Traceroute com 127.0.0.1. A matriz Linux verifica o mesmo arquivo em contêineres do Ubuntu 24.04, Debian 13 e Fedora 43.
+
+## Fase 12 · Alertas, disponibilidade e incidentes
+
+- [ ] Abrir o perfil da versão 1.14.0 e verificar a lista de equipamentos sem iniciar tráfego. Conferir o Teste de velocidade em um clique.
+- [ ] Em **Painel NOC → Alertas**, alterar os limites, reiniciar a suíte e confirmar que só as regras persistem. Manter as notificações do sistema desligadas até a opção explícita do usuário.
+- [ ] Em laboratório autorizado, usar um serviço de teste local com ICMP disponível. Confirmar que uma falha desse serviço reduz apenas o indicador de serviços e gera um único incidente até a recuperação.
+- [ ] Testar latência alta sustentada e perdas isoladas. Conferir as fases de abertura e recuperação e a ausência de repetições. Interromper uma coleta e conferir **Sem confirmação**.
+- [ ] Comparar períodos e equipamentos, abrir **Incidentes**, filtrar por tipo e estado e conferir o conteúdo copiado. Testar bandeja disponível e indisponível.
+- [ ] Verificar uma cópia NDSB 1 e criar uma nova NDSB 2 com incidentes. Restaurar em perfil de laboratório e conferir os limites e os eventos.
+
+## Continuidade entre fases
+
+Ao concluir cada fase, entregar a Igor um novo prompt de continuidade em Markdown. Manter as edições anteriores e identificar a fase e a versão no nome. Incluir o pedido original, as decisões preservadas, o resumo cumulativo, a branch e o commit, as mudanças, os testes com evidências, os limites conhecidos, a homologação pendente e os próximos passos. Separar o que foi testado automaticamente do que Igor confirmou. Atualizar o estado no próximo prompt após a homologação. Excluir senhas, tokens, IPs e dados privados. O prompt é uma documentação separada do arquivo de backup do aplicativo.
 
 ## Fase 11 · Segurança e recuperação do perfil
 
@@ -63,5 +76,5 @@ A seleção automática da 1.13.2 foi aprovada em campo. A 1.14.0 mantém esse f
 ## Próximas entregas
 
 1. Validar o transporte do backup entre instalações reais de Windows e Linux. Acompanhar o tamanho dos bancos e a duração da restauração.
-2. Para a assinatura independente das atualizações, definir quem controla a chave de publicação e como substituir ou revogar a chave pública antes de ativar a exigência no atualizador. O manifesto deverá vincular versão, plataforma, nome, tamanho e hash de cada pacote. A verificação de SHA-256 atual continua ativa. A versão 1.14.0 não introduz uma chave de assinatura.
+2. Para a assinatura independente das atualizações, definir quem controla a chave de publicação e como substituir ou revogar a chave pública antes de ativar a exigência no atualizador. O manifesto deverá vincular versão, plataforma, nome, tamanho e hash de cada pacote. A verificação de SHA-256 atual continua ativa. A versão 1.15.0 mantém esta decisão em aberto.
 3. Avaliar orientações assistidas específicas do sistema operacional após a estabilização.

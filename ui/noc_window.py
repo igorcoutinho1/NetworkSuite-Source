@@ -25,6 +25,7 @@ from reports.devices import latency
 from reports.stability import duration, percent
 from ui.dashboard import panel
 from ui.devices_window import StorageTask
+from ui.incidents import AlertDialog, IncidentDialog
 from utils.theme import AMBER, BLUE, MINT, RED, SUB, label, prepare_table, tone
 from workers import noc
 from workers.device_history import Stats
@@ -228,6 +229,7 @@ class NocWindow(QWidget):
         self.pending = False
         self.snapshot = None
         self.monitor = None
+        self.event_dialog = None
         self.timer = QTimer(self)
         self.timer.setInterval(60000)
         self.timer.timeout.connect(self.refresh)
@@ -244,7 +246,9 @@ class NocWindow(QWidget):
         self.expand = QPushButton("Tela cheia")
         self.expand.setToolTip("F11 para alternar. Esc para sair.")
         self.expand.clicked.connect(self.fullscreen.emit)
-        for btn in (self.manage, self.start, self.expand):
+        self.rules = QPushButton("Alertas")
+        self.rules.clicked.connect(self.open_rules)
+        for btn in (self.manage, self.rules, self.start, self.expand):
             top.addWidget(btn)
         root.addLayout(top)
         filters = QHBoxLayout()
@@ -308,8 +312,17 @@ class NocWindow(QWidget):
         self.stamp.setMinimumWidth(254)
         line.addWidget(self.stamp)
         root.addLayout(line)
-        self.heading = label("Equipamentos por número de interrupções", "section")
-        root.addWidget(self.heading)
+        summary = QHBoxLayout()
+        self.heading = label("Interrupções ICMP por equipamento", "section")
+        summary.addWidget(self.heading, 1)
+        self.services = label("Serviços   —")
+        self.services.setAccessibleName("Sucesso das verificações de serviço")
+        summary.addWidget(self.services)
+        summary.addSpacing(10)
+        self.incidents = QPushButton("Incidentes")
+        self.incidents.clicked.connect(self.open_incidents)
+        summary.addWidget(self.incidents)
+        root.addLayout(summary)
         self.table = QTableWidget(0, 6)
         self.table.setAccessibleName("Interrupções e serviços no período")
         self.table.setHorizontalHeaderLabels(
@@ -352,6 +365,23 @@ class NocWindow(QWidget):
         monitor.storage.finished.connect(self.refresh)
         monitor.worker.failed.connect(self.failed)
 
+    def open_rules(self):
+        dialog = AlertDialog(self)
+        dialog.exec()
+        dialog.deleteLater()
+
+    def open_incidents(self):
+        if self.event_dialog or not self.snapshot:
+            return
+        self.event_dialog = IncidentDialog(self)
+        self.event_dialog.update_data(self.snapshot)
+        self.event_dialog.finished.connect(self.dismiss_events)
+        self.event_dialog.open()
+
+    def dismiss_events(self):
+        self.event_dialog.deleteLater()
+        self.event_dialog = None
+
     def failed(self, message):
         self.status.setText(message)
         tone(self.status, "error")
@@ -363,6 +393,8 @@ class NocWindow(QWidget):
 
     def controls(self):
         running = bool(self.monitor and self.monitor.running)
+        self.rules.setEnabled(self.monitor is not None)
+        self.incidents.setEnabled(bool(self.snapshot))
         self.start.setText("Parar monitor" if running else "Iniciar monitor")
         self.start.setEnabled(
             bool(self.monitor and self.monitor.btn_start.isEnabled()) and (running or not self.busy)
@@ -404,7 +436,8 @@ class NocWindow(QWidget):
         hours = self.period.currentData()
         key = self.focus.currentData()
         store = self.monitor.inventory
-        self.run(lambda: noc.snapshot(store, hours, key))
+        active = self.monitor.active
+        self.run(lambda: noc.snapshot(store, hours, key, active=active))
 
     def run(self, operation):
         self.busy = True
@@ -446,6 +479,14 @@ class NocWindow(QWidget):
         points = self.snapshot.points
         stats = Stats(*(sum(values) for values in zip(*(p.values() for p in points), strict=True)))
         self.metrics[0].setText(percent(stats.availability))
+        tone(
+            self.metrics[0],
+            "secondary"
+            if stats.availability is None
+            else "good"
+            if stats.availability >= self.goal.value()
+            else "warning",
+        )
         self.metrics[0].setToolTip("Soma do tempo observado em todos os equipamentos do filtro.")
         self.metrics[1].setText(latency(stats.average))
         ok = stats.availability is not None and stats.availability >= self.goal.value()
@@ -474,6 +515,22 @@ class NocWindow(QWidget):
 
     def display(self, data):
         self.snapshot = data
+        successes, checks = data.service_totals
+        self.services.setText(
+            f"Serviços   {percent(100 * successes / checks)}   ·   {successes}/{checks}"
+            if checks
+            else "Serviços   —"
+        )
+        self.services.setToolTip(
+            "Proporção de verificações de serviço bem-sucedidas no filtro. Resultados inconclusivos ficam de fora."
+        )
+        tone(self.services, "secondary" if not checks else "good" if successes == checks else "warning")
+        self.incidents.setText(
+            f"Incidentes   {data.event_count}"
+            + (f"   ·   {data.open_count} em aberto" if data.open_count else "")
+        )
+        if self.event_dialog:
+            self.event_dialog.update_data(data)
         self.focus.blockSignals(True)
         if not self.pending:
             self.focus.clear()
@@ -539,7 +596,14 @@ class NocWindow(QWidget):
         if self.monitor.status.property("tone") == "error" and not self.monitor.running:
             self.failed(self.monitor.status.text())
             return
-        self.status.setText(
-            "Selecione uma linha para filtrar os gráficos. O SLA considera só o tempo ICMP observado. Lacunas indicam falta de medição."
-        )
-        tone(self.status, "secondary")
+        current = next((e for e in data.events if e.state == "open"), None)
+        if current:
+            self.status.setText(
+                f"Em aberto   ·   {current.name}    /    {current.reason}    /    {duration(current.seconds)}"
+            )
+            tone(self.status, "warning" if current.kind == "slow" else "error")
+        else:
+            self.status.setText(
+                "Selecione uma linha para filtrar gráficos, serviços e incidentes. A meta usa o tempo observado em ICMP."
+            )
+            tone(self.status, "secondary")

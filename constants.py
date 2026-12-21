@@ -4,7 +4,7 @@ from pathlib import Path
 from PySide6.QtCore import QStandardPaths
 
 APP_NAME = "Network Diagnostic Suite"
-APP_VERSION = "1.14.0"
+APP_VERSION = "1.15.0"
 AUTHOR = "Igor Coutinho"
 BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 ASSETS_DIR = BASE_DIR / "assets"

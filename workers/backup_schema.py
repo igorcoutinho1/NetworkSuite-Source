@@ -1,4 +1,6 @@
-"""Esquema fixo do formato NDSB 1. O arquivo de backup contém apenas valores."""
+"""Esquemas do formato NDSB. O arquivo de backup contém apenas valores."""
+
+from workers.incidents import SCHEMA as INCIDENTS
 
 SCHEMAS = {
     "checks": """
@@ -49,5 +51,6 @@ CREATE TABLE health(
     result INTEGER, detail TEXT, ms REAL, successes INTEGER, checks INTEGER,
     PRIMARY KEY(channel,minute));
 CREATE INDEX health_minute ON health(minute);
-""",
+"""
+    + INCIDENTS,
 }

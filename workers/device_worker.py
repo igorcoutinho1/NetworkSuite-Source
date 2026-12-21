@@ -5,12 +5,21 @@ import sqlite3
 import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import replace
 from threading import Event
 
 from PySide6.QtCore import QThread, Signal
 
 from workers import native_tools, noc
-from workers.device_history import MAX_DEVICES, PERIOD, Sample, Tracker, clean_host
+from workers.device_history import (
+    MAX_DEVICES,
+    MAX_GAP,
+    PERIOD,
+    Sample,
+    Tracker,
+    clean_host,
+)
+from workers.incidents import Rules, Watch
 from workers.services import check_service
 
 PARALLEL = 6
@@ -72,6 +81,7 @@ class DeviceWorker(QThread):
         super().__init__(parent)
         self.inventory = inventory
         self.stop_event = Event()
+        self.rules = Rules()
 
     def begin(self, devices):
         if self.isRunning() or not 1 <= len(devices) <= MAX_DEVICES:
@@ -85,9 +95,12 @@ class DeviceWorker(QThread):
         self.stop_event.set()
 
     def run(self):
-        tracks = [Tracker(device) for device in self.devices]
+        tracks = [Tracker(device, self.rules.losses) for device in self.devices]
         try:
             channels = noc.services(self.inventory)
+            watchers = {
+                t: Watch(self.rules, channels.get(t.device.key, (None, None))[1]) for t in tracks
+            }
             with ThreadPoolExecutor(max_workers=PARALLEL) as pool:
                 while not self.stop_event.is_set():
                     start = time.monotonic()
@@ -99,12 +112,13 @@ class DeviceWorker(QThread):
                         for t in tracks
                         if t.device.key in channels
                     }
-                    readings = []
+                    readings = {}
                     for future in as_completed(futures):
                         sample = future.result()
                         if sample is None or self.stop_event.is_set():
                             return
-                        readings.append(futures[future].add(sample))
+                        track = futures[future]
+                        readings[track] = track.add(sample)
                     for track, future in extra.items():
                         health = future.result()
                         if health is None or self.stop_event.is_set():
@@ -112,11 +126,18 @@ class DeviceWorker(QThread):
                         track.service_result = (channels[track.device.key][0], health)
                     if self.stop_event.is_set():
                         return
+                    notices = []
+                    for track in tracks:
+                        health = track.service_result[1] if track.service_result else None
+                        track.changes = watchers[track].observe(track.previous, health, MAX_GAP)
+                        alerts = tuple(a for c in track.changes if (a := c.notice()))
+                        notices.append(replace(readings[track], alerts=alerts))
                     self.inventory.checkpoint(tracks)
                     active = frozenset(
                         (t.key, t.stats.outages) for t in tracks if t.event and t.event.outcome == "open"
                     )
-                    self.updated.emit(tuple(readings), active)
+                    active = active.union(c.key for t in tracks for c in t.changes if not c.recovered)
+                    self.updated.emit(tuple(notices), active)
                     self.stop_event.wait(max(0, PERIOD - (time.monotonic() - start)))
         except (sqlite3.Error, OSError):
             self.failed.emit("Coleta interrompida. Confira o acesso ao histórico local.")

@@ -1,10 +1,10 @@
 # Network Diagnostic Suite
 
-Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.14.0 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
+Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.15.0 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
 
 ## Antes de testar
 
-Se você usa um clone antigo, guarde uma cópia particular do histórico, das preferências e dos relatórios antes de trocar de branch. A versão 1.14.0 reutiliza o perfil das versões 1.9.0 a 1.13.2. Os arquivos de clones antigos que estão fora do perfil permanecem no local original. A alternativa mais simples é descompactar o código da versão de teste em uma pasta nova.
+Se você usa um clone antigo, guarde uma cópia particular do histórico, das preferências e dos relatórios antes de trocar de branch. A versão 1.15.0 reutiliza o perfil das versões 1.9.0 a 1.14.0. Antes de testar, crie uma cópia na versão anterior se precisar voltar a ela. Os arquivos de clones antigos que estão fora do perfil permanecem no local original. A alternativa mais simples é descompactar o código da versão de teste em uma pasta nova.
 
 O executável pode ser aberto sem instalar Python. Para executar o código-fonte no PowerShell, use Python 3.11 e abra a pasta que contém `main.py`.
 
@@ -51,7 +51,7 @@ O diário guarda o resumo e até as últimas 50 linhas por execução de Ping, T
 
 O backup contém os registros já gravados de verificações, velocidade, estabilidade, equipamentos e painel NOC. Cada banco é lido em sua própria transação. Encerre as coletas antes de criar a cópia se precisar incluir a última rodada. A pasta de exportação do computador de destino é preservada. Relatórios, logs e outras cópias não entram no arquivo. Os backups ficam fora da limpeza dos históricos e podem guardar dados de rede antigos. Mantenha uma cópia também em outra unidade sob seu controle.
 
-O formato NDSB 1 usa AES-256-GCM e Argon2id com 64 MiB, três passagens, quatro vias e salt aleatório de 16 bytes. O limite é 128 MiB de dados serializados e 4 MiB por registro. A proteção se aplica ao arquivo de backup. O perfil em uso e os arquivos temporários da restauração no diretório do usuário são locais e não recebem essa criptografia. A suíte reconstrói os bancos com seu próprio esquema. Se o processo parar no meio da troca, abra a mesma versão novamente para recuperar o perfil antes de iniciar a coleta.
+A versão 1.15.0 lê NDSB 1, criado na versão 1.14.0, e grava NDSB 2 com as regras e os incidentes do NOC. A versão 1.14.0 não abre as novas cópias. O formato usa AES-256-GCM e Argon2id com 64 MiB, três passagens, quatro vias e salt aleatório de 16 bytes. O limite é 128 MiB de dados serializados e 4 MiB por registro. A proteção se aplica ao arquivo de backup. O perfil em uso e os arquivos temporários da restauração no diretório do usuário são locais e não recebem essa criptografia. A suíte reconstrói os bancos com seu próprio esquema. Se o processo parar no meio da troca, abra a mesma versão novamente para recuperar o perfil antes de iniciar a coleta.
 
 ### Como controlar o histórico
 
@@ -77,6 +77,24 @@ A meta inicial é de 99,90% e pode ser alterada no painel. O cálculo usa o temp
 
 Um serviço TCP abre a conexão e fecha sem enviar dados. HTTP e HTTPS enviam `HEAD /` sem credenciais, cookies ou redirecionamentos. Uma resposta de 200 a 399 é considerada bem-sucedida. HTTPS exige certificado válido para o nome cadastrado. Um servidor pode rejeitar HEAD mesmo quando aceita GET. Aponte para o nome de serviço correto e confira o resultado separadamente do ICMP. O tempo do serviço e o resultado mais recente aparecem na tabela. Passe o mouse para consultar os totais. Trocar o serviço exclui os pontos anteriores daquele serviço. Os resumos e incidentes ICMP permanecem.
 
+### Alertas e incidentes
+
+Em **Painel NOC → Alertas**, ajuste os limites com o monitor parado. As regras valem para todos os equipamentos cadastrados e permanecem no perfil. A opção de exibir alertas do sistema vale apenas para a sessão e é compartilhada com a tela Equipamentos. O painel funciona também sem bandeja.
+
+| Incidente | Confirmação padrão | Recuperação observada |
+| --- | --- | --- |
+| Perda ICMP | 3 perdas consecutivas | Primeira resposta ICMP |
+| Latência alta | 3 respostas consecutivas acima de 100 ms | Primeira resposta no limite ou abaixo dele |
+| Serviço | 3 falhas consecutivas na verificação configurada | Primeira verificação bem-sucedida |
+
+Cada contagem aceita de 2 a 10 amostras. O limite de latência aceita de 5 a 5.000 ms. As três regras usam a mesma rodada já solicitada no monitor. A contagem começa na primeira ocorrência. Há um aviso na confirmação e outro na recuperação. A duração vai até a última amostra registrada. Pausas superiores a 20 segundos, mudanças bruscas de relógio ou resultados inconclusivos interrompem a sequência afetada. Sem uma recuperação observada, o histórico mostra **Sem confirmação**. Parar a coleta encerra a observação.
+
+O indicador **Serviços** mostra o total de sucessos dividido pelo total de verificações conclusivas dos serviços atuais no período e no equipamento filtrado. Um traço indica ausência de dados. Uma falha de serviço e uma interrupção ICMP simultâneas são dois incidentes distintos. Apenas a segunda afeta a disponibilidade ICMP.
+
+Em **Incidentes**, confira as ocorrências que coincidem com o período do painel. A janela mostra até 250 registros, priorizando os abertos e depois os mais recentes. Os filtros por tipo e estado atuam nessa lista. Os horários são locais e a duração inclui todo o intervalo observado, mesmo quando começou antes do recorte. **Copiar incidente** inclui o nome de cadastro e omite o campo de endereço. Verifique o nome antes de compartilhar.
+
+Trocar um serviço preserva os incidentes confirmados com o protocolo e a porta originais. Remover o equipamento apaga suas ocorrências e seu histórico. As novas ocorrências ficam em `database/devices.sqlite` sem expiração automática. O relatório de Equipamentos continua dedicado ao ICMP.
+
 ## Equipamentos
 
 1. Abra **Equipamentos → Cadastrar**. Informe um nome que identifique o equipamento e um IPv4 ou nome DNS autorizado. O limite é de 24 cadastros. Para manter a associação com um equipamento, prefira um IP reservado ou um nome DNS estável.
@@ -86,7 +104,7 @@ Um serviço TCP abre a conexão e fecha sem enviar dados. HTTP e HTTPS enviam `H
 
 ### Como ler as medições
 
-A tabela principal mostra a sessão atual. Cada faixa cobre as últimas 30 rodadas, com a mais recente à direita. Verde significa resposta e amarelo identifica perda ainda sem confirmação. Três perdas seguidas marcam uma interrupção em vermelho desde a primeira perda. O monitor avisa na confirmação e quando o destino volta a responder. Alertas simultâneos podem aparecer agrupados. Um firewall pode bloquear ICMP mesmo com o equipamento em funcionamento.
+A tabela principal mostra a sessão atual. Cada faixa cobre as últimas 30 rodadas, com a mais recente à direita. Verde significa resposta e amarelo identifica perda ainda sem confirmação. Ao alcançar o limite configurado no painel NOC, a faixa marca a interrupção em vermelho desde a primeira perda. O padrão é de três perdas. O monitor avisa na confirmação e quando o destino volta a responder. Alertas simultâneos podem aparecer agrupados. Um firewall pode bloquear ICMP mesmo com o equipamento em funcionamento.
 
 Cinza indica medição inconclusiva, por exemplo quando o nome não resolve ou o utilitário ping está indisponível. Uma pausa superior a 20 segundos, uma mudança brusca do relógio ou uma medição inconclusiva quebra a sequência. **Fim da observação** indica que a coleta terminou ou foi interrompida sem registrar uma resposta de recuperação.
 
@@ -254,7 +272,7 @@ pyinstaller --noconfirm --onefile --windowed --icon="assets/icons/app_icon.png" 
 
 ### Publicação de uma versão estável
 
-A janela, a abertura e a tela Sobre usam `APP_VERSION` em `constants.py`. O recurso de versão do Windows vem de `version.txt`. O comando `python -I scripts/release.py v1.14.0` confere os dois arquivos localmente. Ao acrescentar `--packages pasta`, informe uma pasta que contenha os dois pacotes e ainda não tenha um arquivo `SHA256SUMS`. A verificação gera esse arquivo sem enviar nada ao GitHub.
+A janela, a abertura e a tela Sobre usam `APP_VERSION` em `constants.py`. O recurso de versão do Windows vem de `version.txt`. O comando `python -I scripts/release.py v1.15.0` confere os dois arquivos localmente. Ao acrescentar `--packages pasta`, informe uma pasta que contenha os dois pacotes e ainda não tenha um arquivo `SHA256SUMS`. A verificação gera esse arquivo sem enviar nada ao GitHub.
 
 O fluxo de publicação exige uma tag estável no formato `vX.Y.Z` que corresponda à versão do código. Os testes e a compilação rodam nos mesmos fluxos da homologação. Só o passo final recebe `PUBLIC_REPO_TOKEN`. O script recusa uma versão igual ou inferior à última estável e cria um rascunho no repositório público com os dois pacotes e `SHA256SUMS`. A publicação depende da conferência do tamanho e do SHA-256 de cada arquivo enviado. Se uma conferência falhar, revise o rascunho antes de tentar novamente.
 

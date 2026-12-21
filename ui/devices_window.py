@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from config import ConfigManager
 from constants import ASSETS_DIR
 from reports.devices import export_devices, latency
 from reports.stability import percent
@@ -27,6 +28,7 @@ from ui.device_dialog import DeviceHistory, Registration
 from utils.theme import AMBER, MINT, RED, SUB, label, prepare_table, tone
 from workers.device_history import MAX_DEVICES, PERIOD, THRESHOLD, Inventory
 from workers.device_worker import DeviceWorker
+from workers.incidents import Rules
 
 WINDOW = 30
 STATES = {
@@ -46,10 +48,10 @@ class Recent(QWidget):
             "Da esquerda para a direita. Verde indica resposta, amarelo indica perda isolada, vermelho indica interrupção e cinza indica medição inconclusiva."
         )
 
-    def append(self, state):
+    def append(self, state, threshold=THRESHOLD):
         self.samples.append(state)
         if state == "down":
-            for i in range(2, min(len(self.samples), THRESHOLD) + 1):
+            for i in range(2, min(len(self.samples), threshold) + 1):
                 if self.samples[-i] == "pending":
                     self.samples[-i] = "down"
         self.setAccessibleName(
@@ -117,13 +119,14 @@ class DevicesWindow(QWidget):
         header.addWidget(self.btn_start)
         root.addLayout(header)
         sub = QHBoxLayout()
-        self.when = label(f"ICMP a cada {PERIOD} s    ·    Interrupção após {THRESHOLD} perdas seguidas")
+        self.when = label("")
+        self.apply_rules()
         sub.addWidget(self.when, 1)
         self.notifications = QCheckBox("Alertas do sistema")
         supported = QSystemTrayIcon.isSystemTrayAvailable() and QSystemTrayIcon.supportsMessages()
         self.notifications.setEnabled(supported)
         self.notifications.setToolTip(
-            "Mostra o nome do equipamento ao perder e recuperar a resposta."
+            "Mostra o nome do equipamento na abertura e na recuperação dos incidentes do painel NOC."
             if supported
             else "A bandeja do sistema está indisponível. Os avisos continuam nesta tela."
         )
@@ -299,6 +302,13 @@ class DevicesWindow(QWidget):
                 lambda _: self.populate([d for d in self.devices if d != device]),
             )
 
+    def apply_rules(self):
+        if not self.running:
+            self.worker.rules = Rules.load(ConfigManager())
+            self.when.setText(
+                f"ICMP a cada {PERIOD} s    ·    Interrupção após {self.worker.rules.losses} perdas seguidas"
+            )
+
     def configure_tray(self):
         self.tray.setVisible(self.running and self.notifications.isChecked())
 
@@ -308,6 +318,7 @@ class DevicesWindow(QWidget):
             self.btn_start.setEnabled(False)
             self.session.setText("Encerrando coleta…")
             return
+        self.apply_rules()
         if not self.worker.begin(self.devices):
             return
         self.running = True
@@ -339,15 +350,17 @@ class DevicesWindow(QWidget):
         self.active = active
         counts = [len(self.devices), 0, 0, 0]
         alerts = []
+        threshold = self.worker.rules.losses
+        warning = False
         for r in readings:
             row = self.devices.index(r.device)
             state = r.sample.state
             if state == "miss":
-                state = "down" if r.misses >= THRESHOLD else "pending"
+                state = "down" if r.misses >= threshold else "pending"
             title, color = STATES[state]
             counts[{"ok": 1, "unknown": 2, "pending": 2, "down": 3}[state]] += 1
             if state == "pending":
-                title += f" {r.misses}/{THRESHOLD}"
+                title += f" {r.misses}/{threshold}"
             for col, text in enumerate([title, latency(r.sample.rtt), percent(r.stats.availability)], 2):
                 cell = self.table.item(row, col)
                 cell.setText(text)
@@ -355,7 +368,10 @@ class DevicesWindow(QWidget):
                     text if state != "unknown" else "Confira o nome, as permissões e o utilitário ping."
                 )
             self.table.item(row, 2).setForeground(QColor(color))
-            self.table.cellWidget(row, 5).append(state)
+            self.table.cellWidget(row, 5).append(state, threshold)
+            for recovered, notice in r.alerts:
+                alerts.append(f"{r.device.name} · {notice}")
+                warning |= not recovered
             if r.signal:
                 msg = "voltou a responder" if r.signal == "up" else "sem resposta ICMP"
                 alerts.append(f"{r.device.name} · {msg}")
@@ -367,7 +383,7 @@ class DevicesWindow(QWidget):
             extra = f"   (+{len(alerts) - 1})" if len(alerts) > 1 else ""
             self.message(
                 f"{clock}   {alerts[0]}{extra}",
-                "error" if any(r.signal == "down" for r in readings) else "good",
+                "error" if warning or any(r.signal == "down" for r in readings) else "good",
             )
             self.status.setToolTip(details)
             if self.tray.isVisible():
