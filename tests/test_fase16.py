@@ -127,6 +127,17 @@ class TestClient(unittest.TestCase):
         del obj["end"]["sum_sent"]["retransmits"]
         self.assertIsNone(client.parse_output(json.dumps(obj), PLAN, LINK, True).retransmits)
 
+    def test_reported_bitrate_matches_requested_limit(self):
+        plan = client.Plan(PLAN.host, cap=100)
+        doc = document()
+        for location in (doc["start"], doc["start"]["test_start"]):
+            location["target_bitrate"] = 100000000
+            client.parse_output(json.dumps(doc).encode(), plan, LINK, False)
+            location["target_bitrate"] = 25000000
+            with self.assertRaises(client.LanError):
+                client.parse_output(json.dumps(doc).encode(), plan, LINK, False)
+            del location["target_bitrate"]
+
     def test_rejects_partial_nonfinite_and_impossible(self):
         for key, val in (
             ("seconds", 0.2),
@@ -210,6 +221,26 @@ class TestLanWindow(unittest.TestCase):
         self.assertIn("Intervalos", self.events[0].detail)
         short = capture("lan", self.page, True)
         self.assertEqual(short.summary, short.detail)
+
+    def test_export_is_bound_to_measured_parameters(self):
+        self.page.btn_start.click()
+        self.wait()
+        for field, getter, setter, value in (
+            (self.page.host, "text", "setText", "192.168.1.21"),
+            (self.page.port, "value", "setValue", 5202),
+            *(
+                (item, "currentIndex", "setCurrentIndex", 1)
+                for item in (self.page.duration, self.page.flows, self.page.cap)
+            ),
+        ):
+            before = getattr(field, getter)()
+            getattr(field, setter)(value)
+            self.assertFalse(self.page.export_btn.isEnabled())
+            self.assertIn("Resultado anterior", self.page.status.text())
+            self.assertIn(PLAN.host, self.page.context.text())
+            getattr(field, setter)(before)
+            self.assertTrue(self.page.export_btn.isEnabled())
+        self.assertEqual(len(self.events), 1)
 
     def test_partial_not_saved(self):
         self.run_process.side_effect = [raw(), client.LanError("Servidor ocupado.")]

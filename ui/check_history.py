@@ -19,20 +19,10 @@ from PySide6.QtWidgets import (
 )
 
 from config import ConfigManager
-from constants import DATA_DIR, ROUTE_NAME
+from constants import DATA_DIR
 from utils.theme import label, prepare_table, tone
 from workers.check_history import CONNECT, SPEED, Entry, JournalWorker, round_entry
-
-NAMES = {
-    "ping": "Ping",
-    "tracert": "Traceroute",
-    "nslookup": "Consulta DNS",
-    "mtr": ROUTE_NAME,
-    "lan": "Rede local",
-    "wifi": "Wi-Fi",
-    "ports": "Portas TCP",
-    "tcp_path": "Caminho TCP",
-}
+from workers.check_history import TOOL_NAMES as NAMES
 
 
 def capture(key, page, summary_only=False):
@@ -178,8 +168,12 @@ class ChecksWindow(QWidget):
             page = getattr(main, ("port_scanner" if key == "ports" else key) + "_view")
             page.recorded.connect(lambda k=key, p=page: self.record(k, p))
         self.worker.speed_removed.connect(self.speed.discard_history)
+        self.worker.rounds_removed.connect(self.clear_rounds)
         self.worker.submit("startup", self.policy())
         self.worker.start()
+
+    def clear_rounds(self):
+        self.network.clear(notify=False)
 
     def policy(self):
         return self.config.get("journal_days"), self.config.get("speed_days")
@@ -253,10 +247,15 @@ class ChecksWindow(QWidget):
                 )
             ):
                 self.table.setItem(i, j, QTableWidgetItem(text))
-        self.count.setText(f"   {len(self.current)} resultados")
-        speed = self.picker.currentText() == SPEED
-        self.clear_btn.setText("Limpar velocidade" if speed else "Limpar verificações")
-        self.clear_btn.setEnabled(any((r.name == SPEED) == speed for r in self.entries))
+        total = len(self.current)
+        self.count.setText("   1 resultado" if total == 1 else f"   {total} resultados")
+        if self.picker.currentIndex():
+            name = self.picker.currentText()
+            self.clear_btn.setText("Limpar velocidade" if name == SPEED else f"Limpar {name}")
+            self.clear_btn.setEnabled(bool(self.current))
+        else:
+            self.clear_btn.setText("Limpar verificações")
+            self.clear_btn.setEnabled(any(r.name != SPEED for r in self.entries))
         if self.current:
             self.table.setCurrentCell(self.current.index(keep) if keep in self.current else 0, 0)
         else:
@@ -266,7 +265,10 @@ class ChecksWindow(QWidget):
         self.detail.setPlainText(self.current[row].detail if 0 <= row < len(self.current) else "")
 
     def clear(self):
-        if self.picker.currentText() == SPEED:
+        if not self.clear_btn.isEnabled():
+            return
+        scope = self.picker.currentText() if self.picker.currentIndex() else "all"
+        if scope == SPEED:
             if self.speed.worker:
                 self.status.setText("Aguarde a conclusão do teste de velocidade.")
                 return
@@ -282,22 +284,26 @@ class ChecksWindow(QWidget):
             ):
                 self.worker.submit("clear_speed")
             return
-        if self.network.worker:
+        if scope in (CONNECT, "all") and self.network.worker:
             self.status.setText("Pare a verificação de conectividade antes de limpar o diário.")
             return
+        prompt = (
+            "Excluir os testes do diário e as rodadas de conectividade de todas as ferramentas? "
+            "Velocidade, estabilidade, equipamentos e relatórios serão preservados."
+            if scope == "all"
+            else f"Excluir apenas os registros de {scope} do diário? Os demais históricos e relatórios serão preservados."
+        )
         if (
             QMessageBox.question(
                 self,
-                "Limpar verificações",
-                "Excluir os testes do diário e as rodadas de conectividade de todas as ferramentas? "
-                "Velocidade, estabilidade, equipamentos e relatórios serão preservados.",
+                self.clear_btn.text(),
+                prompt,
                 QMessageBox.Yes | QMessageBox.No,
                 QMessageBox.No,
             )
             == QMessageBox.Yes
         ):
-            self.network.clear(notify=False)
-            self.worker.submit("all")
+            self.worker.submit("clear", scope)
 
     def folder(self):
         if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(DATA_DIR))):

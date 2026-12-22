@@ -1,10 +1,10 @@
 # Network Diagnostic Suite
 
-Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.19.0 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
+Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.20.0 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
 
 ## Antes de testar
 
-Se você usa um clone antigo, guarde uma cópia particular do histórico, das preferências e dos relatórios antes de trocar de branch. A versão 1.19.0 reutiliza o perfil das versões 1.9.0 a 1.18.0. Antes de testar, crie uma cópia na versão anterior se precisar voltar a ela. Os arquivos de clones antigos que estão fora do perfil permanecem no local original. A alternativa mais simples é descompactar o código da versão de teste em uma pasta nova.
+Se você usa um clone antigo, guarde uma cópia particular do histórico, das preferências e dos relatórios antes de trocar de branch. A versão 1.20.0 reutiliza o perfil das versões 1.9.0 a 1.19.0. Antes de testar, crie uma cópia na versão anterior se precisar voltar a ela. Os arquivos de clones antigos que estão fora do perfil permanecem no local original. A alternativa mais simples é descompactar o código da versão de teste em uma pasta nova.
 
 O executável pode ser aberto sem instalar Python. Para executar o código-fonte no PowerShell, use Python 3.11 e abra a pasta que contém `main.py`.
 
@@ -48,13 +48,14 @@ Use esta tela para comparar o caminho até outro computador da sua rede. Para av
 4. Clique em **Iniciar teste**. O cliente envia primeiro e recebe depois em modo reverso. A suíte impede o teste de velocidade da internet em paralelo. Uma mudança detectada na interface ou no endereço de origem, uma falha ou o cancelamento impede a gravação da sessão como concluída. A origem é vinculada em cada etapa e verificada nos limites das medições.
 5. Leia a média reportada pelo receptor em cada sentido. O gráfico sobrepõe os intervalos das duas etapas, observados no cliente. Ele é atualizado ao fim de cada sentido. Retransmissões TCP aparecem quando disponíveis. Um traço indica ausência do indicador. O teste mede o caminho completo entre as máquinas, sujeito aos limites do servidor, cliente, interfaces e demais tráfegos.
 
-O histórico segue a configuração do diário e omite IPs, porta e nome da interface. A exportação em PDF, CSV e TXT também os oculta por padrão. Para incluí-los no arquivo, desmarque **Ocultar identificadores**. Revise os dados antes de compartilhá-los. A medição de internet em um clique permanece independente.
+O histórico segue a configuração do diário e omite IPs, porta e nome da interface. A exportação em PDF, CSV e TXT também os oculta por padrão. Para incluí-los no arquivo, desmarque **Ocultar identificadores**. Revise os dados antes de compartilhá-los. Ao mudar servidor, porta, tempo, fluxos ou limite depois da medição, o gráfico mantém os dados anteriores. Para exportar, volte aos parâmetros usados ou faça outro teste. A medição de internet em um clique permanece independente.
 
 ## Qualidade do Wi-Fi
 
 Em **Wi-Fi → Testar qualidade**, mantenha os 60 segundos ou escolha **Contínuo**. Para comparar dois ambientes, faça uma sessão perto do roteador e outra onde sente lentidão. Observe o sinal, a média até o roteador, o jitter e a perda local. No gráfico, a linha turquesa mostra o roteador e a lilás mostra a internet. Cada × indica um ping sem resposta. Os indicadores de internet ficam abaixo do gráfico.
 
 - A cada dois segundos, quando possível, o aplicativo verifica a rota IPv4, envia ping ao gateway e a 8.8.8.8 pela interface Wi-Fi e confere novamente a rota. Se a rota inicial usar cabo ou VPN, o teste pode ficar indisponível. Trocas detectadas de rede, endereço ou gateway suspendem a coleta até a conexão inicial retornar. Confira **Eventos**. Uma pausa indica falta de leitura confiável.
+- Com dois adaptadores Wi-Fi conectados, a leitura prioriza o que tem a rota IPv4 ativa. Em pausas de coleta, a aba do rádio informa o motivo. Os totais de falhas e consultas DNS inconclusivas aparecem no relatório, mesmo quando o último DNS voltou a responder.
 - Quando o ping externo falha, o aplicativo tenta uma conexão TCP 443 ao mesmo destino. Se o TCP responde, o ICMP pode estar limitado. A ausência de resposta dos dois testes a um único destino também pode ter outras causas. A consulta de example.com usa o resolvedor do sistema a cada dez segundos ou mais e pode seguir outro caminho.
 - Perda = pings sem resposta divididos pelas tentativas conclusivas. Jitter = média das diferenças absolutas entre tempos de resposta consecutivos, interrompida a cada falha ou lacuna. O resumo destaca respostas acima de 30 ms no roteador ou 100 ms no destino externo. Esses limites são referências de triagem.
 - **Atualizar rádio** consulta o adaptador sem iniciar um novo teste de rede. Conforme o driver, veja padrão, canal, largura, frequência, autenticação e taxas do enlace. O Windows pode estimar o RSSI pelo percentual de sinal. No Linux, o utilitário opcional `iw` complementa os dados do `nmcli`. Para medir download e upload, use **Teste de velocidade**.
@@ -87,7 +88,7 @@ O diário guarda o resumo e até as últimas 50 linhas por execução de Ping, T
 
 O backup contém os registros já gravados de verificações, velocidade, estabilidade, equipamentos e painel NOC. Cada banco é lido em sua própria transação. Encerre as coletas antes de criar a cópia se precisar incluir a última rodada. A pasta de exportação do computador de destino é preservada. Relatórios, logs e outras cópias não entram no arquivo. Os backups ficam fora da limpeza dos históricos e podem guardar dados de rede antigos. Mantenha uma cópia também em outra unidade sob seu controle.
 
-A versão 1.19.0 lê NDSB 1, criado na versão 1.14.0, e grava NDSB 2 com as regras e os incidentes do NOC. A versão 1.14.0 não abre as novas cópias. O formato usa AES-256-GCM e Argon2id com 64 MiB, três passagens, quatro vias e salt aleatório de 16 bytes. O limite é 128 MiB de dados serializados e 4 MiB por registro. A proteção se aplica ao arquivo de backup. O perfil em uso e os arquivos temporários da restauração no diretório do usuário são locais e não recebem essa criptografia. A suíte reconstrói os bancos com seu próprio esquema. Se o processo parar no meio da troca, abra a mesma versão novamente para recuperar o perfil antes de iniciar a coleta.
+A versão 1.20.0 lê NDSB 1, criado na versão 1.14.0, e grava NDSB 2 com as regras e os incidentes do NOC. A versão 1.14.0 não abre as novas cópias. O formato usa AES-256-GCM e Argon2id com 64 MiB, três passagens, quatro vias e salt aleatório de 16 bytes. O limite é 128 MiB de dados serializados e 4 MiB por registro. A proteção se aplica ao arquivo de backup. O perfil em uso e os arquivos temporários da restauração no diretório do usuário são locais e não recebem essa criptografia. A suíte reconstrói os bancos com seu próprio esquema. Se o processo parar no meio da troca, abra a mesma versão novamente para recuperar o perfil antes de iniciar a coleta.
 
 ### Como controlar o histórico
 
@@ -95,7 +96,7 @@ Em **Configurações → Histórico e privacidade**, você pode alterar os prazo
 
 - **Salvar apenas o resumo** omite o destino e as linhas dos próximos testes de Ping, Traceroute, DNS, RRT e Caminho TCP no diário. As informações na tela e nos relatórios continuam completas. O ajuste preserva os registros anteriores.
 - **Salvar configurações** pede confirmação antes de reduzir um prazo. Se você confirmar, o aplicativo excluirá também os dados antigos que já ultrapassaram esse prazo. A limpeza automática do diário e da velocidade ocorre ao abrir, aplicar as preferências ou gravar resultados. Para as séries do NOC, a limpeza ocorre na próxima coleta. A restauração de um backup respeita o prazo do NOC no computador de destino.
-- Em **Histórico**, use **Limpar verificações** para apagar o diário inteiro, inclusive as rodadas de conectividade. Para apagar apenas as medições de velocidade, filtre por **Teste de velocidade** e escolha **Limpar velocidade**. A confirmação abrange todas as medições e latências salvas, inclusive as anteriores às 200 exibidas.
+- Em **Histórico**, selecione uma ferramenta para limpar só os registros dela. O filtro **RRT** inclui as medições antigas de MTR. A opção **Todas as ferramentas → Limpar verificações** exclui o diário inteiro, inclusive as rodadas de conectividade. Os relatórios exportados ficam preservados. Para apagar apenas as medições de velocidade, filtre por **Teste de velocidade** e escolha **Limpar velocidade**. A confirmação abrange todas as medições e latências salvas, inclusive as anteriores às 200 exibidas.
 - Essas duas limpezas preservam o cadastro de equipamentos, as sessões de estabilidade e os arquivos exportados. Os dados locais não têm criptografia própria.
 
 A tela de velocidade indica a data da última medição salva ao abrir. Os valores recuperados ficam fora da mediana das novas rodadas. As preferências de rede são respeitadas e os monitores só começam após uma ação do usuário.
@@ -164,6 +165,8 @@ Marque **Ocultar identificadores** e confira as três abas antes de exportar. PD
 A opção começa desmarcada em cada nova prévia. Ela afeta apenas este relatório. Os dados originais continuam no computador. O programa não envia arquivos. Os horários e o padrão de incidentes ainda podem identificar uma situação conhecida. Revise o conteúdo antes de encaminhar.
 
 ### Central de incidentes
+
+Ao alternar a ocultação dos nomes no mesmo relatório, a central mantém o equipamento e a página selecionados. Uma nova consulta reinicia a paginação.
 
 Abra **Painel NOC → Relatório → Incidentes**. O ranking considera todos os incidentes que tocam o período e respeita o filtro de equipamento. A ordem usa o total de incidentes, depois as repetições e os casos em aberto. Compare a coluna de cobertura antes de interpretar a posição. Dois incidentes da mesma categoria no mesmo equipamento contam como uma repetição. As categorias são perda ICMP, latência alta e serviço.
 
@@ -346,7 +349,7 @@ pyinstaller --noconfirm --onefile --windowed --icon="assets/icons/app_icon.png" 
 
 ### Publicação de uma versão estável
 
-A janela, a abertura e a tela Sobre usam `APP_VERSION` em `constants.py`. O recurso de versão do Windows vem de `version.txt`. O comando `python -I scripts/release.py v1.19.0` confere os dois arquivos localmente. Ao acrescentar `--packages pasta`, informe uma pasta que contenha os dois pacotes e ainda não tenha um arquivo `SHA256SUMS`. A verificação gera esse arquivo sem enviar nada ao GitHub.
+A janela, a abertura e a tela Sobre usam `APP_VERSION` em `constants.py`. O recurso de versão do Windows vem de `version.txt`. O comando `python -I scripts/release.py v1.20.0` confere os dois arquivos localmente. Ao acrescentar `--packages pasta`, informe uma pasta que contenha os dois pacotes e ainda não tenha um arquivo `SHA256SUMS`. A verificação gera esse arquivo sem enviar nada ao GitHub.
 
 O fluxo de publicação exige uma tag estável no formato `vX.Y.Z` que corresponda à versão do código. Os testes e a compilação rodam nos mesmos fluxos da homologação. Só o passo final recebe `PUBLIC_REPO_TOKEN`. O script recusa uma versão igual ou inferior à última estável e cria um rascunho no repositório público com os dois pacotes e `SHA256SUMS`. A publicação depende da conferência do tamanho e do SHA-256 de cada arquivo enviado. Se uma conferência falhar, revise o rascunho antes de tentar novamente.
 

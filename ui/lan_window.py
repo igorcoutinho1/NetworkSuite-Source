@@ -192,6 +192,10 @@ class LanWindow(QWidget):
         root.addLayout(inputs)
         self.estimate = label("")
         self.estimate.setWordWrap(True)
+        self.host.textChanged.connect(self.review_inputs)
+        self.port.valueChanged.connect(self.review_inputs)
+        for picker in (self.duration, self.flows, self.cap):
+            picker.currentIndexChanged.connect(self.review_inputs)
         self.duration.currentIndexChanged.connect(self.update_estimate)
         self.cap.currentIndexChanged.connect(self.update_estimate)
         self.update_estimate()
@@ -298,10 +302,38 @@ class LanWindow(QWidget):
         self.status.setText(text)
         tone(self.status, level)
 
+    def parameters(self):
+        return (
+            self.host.text().strip(),
+            self.port.value(),
+            self.duration.currentData(),
+            self.flows.currentData(),
+            self.cap.currentData(),
+        )
+
+    def matches_result(self):
+        if self.result is None:
+            return False
+        p = self.result.plan
+        return self.parameters() == (p.host, p.port, p.seconds, p.streams, p.cap)
+
+    def review_inputs(self):
+        if self.result is None:
+            return
+        matches = self.matches_result()
+        self.export_btn.setEnabled(matches and not self.storage.isRunning())
+        if matches:
+            self.message("Teste concluído. Cada média corresponde à vazão medida no receptor.", "good")
+        else:
+            self.message(
+                "Resultado anterior. Inicie outro teste ou restaure os parâmetros para exportar.",
+                "warning",
+            )
+
     def controls(self, enabled):
         for widget in (*self.inputs, self.setup_btn, self.hidden):
             widget.setEnabled(enabled)
-        self.export_btn.setEnabled(enabled and self.result is not None)
+        self.export_btn.setEnabled(enabled and self.matches_result())
 
     def toggle(self):
         if self.running:
@@ -313,13 +345,7 @@ class LanWindow(QWidget):
             self.message("Aguarde o fim do teste de velocidade da internet.", "warning")
             return
         try:
-            plan = Plan(
-                self.host.text().strip(),
-                self.port.value(),
-                self.duration.currentData(),
-                self.flows.currentData(),
-                self.cap.currentData(),
-            )
+            plan = Plan(*self.parameters())
         except LanError as exc:
             self.message(str(exc), "error")
             self.host.setFocus()
@@ -384,12 +410,17 @@ class LanWindow(QWidget):
                     self.setup_btn.setFocus()
         else:
             self.result = self.worker.result
-            self.message("Teste concluído. Cada média corresponde à vazão medida no receptor.", "good")
+            p = self.result.plan
+            cap = f"{p.cap} Mbps" if p.cap else "sem limite"
+            self.context.setText(
+                f"{self.result.link.name}   ·   {p.host}   ·   TCP {p.port}   ·   {p.streams} {'fluxo' if p.streams == 1 else 'fluxos'}   ·   {p.seconds} s   ·   {cap}"
+            )
+            self.review_inputs()
             self.recorded.emit()
         self.controls(True)
 
     def choose(self, ext):
-        if self.result is None:
+        if not self.matches_result():
             return
         folder = Path(ConfigManager().get("export_path"))
         path, _ = QFileDialog.getSaveFileName(

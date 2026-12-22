@@ -1,4 +1,4 @@
-# Homologação da versão 1.19.0
+# Homologação da versão 1.20.0
 
 ## Validação reproduzível
 
@@ -6,6 +6,15 @@
 - Execute `python -m unittest discover -s tests -p "test_*.py"` para verificar medições sob carga, privacidade, compatibilidade do histórico, ferramentas nativas e mudança de interface.
 - A simulação usa dados conhecidos para verificar cálculos e falhas. A velocidade da conexão e a disponibilidade externa dos servidores exigem medições em campo.
 - Os fluxos de homologação em branches `fase-*` compilam e abrem o pacote no Windows e no Linux. A verificação de loopback usa Equipamentos, Ping e Traceroute com 127.0.0.1. A matriz Linux verifica o mesmo arquivo em contêineres do Ubuntu 24.04, Debian 13 e Fedora 43.
+
+## Fase 17 · Homologação geral e ajustes
+
+- [x] Limitar a exclusão ao filtro escolhido, incluindo RRT e registros antigos de MTR. Verificar cancelamento, falha de gravação e limpeza separada do Speed Test.
+- [x] Priorizar o rádio da interface ativa em máquinas com duas interfaces Wi-Fi. Distinguir DNS inconclusivo de falha e preservar o total de falhas após recuperação. Ocultar leituras antigas nas pausas.
+- [x] Associar o relatório de rede local aos parâmetros medidos e conferir o limite por fluxo quando informado pelo iPerf3. Manter a página dos incidentes ao ocultar ou revelar os nomes no NOC.
+- [x] Ensaiar a migração de 1.19.0, os perfis descartáveis, falha e recuperação de HTTP local, iPerf3 em loopback, o Speed Test com HTTPS de laboratório e as 16 telas a 100% e 125% em Qt offscreen.
+- [x] Criar ensaio de transporte com os passos `origem`, `retorno` e `conferir` de `python -I scripts/validar_perfil.py ETAPA PASTA`. Use uma pasta nova, compartilhada apenas entre as três etapas. Os dados e a senha do ensaio são públicos e fictícios. O script usa perfis temporários.
+- [ ] Conferir o resultado dos três passos no Windows, Linux e Windows. Registrar contagens e tempo de recuperação. Validar também uma instalação comum com um perfil de teste maior.
 
 ## Fase 16 · Teste de vazão na rede local com iPerf3
 
@@ -110,7 +119,7 @@ A seleção automática da 1.13.2 foi aprovada em campo. A 1.14.0 mantém esse f
 
 As fases a seguir são uma proposta. Os itens desmarcados das fases anteriores são roteiros de homologação. Consolidar os que ainda não foram confirmados em campo antes de abrir novas frentes.
 
-### Fase 17 · Homologação em campo e ajustes
+### Pendências de campo da Fase 17
 
 - [ ] Testar Windows e Linux em rede autorizada. Comparar cabo e Wi-Fi, gateway e internet, troca de interface e o cliente iPerf3 em dois computadores. Registrar diferenças com os mesmos parâmetros, sem confundir taxa do enlace e vazão.
 - [ ] Rever o NOC com incidentes, alertas, comparativos, cobertura, horários e privacidade. Verificar as demais ferramentas, inclusive o RRT e o Speed Test automático em Marília. Confirmar interface em 1024 × 600 e alta escala.

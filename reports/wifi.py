@@ -29,6 +29,8 @@ def fields(result, hidden=True):
         ("Roteador", metrics(result.local)),
         ("Internet", metrics(result.external)),
         ("Último DNS do sistema", result.dns),
+        ("Falhas de DNS", str(result.dns_failures)),
+        ("Consultas DNS inconclusivas", str(result.dns_unknown)),
         ("Sessão", result.assessment()[1]),
         ("Última rodada", advice(result.samples[-1])),
         ("Pausas na coleta", str(result.gaps)),

@@ -23,6 +23,16 @@ KEEP_DAYS = 30
 LIMIT = 200
 CONNECT = "Conectividade"
 SPEED = "Teste de velocidade"
+TOOL_NAMES = {
+    "ping": "Ping",
+    "tracert": "Traceroute",
+    "nslookup": "Consulta DNS",
+    "mtr": ROUTE_NAME,
+    "lan": "Rede local",
+    "wifi": "Wi-Fi",
+    "ports": "Portas TCP",
+    "tcp_path": "Caminho TCP",
+}
 
 
 @dataclass(frozen=True)
@@ -209,8 +219,10 @@ class Journal:
             db.execute("""CREATE TABLE IF NOT EXISTS checks(
                 id INTEGER PRIMARY KEY, stamp REAL, name TEXT, summary TEXT, detail TEXT, payload TEXT)""")
             if clear:
-                if clear == CONNECT:
-                    db.execute("DELETE FROM checks WHERE name=?", (CONNECT,))
+                if clear == ROUTE_NAME:
+                    db.execute("DELETE FROM checks WHERE name IN (?, ?)", (ROUTE_NAME, "MTR"))
+                elif clear == CONNECT or clear in TOOL_NAMES.values():
+                    db.execute("DELETE FROM checks WHERE name=?", (clear,))
                 elif clear == "all":
                     db.execute("DELETE FROM checks")
                 else:
@@ -254,6 +266,7 @@ class Journal:
 class JournalWorker(QThread):
     changed = Signal(object, bool, str)
     speed_removed = Signal()
+    rounds_removed = Signal()
 
     def __init__(self, parent, store=None):
         super().__init__(parent)
@@ -291,9 +304,14 @@ class JournalWorker(QThread):
                     errors[SPEED] = "Histórico de velocidade indisponível."
             if kind not in ("speed", "clear_speed"):
                 try:
-                    saved = self.store.query(
-                        write=entry, clear=kind if kind in ("all", CONNECT) else None, days=days
-                    )
+                    if kind == "clear":
+                        saved = self.store.query(clear=entry, days=days)
+                        if entry in (CONNECT, "all"):
+                            self.rounds_removed.emit()
+                    else:
+                        saved = self.store.query(
+                            write=entry, clear=CONNECT if kind == CONNECT else None, days=days
+                        )
                     errors.pop(CONNECT, None)
                 except (sqlite3.Error, OSError, TypeError, ValueError):
                     errors[CONNECT] = "Não foi possível acessar o diário de verificações."

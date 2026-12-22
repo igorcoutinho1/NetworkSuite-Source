@@ -10,13 +10,23 @@ from workers.ip_worker import active_interface
 from workers.native_tools import WINDOWS, process_options, tool
 
 
+def select_radio(connected):
+    if len(connected) > 1:
+        active, _ = active_interface()
+        for item in connected:
+            if item.get("Nome", item.get("Name")) == active:
+                return item
+    return connected[0] if connected else {}
+
+
 def parse_nmcli(text):
+    connected = []
     rows = csv.reader(text.splitlines(), delimiter=":", escapechar="\\", quoting=csv.QUOTE_NONE)
     for row in rows:
         if len(row) not in (6, 7) or row[0] != "*":
             continue
         _, ssid, channel, strength, security, device, *freq = row
-        return {
+        data = {
             "Nome": device,
             **({"Frequência": freq[0]} if freq and freq[0] else {}),
             "SSID": ssid or "Rede oculta",
@@ -25,10 +35,12 @@ def parse_nmcli(text):
             "Autenticação": security or "—",
             "Estado": "Conectado",
         }
-    return {}
+        connected.append(data)
+    return select_radio(connected)
 
 
 def parse_netsh(text):
+    interfaces = []
     data = {}
     for line in text.splitlines():
         key, sep, value = line.partition(":")
@@ -36,11 +48,12 @@ def parse_netsh(text):
         if not sep or not key or "bssid" in key.lower():
             continue
         if key in ("Name", "Nome") and data:
-            if "Signal" in data or "Sinal" in data:
-                break
+            interfaces.append(data)
             data = {}
         data[key] = value.strip()
-    return data
+    interfaces.append(data)
+    connected = [item for item in interfaces if "Signal" in item or "Sinal" in item]
+    return select_radio(connected) or data
 
 
 def link_details(text):

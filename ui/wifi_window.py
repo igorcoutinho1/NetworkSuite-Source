@@ -35,6 +35,7 @@ class WifiWindow(QWidget):
         super().__init__()
         self.fields = []
         self.result = None
+        self.measuring = False
         self.worker = WifiWorker(self)
         self.worker.result_ready.connect(self.populate_data)
         self.worker.error.connect(self.show_error)
@@ -181,6 +182,12 @@ class WifiWindow(QWidget):
         area.setWidget(widget)
         layout.addWidget(area, 1)
 
+    def clear_fields(self):
+        for pair in self.fields:
+            for widget in pair:
+                widget.clear()
+                widget.hide()
+
     def reset(self):
         self.result = None
         self.export_btn.setEnabled(False)
@@ -190,10 +197,7 @@ class WifiWindow(QWidget):
         self.detail.setText(
             "O gráfico mostra cada rodada. Um × indica ping sem resposta. Lacunas indicam falta de leitura."
         )
-        for pair in self.fields:
-            for widget in pair:
-                widget.clear()
-                widget.hide()
+        self.clear_fields()
         for dial in self.dials:
             dial.set_value(None)
         for curve in self.curves + self.misses:
@@ -225,19 +229,22 @@ class WifiWindow(QWidget):
         self.controls(True)
 
     def toggle(self):
-        if self.monitor_worker.isRunning():
+        if self.measuring:
             self.start.setEnabled(False)
-            self.monitor_worker.stop()
+            if self.monitor_worker.isRunning():
+                self.monitor_worker.stop()
             return
         self.reset()
         self.controls(False)
         self.start.setEnabled(True)
         self.tabs.setCurrentIndex(0)
+        self.measuring = True
         self.start.setText("Parar teste")
         self.status.setText("Confirmando a rota do Wi-Fi…")
         self.monitor_worker.begin(self.mode.currentIndex() == 1)
 
     def completed(self):
+        self.measuring = False
         self.controls(True)
         self.start.setText("Testar qualidade")
         if self.result:
@@ -258,7 +265,12 @@ class WifiWindow(QWidget):
         self.result = result
         points = result.samples
         point = points[-1]
-        self.populate_data(result.radio)
+        if point.note:
+            self.lbl_signal_text.setText("—")
+            self.radio.setText(point.note)
+            self.clear_fields()
+        else:
+            self.populate_data(result.radio)
         a, b = result.local, result.external
         self.dials[0].set_value(point.signal)
         for dial, value in zip(self.dials[1:], (a.mean, a.jitter, a.loss), strict=True):
@@ -266,11 +278,15 @@ class WifiWindow(QWidget):
         clock = (
             f"{point.elapsed:.0f} s" if self.monitor_worker.continuous else f"{point.elapsed:.0f} / 60 s"
         )
-        self.status.setText(f"{clock}    ·    " + advice(point))
+        message = advice(point)
+        if result.dns_failures and not point.note:
+            message += f"   ·   Falhas de DNS na sessão · {result.dns_failures}"
+        self.status.setText(f"{clock}    ·    " + message)
         tone(
             self.status,
             "good"
-            if point.local[0] == point.external[0] == "ok"
+            if not (result.dns_failures or result.dns_unknown)
+            and point.local[0] == point.external[0] == "ok"
             and point.local[1] <= 30
             and point.external[1] <= 100
             else "warning",
@@ -290,7 +306,7 @@ class WifiWindow(QWidget):
         self.plot.setXRange(max(0, x[0] - 1), max(60, x[-1] + 1), padding=0)
         self.plot.setYRange(-peak * 0.06, peak * 1.09, padding=0)
         self.detail.setText(
-            f"Internet    {shown(b.mean)} ms em média    ·    Jitter {shown(b.jitter)} ms    ·    Perda {shown(b.loss)} %      /      DNS    {result.dns}"
+            f"Internet    {shown(b.mean)} ms em média    ·    Jitter {shown(b.jitter)} ms    ·    Perda {shown(b.loss)} %      /      Último DNS    {result.dns}"
         )
         self.detail.setToolTip(
             "Roteador   "
@@ -342,10 +358,7 @@ class WifiWindow(QWidget):
         if self.result is None:
             self.status.setText("Leitura do adaptador concluída.")
             self.dials[0].set_value(signal)
-        for pair in self.fields:
-            for widget in pair:
-                widget.clear()
-                widget.hide()
+        self.clear_fields()
         target_keys = [
             "Nome",
             "Descrição",

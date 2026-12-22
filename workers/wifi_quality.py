@@ -161,6 +161,8 @@ class Result:
     tcp_ok: int
     slow_local: int
     slow_external: int
+    dns_failures: int = 0
+    dns_unknown: int = 0
 
     def assessment(self):
         a, b = self.local, self.external
@@ -169,6 +171,8 @@ class Result:
                 "warning",
                 f"Pausas de coleta após mudança de rota ou falha de leitura · {self.gaps}. Confira Eventos.",
             )
+        if a.unknown or b.unknown:
+            return "warning", "Há leituras inconclusivas. Confira o utilitário de ping e as permissões."
         if a.missed and not b.missed and b.replies:
             return "warning", "Só o roteador perdeu respostas ICMP. Ele pode limitar o ping."
         if a.missed:
@@ -183,8 +187,13 @@ class Result:
                     f"Sem resposta externa ao ping em {b.missed} rodadas. TCP 443 respondeu em {self.tcp_ok}.",
                 )
             return "warning", "Faltaram respostas externas. Compare outro destino em Conectividade."
-        if a.unknown or b.unknown:
-            return "warning", "Há leituras inconclusivas. Confira o utilitário de ping e as permissões."
+        if self.dns_failures:
+            return (
+                "warning",
+                f"Os dois pings responderam. Falhas de DNS registradas · {self.dns_failures}.",
+            )
+        if self.dns_unknown:
+            return "warning", "Os dois pings responderam. Houve consulta DNS inconclusiva."
         if self.slow_local:
             return (
                 "warning",
@@ -225,9 +234,15 @@ class Session:
         self.samples = deque(maxlen=120)
         self.events = deque(maxlen=30)
         self.dns = "—"
+        self.dns_failures = self.dns_unknown = 0
         self.gaps = self.rounds = 0
         self.previous = None
         self.tcp_ok = self.slow_local = self.slow_external = 0
+
+    def record_dns(self, reading):
+        self.dns = reading.detail + " · " + reading.duration
+        self.dns_failures += int(reading.ok is False)
+        self.dns_unknown += int(reading.ok is None)
 
     def record(self, radio, point):
         self.local.add(point.local)
@@ -263,6 +278,8 @@ class Session:
             self.tcp_ok,
             self.slow_local,
             self.slow_external,
+            self.dns_failures,
+            self.dns_unknown,
         )
 
 
@@ -327,7 +344,7 @@ class WifiQualityWorker(QThread):
                     if verified_path(data) != path:
                         note = OTHER
                     elif dns:
-                        session.dns = dns.detail + " · " + dns.duration
+                        session.record_dns(dns)
                         next_dns = elapsed + 10
                 if note:
                     point = Point(elapsed, None, UNAVAILABLE, UNAVAILABLE, note)

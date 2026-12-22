@@ -110,7 +110,9 @@ class IncidentCenter(QWidget):
                 self.ranking.item(row, 6).setForeground(QColor(RED))
         self.ranking.setCurrentCell(max(0, current), 0)
         self.ranking.blockSignals(False)
-        self.select_device()
+        if current < 0:
+            self.offset = 0
+        self.move(0)
 
     def select_device(self, *args):
         self.offset = 0
@@ -120,6 +122,9 @@ class IncidentCenter(QWidget):
         self.timeline.setRowCount(0)
         row = self.ranking.currentRow()
         if row < 0:
+            self.prev.setEnabled(False)
+            self.next.setEnabled(False)
+            self.title.setText("Linha do tempo    ·    Sem incidentes")
             return
         rows = self.report.ranks[row].rows
         self.offset = max(0, self.offset + step * PAGE)

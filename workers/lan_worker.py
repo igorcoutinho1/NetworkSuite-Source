@@ -181,6 +181,7 @@ def parse_output(raw, plan, link, reverse):
         if "error" in obj:
             raise LanError(explain(obj["error"]))
         start = obj["start"]
+        expected_rate = plan.cap * 1_000_000 // plan.streams
         test = start["test_start"]
         peers = start["connected"]
         if (
@@ -189,6 +190,7 @@ def parse_output(raw, plan, link, reverse):
             or test.get("bidir")
             or test["num_streams"] != plan.streams
             or test["duration"] != plan.seconds
+            or any(part.get("target_bitrate", expected_rate) != expected_rate for part in (start, test))
             or len(peers) != plan.streams
             or any(
                 peer["local_host"] != link.address
