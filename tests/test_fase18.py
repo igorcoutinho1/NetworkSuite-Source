@@ -9,10 +9,12 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from PySide6.QtWidgets import QApplication
 
 from scripts import release
 from ui.about_window import AboutWindow
+from utils import release_trust as trust
 from workers import lan_worker, native_tools
 from workers import update_worker as u
 
@@ -44,11 +46,17 @@ class ManifestTests(unittest.TestCase):
     def setUp(self):
         packages = [entry(u.WINDOWS_PACKAGE, b"MZdata"), entry(u.LINUX_PACKAGE, b"\x1f\x8b\x08data")]
         self.sums = "".join(f"{a['digest'][7:]}  {a['name']}\n" for a in packages).encode()
+        key = Ed25519PrivateKey.generate()
+        self.enterContext(
+            patch.object(trust, "PUBLIC_KEY_HEX", key.public_key().public_bytes_raw().hex())
+        )
+        files = {a["name"]: (a["size"], a["digest"][7:]) for a in packages}
+        self.signature = key.sign(trust.signed_bytes("v2.0.0", files))
         self.data = dict(
             tag_name="v2.0.0",
             draft=False,
             prerelease=False,
-            assets=[*packages, entry(u.SUMS, self.sums)],
+            assets=[*packages, entry(u.SIGNATURE, self.signature), entry(u.SUMS, self.sums)],
         )
 
     def check(self, *, manifest=None, api=None):
@@ -60,6 +68,7 @@ class ManifestTests(unittest.TestCase):
         responses = [
             api if api is not None else reply(json.dumps(self.data).encode()),
             reply(self.sums if manifest is None else manifest),
+            reply(self.signature),
         ]
         with patch.object(u.requests, "get", side_effect=responses) as get:
             worker.run()
@@ -85,7 +94,7 @@ class ManifestTests(unittest.TestCase):
 
     def test_correct_manifest_offers_platform_only(self):
         get = self.check()
-        self.assertEqual(get.call_count, 2)
+        self.assertEqual(get.call_count, 3)
         self.assertFalse(self.errors)
         self.assertEqual(self.found[0].name, u.LINUX_PACKAGE)
         for call in get.call_args_list:

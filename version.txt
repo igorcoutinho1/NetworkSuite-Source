@@ -1,7 +1,7 @@
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(1, 21, 0, 0),
-    prodvers=(1, 21, 0, 0),
+    filevers=(2, 0, 0, 0),
+    prodvers=(2, 0, 0, 0),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -16,12 +16,12 @@ VSVersionInfo(
         '041604b0',
         [StringStruct('CompanyName', 'Igor Coutinho'),
         StringStruct('FileDescription', 'Network Diagnostic Suite'),
-        StringStruct('FileVersion', '1.21.0'),
+        StringStruct('FileVersion', '2.0.0'),
         StringStruct('InternalName', 'NetworkSuite'),
         StringStruct('LegalCopyright', 'Copyright (c) 2026 Igor Coutinho'),
         StringStruct('OriginalFilename', 'NetworkDiagnosticSuite.exe'),
         StringStruct('ProductName', 'Network Diagnostic Suite'),
-        StringStruct('ProductVersion', '1.21.0')])
+        StringStruct('ProductVersion', '2.0.0')])
       ]),
     VarFileInfo([VarStruct('Translation', [1046, 1200])])
   ]

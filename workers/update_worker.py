@@ -9,19 +9,22 @@ import sys
 import tempfile
 import time
 from contextlib import closing
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
 import requests
 from PySide6.QtCore import QThread, Signal
 
-REPOSITORY = "igorcoutinho1/Network-Diagnostic-Suite"
+from utils import release_trust as trust
+
+REPOSITORY = trust.REPOSITORY
 WINDOWS_PACKAGE = "NetworkDiagnosticSuite.exe"
 LINUX_PACKAGE = "NetworkDiagnosticSuite-Linux-x86_64.tar.gz"
 PACKAGES = {WINDOWS_PACKAGE: "Windows x64", LINUX_PACKAGE: "Linux x86-64"}
-SUMS = "SHA256SUMS"
-MAX_BYTES = 300 * 1024 * 1024
+SUMS = trust.SUMS
+SIGNATURE = trust.SIGNATURE
+MAX_BYTES = trust.LIMIT
 MAX_METADATA = 1024 * 1024
 CHECK_URL = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
 CDN = {"release-assets.githubusercontent.com", "objects.githubusercontent.com"}
@@ -58,14 +61,24 @@ class Asset:
     size: int
     digest: str
     name: str = ARTIFACT
+    proof: tuple = ()
+
+    def verify_proof(self):
+        if len(self.proof) != 2:
+            raise trust.SignatureError("Pacote sem assinatura.")
+        entries, signature = self.proof
+        files = dict(entries)
+        if files.get(self.name) != (self.size, self.digest):
+            raise trust.SignatureError("O pacote diverge da assinatura.")
+        trust.verify(self.tag, files, signature)
 
     def validate(self):
         version(self.tag)
         if (
-            self.name not in (*PACKAGES, SUMS)
+            self.name not in (*PACKAGES, SUMS, SIGNATURE)
             or self.url != f"https://github.com/{REPOSITORY}/releases/download/{self.tag}/{self.name}"
             or type(self.size) is not int
-            or not 0 < self.size <= (1024 if self.name == SUMS else MAX_BYTES)
+            or not 0 < self.size <= (MAX_BYTES if self.name in PACKAGES else 1024)
             or not re.fullmatch("[a-f0-9]{64}", self.digest)
         ):
             raise ValueError("Metadados inválidos")
@@ -93,12 +106,15 @@ def asset_for(data, name):
     return asset
 
 
-def newer_release(current, data, artifact=ARTIFACT):
+def newer_release(current, data, artifact=ARTIFACT, *, candidate=False):
     if artifact not in PACKAGES:
         raise MissingPackage("Sem pacote para esta plataforma.")
     if not isinstance(data, dict) or any(type(data.get(f)) is not bool for f in ("draft", "prerelease")):
         raise ValueError("Publicação inválida")
-    if data["prerelease"] or data["draft"] or version(data["tag_name"]) <= version(current):
+    if data["prerelease"] or data["draft"]:
+        return None
+    remote, installed = version(data["tag_name"]), version(current)
+    if remote < installed or (remote == installed and not candidate):
         return None
     return asset_for(data, artifact)
 
@@ -181,12 +197,24 @@ def verified_file(asset, check):
 def verify_manifest(data, check):
     try:
         packages = [asset_for(data, name) for name in PACKAGES]
-        expected = "".join(f"{p.digest}  {p.name}\n" for p in packages).encode("ascii")
+        files = {p.name: (p.size, p.digest) for p in packages}
+        expected = trust.manifest(files)
         sums = asset_for(data, SUMS)
         if sums.size != len(expected) or verified_file(sums, check) != expected:
             raise InvalidManifest
     except (ValueError, TypeError, KeyError) as exc:
         raise InvalidManifest from exc
+    try:
+        if len(data["assets"]) != len(files) + 2:
+            raise ValueError
+        asset = asset_for(data, SIGNATURE)
+        if asset.size != 64:
+            raise ValueError
+        signature = verified_file(asset, check)
+        trust.verify(data["tag_name"], files, signature)
+        return tuple(files.items()), signature
+    except (KeyError, ValueError, TypeError) as exc:
+        raise trust.SignatureError from exc
 
 
 class Transfer(QThread):
@@ -210,9 +238,10 @@ class Transfer(QThread):
 class UpdateCheckerWorker(Transfer):
     update_found = Signal(object)
 
-    def __init__(self, current_version, artifact=ARTIFACT, parent=None):
+    def __init__(self, current_version, artifact=ARTIFACT, parent=None, *, candidate=False):
         super().__init__(parent)
         self.current_version = current_version
+        self.candidate = candidate
         self.artifact = artifact
 
     def run(self):
@@ -229,15 +258,17 @@ class UpdateCheckerWorker(Transfer):
                 if response.status_code != 200:
                     raise ValueError("Resposta HTTP inesperada")
                 data = json.loads(b"".join(stream(response, MAX_METADATA, self._check)))
-            result = newer_release(self.current_version, data, self.artifact)
+            result = newer_release(self.current_version, data, self.artifact, candidate=self.candidate)
             if result is not None:
-                verify_manifest(data, self._check)
+                result = replace(result, proof=verify_manifest(data, self._check))
             self._check()
             self.update_found.emit(result)
         except InterruptedError:
             self.cancelled.emit()
         except MissingPackage as exc:
             self.failure(str(exc))
+        except trust.SignatureError:
+            self.failure("Não foi possível confirmar a assinatura Ed25519. Download bloqueado.")
         except InvalidManifest:
             self.failure(
                 "O manifesto da versão está ausente ou diverge dos pacotes. Download bloqueado."
@@ -274,6 +305,7 @@ class UpdateDownloaderWorker(Transfer):
             self.asset.validate()
             if self.asset.name != ARTIFACT:
                 raise ValueError("Plataforma divergente")
+            self.asset.verify_proof()
             self.directory.mkdir(parents=True, exist_ok=True)
             with (
                 self._open() as response,

@@ -700,6 +700,12 @@ def audit(directory: Path) -> list[dict]:
         )
 
         good_file = b"MZcdefghij" if ARTIFACT.endswith(".exe") else b"\x1f\x8b\x08defghij"
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+        from utils import release_trust as trust
+
+        key = Ed25519PrivateKey.generate()
+        public = key.public_key().public_bytes_raw().hex()
         for tag, expected in [("v1.2.0", False), ("v1.3.0", False), ("v1.4.0", True)]:
             version = UpdateCheckerWorker("v1.3.0")
             reported = []
@@ -708,6 +714,8 @@ def audit(directory: Path) -> list[dict]:
             )
             digest = hashlib.sha256(good_file).hexdigest()
             manifest = "".join(f"{digest}  {name}\n" for name in PACKAGES).encode("ascii")
+            files = {name: (len(good_file), digest) for name in PACKAGES}
+            signature = key.sign(trust.signed_bytes(tag, files))
             fake_release = {
                 "tag_name": tag,
                 "draft": False,
@@ -720,10 +728,14 @@ def audit(directory: Path) -> list[dict]:
                         "size": len(payload),
                         "browser_download_url": f"https://github.com/{REPOSITORY}/releases/download/{tag}/{name}",
                     }
-                    for name, payload in [*((p, good_file) for p in PACKAGES), (SUMS, manifest)]
+                    for name, payload in [
+                        *((p, good_file) for p in PACKAGES),
+                        (SUMS, manifest),
+                        (trust.SIGNATURE, signature),
+                    ]
                 ],
             }
-            with patch("requests.get") as get:
+            with patch.object(trust, "PUBLIC_KEY_HEX", public), patch("requests.get") as get:
                 get.side_effect = [
                     Mock(
                         status_code=200,
@@ -731,7 +743,7 @@ def audit(directory: Path) -> list[dict]:
                         is_redirect=False,
                         iter_content=Mock(return_value=[payload]),
                     )
-                    for payload in (json.dumps(fake_release).encode(), manifest)
+                    for payload in (json.dumps(fake_release).encode(), manifest, signature)
                 ]
                 version.run()
             check(
@@ -740,14 +752,16 @@ def audit(directory: Path) -> list[dict]:
                 reported == [expected],
                 "Oferecida" if reported == [True] else "Sem oferta",
             )
-        asset = newer_release("v1.3.0", fake_release)
+        from dataclasses import replace
+
+        asset = replace(newer_release("v1.3.0", fake_release), proof=(tuple(files.items()), signature))
 
         def download(payload):
             received, failed = [], []
             update = UpdateDownloaderWorker(asset, out)
             update.downloaded.connect(received.append)
             update.error.connect(failed.append)
-            with patch.object(update, "_open") as stream:
+            with patch.object(trust, "PUBLIC_KEY_HEX", public), patch.object(update, "_open") as stream:
                 response = stream.return_value.__enter__.return_value
                 response.headers = {}
                 response.iter_content.return_value = [payload]

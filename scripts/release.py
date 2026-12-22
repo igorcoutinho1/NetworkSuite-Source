@@ -1,4 +1,4 @@
-"""Valida a versão e os pacotes. Publica apenas via --publish no job de tags."""
+"""Valida a versão e os pacotes. Publica somente com assinatura externa e acionamento manual."""
 
 import argparse
 import hashlib
@@ -6,17 +6,25 @@ import json
 import os
 import re
 import subprocess
+import sys
+import time
 from pathlib import Path
 
-SOURCE = "igorcoutinho1/NetworkSuite-Source"
-PUBLIC = "igorcoutinho1/Network-Diagnostic-Suite"
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from utils import release_trust as trust
+
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = ("NetworkDiagnosticSuite.exe", "NetworkDiagnosticSuite-Linux-x86_64.tar.gz")
-LIMIT = 300 * 1024 * 1024
+
+SOURCE = "igorcoutinho1/NetworkSuite-Source"
+PUBLIC = trust.REPOSITORY
+PACKAGES = tuple(trust.PLATFORMS)
+LIMIT = trust.LIMIT
 
 
 def validate_tag(tag, root=ROOT):
-    match = re.fullmatch(r"v([0-9]{1,6})\.([0-9]{1,6})\.([0-9]{1,6})", tag)
+    match = re.fullmatch(r"v(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})", tag)
     if not match:
         raise ValueError("Use uma tag estável no formato v1.2.3.")
     version = tag[1:]
@@ -42,22 +50,45 @@ def identity(path):
 
 def prepare(folder):
     files = {name: identity(folder / name) for name in PACKAGES}
-    sums = folder / "SHA256SUMS"
-    with sums.open("x", encoding="ascii", newline="\n") as stream:
-        for name, (_, digest) in files.items():
-            stream.write(f"{digest}  {name}\n")
-    files[sums.name] = identity(sums)
+    with (folder / trust.SUMS).open("xb") as stream:
+        stream.write(trust.manifest(files))
+    files[trust.SUMS] = identity(folder / trust.SUMS)
     return files
 
 
-def verify_draft(data, tag, files):
-    if data["tag_name"] != tag or data["draft"] is not True or data["prerelease"] is not False:
-        raise ValueError("Rascunho divergente.")
+def inspect_packages(folder):
+    files = {name: identity(folder / name) for name in (*PACKAGES, trust.SUMS)}
+    expected = trust.manifest(files)
+    if files[trust.SUMS] != (len(expected), hashlib.sha256(expected).hexdigest()):
+        raise ValueError("SHA256SUMS diverge dos pacotes.")
+    return files
+
+
+def verify_local(tag, folder):
+    files = inspect_packages(folder)
+    signature = folder / trust.SIGNATURE
+    files[signature.name] = identity(signature)
+    if files[signature.name][0] != 64:
+        raise ValueError("Tamanho da assinatura inválido.")
+    trust.verify(tag, files, signature.read_bytes())
+    return files
+
+
+def verify_remote(data, tag, files, *, draft):
+    if data["tag_name"] != tag or data["draft"] is not draft or data["prerelease"] is not False:
+        raise ValueError("Versão ou estado da publicação divergente.")
     assets = data["assets"]
     if len(assets) != len(files) or {item["name"] for item in assets} != set(files):
         raise ValueError("A lista de arquivos no GitHub está incompleta ou incorreta.")
     for item in assets:
-        size, digest = files[item["name"]]
+        name = item["name"]
+        if (
+            not draft
+            and item.get("browser_download_url")
+            != f"https://github.com/{PUBLIC}/releases/download/{tag}/{name}"
+        ):
+            raise ValueError("Origem do download público incorreta.")
+        size, digest = files[name]
         if item["state"] != "uploaded" or item["size"] != size or item["digest"] != "sha256:" + digest:
             raise ValueError("O tamanho ou o SHA-256 do arquivo enviado é diferente do pacote testado.")
 
@@ -68,29 +99,26 @@ def gh(*args):
 
 def publish(tag, folder, files):
     validate_tag(tag)
+    if verify_local(tag, folder) != files:
+        raise ValueError("Os arquivos mudaram após a validação.")
+    check_channel()
     if (
         os.environ.get("GITHUB_REPOSITORY") != SOURCE
-        or os.environ.get("GITHUB_EVENT_NAME") != "push"
+        or os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch"
         or os.environ.get("GITHUB_REF") != "refs/tags/" + tag
         or not os.environ.get("GH_TOKEN")
     ):
         raise RuntimeError(
             "A publicação exige uma tag do repositório de origem e o token de publicação."
         )
-    if set(files) != {*PACKAGES, "SHA256SUMS"} or any(
-        identity(folder / name) != files[name] for name in files
-    ):
-        raise ValueError("Os arquivos mudaram após a validação.")
     latest = json.loads(gh("release", "view", "--repo", PUBLIC, "--json", "tagName"))["tagName"]
     if not re.fullmatch(r"v?[0-9]+\.[0-9]+\.[0-9]+", latest) or tuple(
         map(int, latest.lstrip("v").split("."))
     ) >= tuple(map(int, tag[1:].split("."))):
         raise RuntimeError("Já existe uma versão estável igual ou mais recente.")
-    notes = (
-        f"Network Diagnostic Suite {tag} para Windows x64 e Linux x86-64.\n\n"
-        "No Windows, baixe o arquivo .exe. No Linux, extraia o .tar.gz e abra NetworkDiagnosticSuite. "
-        "Confira o SHA-256 do download em SHA256SUMS. A atualização é manual e mantém o perfil do usuário."
-    )
+    notes = (ROOT / "RELEASE_NOTES.md").read_text(encoding="utf-8")
+    if not notes.startswith(f"# Network Diagnostic Suite {tag}\n"):
+        raise ValueError("As notas não correspondem à versão.")
     gh(
         "release",
         "create",
@@ -106,8 +134,23 @@ def publish(tag, folder, files):
     )
     release = json.loads(gh("release", "view", tag, "--repo", PUBLIC, "--json", "databaseId"))
     endpoint = f"repos/{PUBLIC}/releases/{int(release['databaseId'])}"
-    verify_draft(json.loads(gh("api", endpoint)), tag, files)
+    verify_remote(json.loads(gh("api", endpoint)), tag, files, draft=True)
     gh("api", "--method", "PATCH", endpoint, "-F", "draft=false", "-f", "make_latest=true")
+
+    verify_latest(tag, files)
+
+
+def verify_latest(tag, files):
+    for attempt in range(4):
+        live = json.loads(gh("api", f"repos/{PUBLIC}/releases/latest"))
+        if live.get("tag_name") == tag:
+            verify_remote(live, tag, files, draft=False)
+            return
+        if attempt < 3:
+            time.sleep(2**attempt)
+    raise RuntimeError(
+        "O canal público não aponta para a versão esperada. Confira a release antes de repetir."
+    )
 
 
 def check_channel(root=ROOT):
@@ -120,17 +163,27 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("tag")
     parser.add_argument("--packages", type=Path)
-    parser.add_argument("--publish", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--stable", action="store_true")
+    mode.add_argument("--publish", action="store_true")
+    mode.add_argument("--verify", action="store_true")
+    mode.add_argument("--verify-live", action="store_true")
     args = parser.parse_args()
     validate_tag(args.tag)
-    if args.publish:
+    if args.stable or args.publish:
         check_channel()
-    if args.publish and not args.packages:
-        parser.error("Informe a pasta dos pacotes.")
-    if args.packages:
-        files = prepare(args.packages)
+        print("Chave pública SHA-256", trust.fingerprint())
+    if args.publish or args.verify or args.verify_live:
+        if not args.packages:
+            parser.error("Informe a pasta dos pacotes.")
+        files = verify_local(args.tag, args.packages)
+        print("Assinatura Ed25519, manifesto e dois pacotes conferidos.")
         if args.publish:
             publish(args.tag, args.packages, files)
+        elif args.verify_live:
+            verify_latest(args.tag, files)
+    elif args.packages:
+        prepare(args.packages)
 
 
 if __name__ == "__main__":

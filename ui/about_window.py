@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
 
 from constants import APP_NAME, APP_VERSION, AUTHOR, DOWNLOADS_DIR, RELEASE_CANDIDATE
 from ui.dashboard import panel
+from utils import release_trust as trust
 from utils.theme import label, tone
 from workers.update_worker import (
     ARTIFACT,
@@ -34,6 +35,17 @@ class AboutWindow(QWidget):
         body.addWidget(
             label(f"{self.current_version} {RELEASE_CANDIDATE}   ·   Desenvolvido por {AUTHOR}")
         )
+        try:
+            mark = trust.fingerprint()
+            status = label(f"Chave Ed25519   ·   {mark[:16]}…")
+            status.setToolTip("SHA-256 da chave pública\n" + mark)
+        except trust.SignatureError:
+            status = label(
+                "Chave de distribuição pendente. Esta compilação bloqueia o download de atualizações."
+            )
+            tone(status, "warning")
+        status.setWordWrap(True)
+        body.addWidget(status)
         layout.addWidget(box)
         box, body = panel()
         head = QHBoxLayout()
@@ -72,7 +84,7 @@ class AboutWindow(QWidget):
         body.addLayout(controls)
         layout.addWidget(box)
         info = label(
-            "A suíte compara o manifesto SHA256SUMS com os dados do GitHub e verifica o arquivo antes de salvá-lo em Downloads. A instalação é manual."
+            "O download exige assinatura Ed25519 e manifesto válidos. A suíte confere o SHA-256 antes de salvar o arquivo em Downloads. A instalação é manual."
         )
         info.setWordWrap(True)
         layout.addWidget(info)
@@ -94,7 +106,12 @@ class AboutWindow(QWidget):
         self.btn_cancel.show()
         self.message("Consultando a versão e o manifesto no GitHub…")
         if self.checker_worker is None:
-            self.checker_worker = UpdateCheckerWorker(self.current_version, ARTIFACT, self)
+            self.checker_worker = UpdateCheckerWorker(
+                self.current_version,
+                ARTIFACT,
+                self,
+                candidate=bool(RELEASE_CANDIDATE) and self.current_version == f"v{APP_VERSION}",
+            )
             self.checker_worker.update_found.connect(self.on_update_checked)
             self.checker_worker.error.connect(self.on_update_error)
             self.checker_worker.cancelled.connect(self.on_cancelled)
@@ -114,7 +131,8 @@ class AboutWindow(QWidget):
             self.message("Nenhuma versão mais recente disponível.", "good")
         else:
             self.message(
-                f"Versão {asset.tag} para {PACKAGES[asset.name]}   ·   Manifesto conferido.", "info"
+                f"Versão {asset.tag} para {PACKAGES[asset.name]}   ·   Assinatura e manifesto válidos.",
+                "info",
             )
             size = f"{asset.size / 1000000:.1f}".replace(".", ",")
             self.package.setText(f"{asset.name}   ·   {size} MB\nSHA-256    {asset.digest}")

@@ -1,10 +1,10 @@
 # Network Diagnostic Suite
 
-Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.21.0 RC1 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
+Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 2.0.0 RC2 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
 
 ## Antes de testar
 
-Se você usa um clone antigo, guarde uma cópia particular do histórico, das preferências e dos relatórios antes de trocar de branch. A versão 1.21.0 reutiliza o perfil das versões 1.9.0 a 1.20.0. Antes de testar, crie uma cópia na versão anterior se precisar voltar a ela. Os arquivos de clones antigos que estão fora do perfil permanecem no local original. A alternativa mais simples é descompactar o código da versão de teste em uma pasta nova.
+Se você usa um clone antigo, guarde uma cópia particular do histórico, das preferências e dos relatórios antes de trocar de branch. A versão 2.0.0 reutiliza o perfil das versões 1.9.0 a 1.21.0. Antes de testar, crie uma cópia na versão anterior se precisar voltar a ela. Os arquivos de clones antigos que estão fora do perfil permanecem no local original. A alternativa mais simples é descompactar o código da versão de teste em uma pasta nova.
 
 O executável pode ser aberto sem instalar Python. Para executar o código-fonte no PowerShell, use Python 3.11 e abra a pasta que contém `main.py`.
 
@@ -88,7 +88,7 @@ O diário guarda o resumo e até as últimas 50 linhas por execução de Ping, T
 
 O backup contém os registros já gravados de verificações, velocidade, estabilidade, equipamentos e painel NOC. Cada banco é lido em sua própria transação. Encerre as coletas antes de criar a cópia se precisar incluir a última rodada. A pasta de exportação do computador de destino é preservada. Relatórios, logs e outras cópias não entram no arquivo. Os backups ficam fora da limpeza dos históricos e podem guardar dados de rede antigos. Mantenha uma cópia também em outra unidade sob seu controle.
 
-A versão 1.21.0 lê NDSB 1, criado na versão 1.14.0, e grava NDSB 2 com as regras e os incidentes do NOC. A versão 1.14.0 não abre as novas cópias. O formato usa AES-256-GCM e Argon2id com 64 MiB, três passagens, quatro vias e salt aleatório de 16 bytes. O limite é 128 MiB de dados serializados e 4 MiB por registro. A proteção se aplica ao arquivo de backup. O perfil em uso e os arquivos temporários da restauração no diretório do usuário são locais e não recebem essa criptografia. A suíte reconstrói os bancos com seu próprio esquema. Se o processo parar no meio da troca, abra a mesma versão novamente para recuperar o perfil antes de iniciar a coleta.
+A versão 2.0.0 lê NDSB 1, criado na versão 1.14.0, e grava NDSB 2 com as regras e os incidentes do NOC. A versão 1.14.0 não abre as novas cópias. O formato usa AES-256-GCM e Argon2id com 64 MiB, três passagens, quatro vias e salt aleatório de 16 bytes. O limite é 128 MiB de dados serializados e 4 MiB por registro. A proteção se aplica ao arquivo de backup. O perfil em uso e os arquivos temporários da restauração no diretório do usuário são locais e não recebem essa criptografia. A suíte reconstrói os bancos com seu próprio esquema. Se o processo parar no meio da troca, abra a mesma versão novamente para recuperar o perfil antes de iniciar a coleta.
 
 ### Como controlar o histórico
 
@@ -321,7 +321,7 @@ Para compilar em Linux com Python 3.11 e ambiente virtual ativo, use `python -m 
 - O IP público começa oculto. Por padrão, o aplicativo consulta o ipify a cada 30 segundos e ao trocar de rede. Para impedir essas consultas, desmarque **Consultar o IP público no serviço ipify** e salve.
 - A busca e a seleção automática consultam serviços de localização por IP (ipinfo.io ou ipwho.is) e os catálogos do Speedtest. Uma busca complementar pode enviar a cidade estimada ao Speedtest. Se os servidores regionais forem incompatíveis, a alternativa automática usa speed.cloudflare.com. O uso de um ID já selecionado dispensa nova consulta de localização. Os serviços acessados e os servidores de medição recebem o IP da conexão mesmo com o rodapé oculto.
 - **Sobre → Verificar atualizações** consulta a versão estável do repositório público. A suíte aceita o executável de Windows x64 ou o arquivo compactado de Linux x86-64 conforme o sistema. Se faltar o pacote esperado, a tela avisa. Versões de homologação ficam fora da consulta.
-- A consulta verifica as duas plataformas e compara o conteúdo de `SHA256SUMS` com os hashes da API antes de oferecer o download. A suíte limita a resposta da API a 1 MiB e o pacote a 300 MiB, usa HTTPS, confere nome, origem, tamanho, cabeçalho de formato e SHA-256. O manifesto e os hashes vêm do mesmo canal. A identificação do autor por assinatura independente segue em avaliação. **Cancelar** interrompe a consulta ou o download e descarta o arquivo parcial assim que a leitura de rede retorna. Ao concluir, a tela mostra o caminho em Downloads. Feche a versão em uso antes de abrir o novo executável ou de iniciar o programa extraído no Linux. A instalação é manual.
+- A consulta verifica as duas plataformas e compara o conteúdo de `SHA256SUMS` com os hashes da API antes de oferecer o download. A suíte limita a resposta da API a 1 MiB e o pacote a 300 MiB, usa HTTPS, confere nome, origem, tamanho, cabeçalho de formato e SHA-256. O atualizador também exige a assinatura Ed25519 do conjunto da versão. A RC2 sem chave pública de produção permite consultar o canal e bloqueia downloads de atualização. **Cancelar** interrompe a consulta ou o download e descarta o arquivo parcial assim que a leitura de rede retorna. Ao concluir, a tela mostra o caminho em Downloads. Feche a versão em uso antes de abrir o novo executável ou de iniciar o programa extraído no Linux. A instalação é manual.
 
 ## Verificar e compilar
 
@@ -350,7 +350,7 @@ pyinstaller --noconfirm --onefile --windowed --additional-hooks-dir scripts/hook
 
 ### Ensaio da candidata
 
-A versão 1.21.0 RC1 identifica a homologação no título e na tela Sobre. O canal público permanece separado. A versão candidata não poderá ser promovida pelo comando de publicação enquanto o marcador `RELEASE_CANDIDATE` estiver preenchido. Uma versão estável deve ter número superior ao da candidata para ser oferecida a quem a instalou.
+A versão 2.0.0 RC2 identifica a homologação no título e na tela Sobre. O canal público permanece separado. A versão candidata não poderá ser promovida pelo comando de publicação enquanto o marcador `RELEASE_CANDIDATE` estiver preenchido. Uma candidata com a chave incorporada pode receber a estável de mesmo número uma única vez. Um aplicativo já estável ignora versões iguais e anteriores.
 
 - O pacote usa PySide6 Essentials e gráficos 2D. Os fluxos de compilação conferem as versões instaladas, a licença declarada e os avisos do PyPI de cada pacote listado em `requirements.txt` e `constraints.txt` aplicável à plataforma. Reproduza no ambiente limpo de compilação com `python -I -X utf8 scripts/auditar_dependencias.py --consultar`. A consulta envia nomes e versões ao PyPI. A opção sem consulta imprime o inventário local. Para cada versão estável, reveja também as bibliotecas nativas e os avisos de licença aplicáveis.
 - Os fluxos de Windows e Linux executam `scripts/validar_atualizacao.py` com o caminho do pacote recém-compilado. O ensaio usa o código da tela Sobre, um servidor HTTPS no próprio computador, um certificado temporário e uma pasta descartável. Testa rejeição de manifesto alterado, cancelamento, repetição, SHA-256 e preservação de um arquivo anterior. A instalação continua manual.
@@ -358,8 +358,6 @@ A versão 1.21.0 RC1 identifica a homologação no título e na tela Sobre. O ca
 
 ### Publicação de uma versão estável
 
-A janela, a abertura e a tela Sobre usam `APP_VERSION` em `constants.py`. O recurso de versão do Windows vem de `version.txt`. O comando `python -I scripts/release.py v1.21.0` confere os dois arquivos localmente. Ao acrescentar `--packages pasta`, informe uma pasta que contenha os dois pacotes e ainda não tenha um arquivo `SHA256SUMS`. A verificação gera esse arquivo sem enviar nada ao GitHub.
+O comando `python -I scripts/release.py v2.0.0` confere a versão do aplicativo e o recurso do Windows. Com `--stable`, o comando exige uma compilação estável e uma chave pública de distribuição. Na RC2, a recusa é esperada.
 
-O fluxo de publicação exige uma tag estável no formato `vX.Y.Z` que corresponda à versão do código. Os testes e a compilação rodam nos mesmos fluxos da homologação. Só o passo final recebe `PUBLIC_REPO_TOKEN`. O script recusa uma versão igual ou inferior à última estável e cria um rascunho no repositório público com os dois pacotes e `SHA256SUMS`. A publicação depende da conferência do tamanho e do SHA-256 de cada arquivo enviado. Se uma conferência falhar, revise o rascunho antes de tentar novamente.
-
-Consulte os [critérios de homologação](ROADMAP.md) antes de promover uma versão.
+O [guia de distribuição](DISTRIBUICAO.md) orienta a primeira instalação verificada, a assinatura local e o retorno. A tag de origem prepara os dois pacotes. A publicação exige uma segunda ação sobre a mesma tag, a execução validada e uma assinatura externa. Veja também as [notas da versão](RELEASE_NOTES.md) e os [critérios de homologação](ROADMAP.md).

@@ -11,10 +11,12 @@ from unittest.mock import MagicMock, Mock, patch
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from PySide6.QtWidgets import QApplication
 
 from constants import APP_VERSION
 from scripts import release
+from utils import release_trust as trust
 from workers import speedtest_worker as speed
 from workers import update_worker as updates
 from workers.speedtest_engine.latency import Latency
@@ -110,7 +112,16 @@ class TestPackages(unittest.TestCase):
                 self.assertEqual("limitou" in errors[0], code != 500)
 
     def worker(self, name=updates.WINDOWS_PACKAGE):
-        w = updates.UpdateDownloaderWorker(updates.newer_release("0.1.0", self.data, name), self.folder)
+        from dataclasses import replace
+
+        key = Ed25519PrivateKey.generate()
+        self.enterContext(
+            patch.object(trust, "PUBLIC_KEY_HEX", key.public_key().public_bytes_raw().hex())
+        )
+        files = {a["name"]: (a["size"], a["digest"][7:]) for a in self.data["assets"]}
+        proof = tuple(files.items()), key.sign(trust.signed_bytes(TAG, files))
+        asset = updates.newer_release("0.1.0", self.data, name)
+        w = updates.UpdateDownloaderWorker(replace(asset, proof=proof), self.folder)
         self.saved, self.errors, self.stopped, self.progress = [], [], [], []
         w.downloaded.connect(self.saved.append)
         w.error.connect(self.errors.append)
@@ -239,9 +250,16 @@ class TestRelease(unittest.TestCase):
         for name in release.PACKAGES:
             (self.folder / name).write_bytes(CONTENT)
         self.files = release.prepare(self.folder)
+        key = Ed25519PrivateKey.generate()
+        self.enterContext(
+            patch.object(trust, "PUBLIC_KEY_HEX", key.public_key().public_bytes_raw().hex())
+        )
+        self.enterContext(patch.object(release, "check_channel"))
+        (self.folder / trust.SIGNATURE).write_bytes(key.sign(trust.signed_bytes(TAG, self.files)))
+        self.files = release.verify_local(TAG, self.folder)
         self.env = dict(
             GITHUB_REPOSITORY=release.SOURCE,
-            GITHUB_EVENT_NAME="push",
+            GITHUB_EVENT_NAME="workflow_dispatch",
             GITHUB_REF="refs/tags/" + TAG,
             GH_TOKEN="test-only",
         )
@@ -250,7 +268,13 @@ class TestRelease(unittest.TestCase):
             draft=True,
             prerelease=False,
             assets=[
-                dict(name=name, state="uploaded", size=size, digest="sha256:" + digest)
+                dict(
+                    name=name,
+                    state="uploaded",
+                    size=size,
+                    digest="sha256:" + digest,
+                    browser_download_url=f"https://github.com/{release.PUBLIC}/releases/download/{TAG}/{name}",
+                )
                 for name, (size, digest) in self.files.items()
             ],
         )
@@ -304,6 +328,7 @@ class TestRelease(unittest.TestCase):
                         '{"databaseId":123}',
                         json.dumps(draft),
                         "",
+                        json.dumps(dict(draft, draft=False)),
                     ],
                 ) as gh,
             ):
@@ -313,5 +338,6 @@ class TestRelease(unittest.TestCase):
                     self.assertEqual(gh.call_count, 4)
                 else:
                     release.publish(TAG, self.folder, self.files)
-                    self.assertIn("PATCH", gh.call_args.args)
+                    self.assertIn("PATCH", gh.call_args_list[-2].args)
+                    self.assertTrue(gh.call_args.args[-1].endswith("/releases/latest"))
                 self.assertIn("--draft", gh.call_args_list[1].args)

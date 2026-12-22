@@ -1,4 +1,4 @@
-# Homologação da versão 1.21.0
+# Homologação da versão 2.0.0 RC2
 
 ## Validação reproduzível
 
@@ -6,6 +6,15 @@
 - Execute `python -m unittest discover -s tests -p "test_*.py"` para verificar medições sob carga, privacidade, compatibilidade do histórico, ferramentas nativas e mudança de interface.
 - A simulação usa dados conhecidos para verificar cálculos e falhas. A velocidade da conexão e a disponibilidade externa dos servidores exigem medições em campo.
 - Os fluxos de homologação em branches `fase-*` compilam e abrem o pacote no Windows e no Linux. A verificação de loopback usa Equipamentos, Ping e Traceroute com 127.0.0.1. A matriz Linux verifica o mesmo arquivo em contêineres do Ubuntu 24.04, Debian 13 e Fedora 43.
+
+## Fase 19 · Distribuição assinada
+
+- [x] Implementar a exigência de Igor de assinatura independente antes da publicação. Documentar a geração e a guarda da chave, rotação, resposta a incidentes e verificação inicial no [guia](DISTRIBUICAO.md).
+- [x] Usar a mesma definição da assinatura no aplicativo e na preparação dos arquivos. Bloquear ofertas sem assinatura válida. Separar compilação por tag e publicação manual dos mesmos pacotes.
+- [x] Preparar notas, instruções de instalação e plano de retorno. Testar adulteração, chave diferente, manifesto, interrupção, recusa de regressão e transição de candidata para estável.
+- [ ] Concluir as medições físicas da Fase 17 e a revisão dos avisos e licenças de terceiros. Registrar a homologação real da candidata.
+- [ ] Igor deve guardar a chave privada fora do repositório. Incorporar a pública conferida, repetir os testes com os novos binários e validar a primeira instalação por um canal independente.
+- [ ] Com autorização para promover a estável, integrar a revisão, preparar os pacotes por tag, conferir os hashes e assinar localmente. Publicar os mesmos arquivos e verificar a atualização e o retorno em campo.
 
 ## Fase 18 · Segurança e candidata 1.21.0 RC1
 
@@ -15,7 +24,7 @@
 - [x] Substituir a conversão de PNG para ICO pelo Qt no Windows e excluir PIL dos pacotes. O inventário da primeira compilação sinalizou o aviso GHSA-rr9w-vmjp-9cg9 no Pillow 13.0.0.
 - [x] Reduzir as dependências do Qt e incluir inventário de versões, licenças declaradas e avisos do PyPI nos dois fluxos de compilação. Incluir ensaio HTTPS local com os pacotes gerados.
 - [ ] Registrar resultados em instalações físicas e concluir as verificações da fase 17. Testar a passagem entre versões empacotadas e o retorno com cópia do perfil. Manter a publicação pública separada.
-- [ ] Decidir a política de assinatura independente antes da versão estável. Se adotada, definir custódia, rotação e revogação. Validar versão, plataforma, arquivo, tamanho e hash antes da distribuição.
+- [x] Política de assinatura independente definida na Fase 19.
 - [ ] Fechar a revisão de licenças e avisos de terceiros para o pacote de distribuição. Revisar pendências de bibliotecas nativas em máquinas limpas.
 
 ## Fase 17 · Homologação geral e ajustes
@@ -139,7 +148,7 @@ As fases a seguir são uma proposta. Os itens desmarcados das fases anteriores s
 ### Critérios de saída da Fase 18
 
 - [ ] Revisar dependências, licenças, subprocessos, privacidade, limites de recursos e cancelamento. Avaliar os avisos do empacotamento em instalações limpas.
-- [ ] Definir com Igor se a assinatura independente será exigida nesta versão. Se adotada, planejar custódia, rotação e revogação da chave e vincular versão, plataforma, tamanho, nome e hash. Preservar as verificações de origem e SHA-256 existentes.
+- [x] Igor exigiu assinatura independente na Fase 19. A chave de produção continua pendente.
 - [ ] Ensaiar a atualização controlada nas duas plataformas, com autorização para o canal de teste, verificando download, interrupção, manifesto, pacote incorreto e retorno à versão anterior. Corrigir falhas e validar novamente. Registrar a versão candidata e seus riscos residuais.
 
 ### Fase 19 · Publicação e verificação final

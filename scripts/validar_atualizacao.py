@@ -23,10 +23,12 @@ from cryptography.hazmat.primitives.asymmetric import ec
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from PySide6.QtWidgets import QApplication
 
 from constants import APP_VERSION
 from ui import about_window
+from utils import release_trust as trust
 from workers import update_worker as update
 
 
@@ -101,10 +103,24 @@ def exercise(folder, package):
             browser_download_url=base + update.SUMS,
         )
     )
+    key = Ed25519PrivateKey.generate()
+    files = {a["name"]: (a["size"], a["digest"][7:]) for a in assets}
+    signature = key.sign(trust.signed_bytes(tag, files))
+    bad = Ed25519PrivateKey.generate().sign(trust.signed_bytes(tag, files))
+    assets.append(
+        dict(
+            name=trust.SIGNATURE,
+            state="uploaded",
+            size=len(signature),
+            digest="sha256:" + hashlib.sha256(signature).hexdigest(),
+            browser_download_url=base + trust.SIGNATURE,
+        )
+    )
     release = json.dumps(dict(tag_name=tag, assets=assets, draft=False, prerelease=False)).encode()
 
     class Handler(BaseHTTPRequestHandler):
         invalid = True
+        wrong_key = True
 
         def log_message(self, *args):
             pass
@@ -123,6 +139,13 @@ def exercise(folder, package):
                     pass
                 return
             payload = release if self.path == "/release" else (sums.upper() if self.invalid else sums)
+            if self.path == "/signature":
+                payload = bad if self.wrong_key else signature
+            elif self.path == "/release" and self.wrong_key:
+                payload = release.replace(
+                    hashlib.sha256(signature).hexdigest().encode(),
+                    hashlib.sha256(bad).hexdigest().encode(),
+                )
             self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
             self.wfile.write(payload)
@@ -146,6 +169,7 @@ def exercise(folder, package):
             paths = {
                 update.CHECK_URL: "release",
                 base + update.SUMS: "manifest",
+                base + trust.SIGNATURE: "signature",
                 base + update.ARTIFACT: "package",
             }
             path = paths[url]
@@ -157,9 +181,10 @@ def exercise(folder, package):
             with (
                 patch.object(update.requests, "get", side_effect=local),
                 patch.object(about_window, "DOWNLOADS_DIR", target),
+                patch.object(trust, "PUBLIC_KEY_HEX", key.public_key().public_bytes_raw().hex()),
             ):
                 page = about_window.AboutWindow()
-                page.current_version = "v1.20.0"
+                page.current_version = "v1.3.0"
                 page.show()
                 page.btn_check_update.click()
                 finish(page)
@@ -167,6 +192,10 @@ def exercise(folder, package):
                     page.lbl_update_status.text()
                 )
                 Handler.invalid = False
+                page.btn_check_update.click()
+                finish(page)
+                assert page.asset is None and "assinatura" in page.lbl_update_status.text().lower()
+                Handler.wrong_key = False
                 page.btn_check_update.click()
                 finish(page)
                 assert page.asset and page.asset.digest == expected, page.lbl_update_status.text()
@@ -190,7 +219,7 @@ def exercise(folder, package):
                 assert list(target.iterdir()) == [previous] and previous.read_bytes() == b"anterior"
                 page.close()
                 print(
-                    "HTTPS local OK · manifesto recusado, cancelamento, nova tentativa e arquivo anterior preservado"
+                    "HTTPS local OK · chave incorreta recusada, assinatura válida, manifesto recusado, cancelamento, nova tentativa e arquivo anterior preservado"
                 )
                 print(f"SHA-256 local · {expected}")
         finally:
