@@ -16,7 +16,7 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
 
-from config import NOC_DEFAULTS, defaults, parse_settings
+from config import NOC_DAYS, NOC_DEFAULTS, defaults, parse_settings
 from constants import APP_VERSION
 from workers.backup_schema import SCHEMAS
 from workers.device_history import MAX_DEVICES, Device
@@ -103,7 +103,8 @@ def _append(buf, record):
 def _snapshot(root):
     buf = io.BytesIO()
     preferences = _settings(root)
-    del preferences["export_path"]  # O caminho de relatórios pertence a cada computador.
+    # O destino dos relatórios e a retenção das séries são locais à instalação.
+    del preferences["export_path"], preferences["noc_days"]
     _append(buf, [datetime.now(UTC).isoformat(), APP_VERSION, preferences])
     for key, schema in SCHEMAS.items():
         path = root / "database" / f"{key}.sqlite"
@@ -175,12 +176,12 @@ def _validate_row(table, columns, row, count):
         Archive.parse_row(row)
 
 
-def _unpack(data, digest, target=None, export_path=None, *, legacy=False):
+def _unpack(data, digest, target=None, export_path=None, *, legacy=False, noc_days=NOC_DAYS[0]):
     """Reconstrói tabelas conhecidas. A prévia usa apenas bancos em memória."""
     records = _records(io.BytesIO(data))
     created, version, settings = next(records, (None, None, None))
     expected = defaults()
-    del expected["export_path"]
+    del expected["export_path"], expected["noc_days"]
     if legacy and isinstance(settings, dict):
         if NOC_DEFAULTS.keys() & settings.keys():
             raise BackupError("Preferências incompatíveis com o formato antigo.")
@@ -200,6 +201,7 @@ def _unpack(data, digest, target=None, export_path=None, *, legacy=False):
     if target is not None:
         (target / "database").mkdir(mode=0o700)
         normalized["export_path"] = export_path
+        normalized["noc_days"] = noc_days
         (target / "settings.json").write_text(
             json.dumps(normalized, ensure_ascii=False, indent=2), encoding="utf-8"
         )
@@ -232,7 +234,7 @@ def _unpack(data, digest, target=None, export_path=None, *, legacy=False):
     )
 
 
-def read_backup(path, password, *, digest=None, target=None, export_path=None):
+def read_backup(path, password, *, digest=None, target=None, export_path=None, noc_days=NOC_DAYS[0]):
     if path.is_symlink() or not path.is_file() or path.suffix.lower() != EXT:
         raise BackupError("Escolha um arquivo de backup .ndsbak.")
     limit = MAX_DATA + HEADER + 16
@@ -243,7 +245,14 @@ def read_backup(path, password, *, digest=None, target=None, export_path=None):
     actual = hashlib.sha256(blob).digest()
     if digest is not None and actual != digest:
         raise BackupError("O arquivo mudou depois da verificação. Abra a cópia novamente.")
-    return _unpack(_decrypt(blob, password), actual, target, export_path, legacy=blob.startswith(LEGACY))
+    return _unpack(
+        _decrypt(blob, password),
+        actual,
+        target,
+        export_path,
+        legacy=blob.startswith(LEGACY),
+        noc_days=noc_days,
+    )
 
 
 def create_backup(root: Path, path: Path, password: str):

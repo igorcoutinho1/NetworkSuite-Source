@@ -1,4 +1,4 @@
-# Homologação da versão 1.16.0
+# Homologação da versão 1.17.0
 
 ## Validação reproduzível
 
@@ -6,6 +6,14 @@
 - Execute `python -m unittest discover -s tests -p "test_*.py"` para verificar medições sob carga, privacidade, compatibilidade do histórico, ferramentas nativas e mudança de interface.
 - A simulação usa dados conhecidos para verificar cálculos e falhas. A velocidade da conexão e a disponibilidade externa dos servidores exigem medições em campo.
 - Os fluxos de homologação em branches `fase-*` compilam e abrem o pacote no Windows e no Linux. A verificação de loopback usa Equipamentos, Ping e Traceroute com 127.0.0.1. A matriz Linux verifica o mesmo arquivo em contêineres do Ubuntu 24.04, Debian 13 e Fedora 43.
+
+## Fase 14 · Comparativos do NOC e compartilhamento
+
+- [ ] Abrir um perfil da versão 1.16.0, conferir RRT e testar a velocidade automática. Confirmar que o prazo do NOC inicia em 8 dias e que 15 dias pode ser selecionado após salvar.
+- [ ] Conferir hora, dia e semana com um equipamento e com todos. Verificar os horários das duas janelas e as lacunas. O minuto atual só entra no resumo.
+- [ ] Simular piora de disponibilidade, de latência e de serviço separadamente em laboratório. Validar os quatro estados com coletas interrompidas e troca de serviço.
+- [ ] Alternar **Ocultar identificadores**. Conferir nomes, referências, detalhes dos incidentes e horários nos arquivos PDF, CSV e TXT. O perfil e os relatórios anteriores devem continuar intactos.
+- [ ] Recusar e aceitar o encurtamento do prazo em um perfil de teste. Conferir a próxima coleta e a restauração com o prazo local preservado.
 
 ## Fase 13 · Route in Real Time e relatórios do painel NOC
 
@@ -84,5 +92,5 @@ A seleção automática da 1.13.2 foi aprovada em campo. A 1.14.0 mantém esse f
 ## Próximas entregas
 
 1. Validar o transporte do backup entre instalações reais de Windows e Linux. Acompanhar o tamanho dos bancos e a duração da restauração.
-2. Para a assinatura independente das atualizações, definir quem controla a chave de publicação e como substituir ou revogar a chave pública antes de ativar a exigência no atualizador. O manifesto deverá vincular versão, plataforma, nome, tamanho e hash de cada pacote. A verificação de SHA-256 atual continua ativa. A versão 1.16.0 mantém esta decisão em aberto.
+2. Para a assinatura independente das atualizações, definir quem controla a chave de publicação e como substituir ou revogar a chave pública antes de ativar a exigência no atualizador. O manifesto deverá vincular versão, plataforma, nome, tamanho e hash de cada pacote. A verificação de SHA-256 atual continua ativa. A versão 1.17.0 mantém esta decisão em aberto.
 3. Avaliar orientações assistidas específicas do sistema operacional após a estabilização.

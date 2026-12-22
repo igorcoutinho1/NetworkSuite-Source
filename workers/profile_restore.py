@@ -134,8 +134,14 @@ def restore_profile(root, path, password, digest):
             stage.rmdir()
             raise
         try:
+            local = _settings(root)
             read_backup(
-                path, password, digest=digest, target=stage, export_path=_settings(root)["export_path"]
+                path,
+                password,
+                digest=digest,
+                target=stage,
+                export_path=local["export_path"],
+                noc_days=local["noc_days"],
             )
             previous = backup_path(root, previous=True)
             create_backup(root, previous, password)

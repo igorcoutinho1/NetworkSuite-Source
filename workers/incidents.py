@@ -193,7 +193,9 @@ STATUS = {"open": "Em aberto", "recovered": "Recuperado", "interrupted": "Sem co
 
 
 def reference(item):
-    return item.key[:10].upper() + (f"-{item.key.split('-')[-1]}" if item.kind == "icmp" else "")
+    return item.key[:10].upper() + (
+        f"-{item.key.split('-')[-1]}" if item.kind == "icmp" and "-" in item.key else ""
+    )
 
 
 def load_events(db, start, now, selected, active, *, full=False):

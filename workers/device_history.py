@@ -8,6 +8,7 @@ from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from uuid import uuid4
 
+from config import NOC_DAYS
 from constants import DATA_DIR
 from workers.native_tools import destination
 
@@ -187,6 +188,7 @@ class Tracker:
 
 class Inventory:
     def __init__(self, path=None):
+        self.noc_days = NOC_DAYS[0]
         self.path = path or DATA_DIR / "database" / "devices.sqlite"
 
     @contextmanager
@@ -239,9 +241,11 @@ class Inventory:
         from workers.noc import prune, record
 
         with self.connect() as db:
+            # Uma consulta de duas semanas pode manter a transação de leitura durante a gravação.
+            db.execute("PRAGMA busy_timeout=5000")
             db.execute("BEGIN IMMEDIATE")
             if trackers:
-                prune(db, trackers[0].previous.wall)
+                prune(db, trackers[0].previous.wall, self.noc_days)
             for track in trackers:
                 record(db, track)
                 s = track.stats

@@ -6,6 +6,7 @@ from PySide6.QtCore import QIODevice, QSaveFile
 
 from constants import CONFIG_FILE, REPORTS_DIR
 
+NOC_DAYS = (8, 15)
 JOURNAL_DAYS = (1, 7, 30, 90)
 SPEED_DAYS = (0, 7, 30, 90, 365)
 
@@ -35,6 +36,7 @@ def defaults():
         "start_noc": False,
         "sla": 9990,
         "noc_hours": 1,
+        "noc_days": NOC_DAYS[0],
         **NOC_DEFAULTS,
     }
 
@@ -61,7 +63,11 @@ def parse_settings(data):
     settings["remember_checks"] = data.get("remember_checks") is not False
     settings["summary_only"] = data.get("summary_only") is True
     settings["save_speed"] = data.get("save_speed") is not False
-    for name, allowed in (("journal_days", JOURNAL_DAYS), ("speed_days", SPEED_DAYS)):
+    for name, allowed in (
+        ("journal_days", JOURNAL_DAYS),
+        ("speed_days", SPEED_DAYS),
+        ("noc_days", NOC_DAYS),
+    ):
         if type(data.get(name)) is int and data[name] in allowed:
             settings[name] = data[name]
     settings["start_noc"] = data.get("start_noc") is True

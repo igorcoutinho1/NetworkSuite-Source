@@ -182,6 +182,7 @@ class MainWindow(QMainWindow):
                 if hasattr(page, attr):
                     getattr(page, attr).setProperty("primary", True)
         self.settings_view.backup.restore_requested.connect(self._restore_after_close)
+        self.devices_view.inventory.noc_days = self.config.get("noc_days")
         self.noc_view.bind(self.devices_view)
         self.noc_view.fullscreen.connect(self.toggle_noc)
         self.noc_view.inventory_requested.connect(self.btn_devices.click)
@@ -307,6 +308,7 @@ class MainWindow(QMainWindow):
             self._set_compact(self.width() < 1160)
 
     def _settings_changed(self):
+        self.devices_view.inventory.noc_days = self.config.get("noc_days")
         if self.checks_view.worker.isRunning():
             self.checks_view.worker.submit("policy", self.checks_view.policy())
         if not self.config.get("lookup_public_ip"):
@@ -487,7 +489,7 @@ def run_window(app, logger, smoke, loopback):
             inventory = Inventory(Path(temporary.name) / "test.sqlite")
             inventory.devices()
             local = inventory.register("Loopback", "127.0.0.1")
-            report = collect(inventory, 1, local.key, 99.9)
+            report = collect(inventory, 1, local.key, 99.9, compare=True).masked()
             for ext, prefix in (("pdf", b"%PDF"), ("txt", b"Disponibilidade"), ("csv", b"\xef\xbb\xbf")):
                 sample = Path(temporary.name) / f"relatorio.{ext}"
                 export_report(sample, report)

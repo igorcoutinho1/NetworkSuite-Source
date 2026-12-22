@@ -6,6 +6,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
+    QCheckBox,
     QDialog,
     QFileDialog,
     QHBoxLayout,
@@ -14,11 +15,14 @@ from PySide6.QtWidgets import (
     QPushButton,
     QTableWidget,
     QTableWidgetItem,
+    QTabWidget,
     QVBoxLayout,
+    QWidget,
 )
 
 from config import ConfigManager
-from reports.noc import COLUMNS, TITLE, collect, export_report
+from reports import comparison
+from reports.noc import COLUMNS, TITLE, alias, collect, export_report
 from reports.stability import percent
 from ui.dashboard import panel
 from utils.theme import AMBER, MINT, SUB, label, prepare_table, tone
@@ -30,7 +34,7 @@ class ReportDialog(QDialog):
         self.setWindowTitle(TITLE)
         self.resize(
             min(1060, self.screen().availableGeometry().width() - 40),
-            min(590, self.screen().availableGeometry().height() - 64),
+            min(650, self.screen().availableGeometry().height() - 64),
         )
         self.task = parent.report_worker
         self.task.finished.connect(self.ready)
@@ -39,10 +43,26 @@ class ReportDialog(QDialog):
         root = QVBoxLayout(self)
         root.setContentsMargins(20, 18, 20, 16)
         root.setSpacing(10)
-        root.addWidget(label(TITLE, "title"))
+        heading = QHBoxLayout()
+        heading.addWidget(label(TITLE, "title"), 1)
+        self.share = QCheckBox("Ocultar identificadores")
+        self.share.setToolTip(
+            "Usar nomes e referências temporários e omitir detalhes técnicos nos dois períodos."
+        )
+        self.share.toggled.connect(self.display)
+        heading.addWidget(self.share)
+        root.addLayout(heading)
+        self.tabs = QTabWidget()
+        self.tabs.setObjectName("preferences")
+        root.addWidget(self.tabs, 1)
+        summary = QWidget()
+        self.tabs.addTab(summary, "Resumo")
+        body = QVBoxLayout(summary)
+        body.setContentsMargins(12, 12, 12, 12)
+        body.setSpacing(9)
         self.period = label("")
         self.period.setWordWrap(True)
-        root.addWidget(self.period)
+        body.addWidget(self.period)
         card, content = panel()
         metrics = QHBoxLayout()
         content.addLayout(metrics)
@@ -55,10 +75,10 @@ class ReportDialog(QDialog):
             col.addWidget(value)
             self.values.append(value)
             metrics.addLayout(col, 1)
-        root.addWidget(card)
+        body.addWidget(card)
         self.events = label("")
         self.events.setWordWrap(True)
-        root.addWidget(self.events)
+        body.addWidget(self.events)
         self.table = QTableWidget(0, len(COLUMNS))
         self.table.setAccessibleName("Disponibilidade por equipamento")
         self.table.setHorizontalHeaderLabels(COLUMNS)
@@ -67,12 +87,16 @@ class ReportDialog(QDialog):
         header.setSectionResizeMode(QHeaderView.ResizeToContents)
         header.setSectionResizeMode(0, QHeaderView.Stretch)
         header.setMinimumSectionSize(70)
-        root.addWidget(self.table, 1)
+        body.addWidget(self.table, 1)
         note = label(
-            "O tempo soma as observações ICMP dos equipamentos. O MTTR considera apenas incidentes recuperados. Os arquivos usam UTC e incluem os nomes cadastrados. Revise-os antes de compartilhar."
+            "Os tempos ICMP são somados por equipamento. O MTTR considera só as recuperações confirmadas."
         )
         note.setWordWrap(True)
-        root.addWidget(note)
+        body.addWidget(note)
+        self.build_comparison()
+        self.privacy = label("")
+        self.privacy.setWordWrap(True)
+        root.addWidget(self.privacy)
         bottom = QHBoxLayout()
         self.status = label("")
         self.status.setWordWrap(True)
@@ -90,6 +114,102 @@ class ReportDialog(QDialog):
         root.addLayout(bottom)
         self.export_btn.setEnabled(False)
 
+    def build_comparison(self):
+        page = QWidget()
+        self.tabs.addTab(page, "Comparar períodos")
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(9)
+        self.ranges = label("")
+        self.ranges.setWordWrap(True)
+        layout.addWidget(self.ranges)
+        card, content = panel()
+        content.setContentsMargins(14, 10, 14, 10)
+        metrics = QHBoxLayout()
+        content.addLayout(metrics)
+        self.totals = []
+        for name, color in (
+            ("Com piora", "warning"),
+            ("Sem piora", "good"),
+            ("Parciais", "secondary"),
+            ("Inconclusivos", "secondary"),
+        ):
+            col = QVBoxLayout()
+            col.addWidget(label(name))
+            value = label("—", "section")
+            tone(value, color)
+            col.addWidget(value)
+            self.totals.append(value)
+            metrics.addLayout(col, 1)
+        layout.addWidget(card)
+        self.trends = QTableWidget(0, len(comparison.COLUMNS))
+        self.trends.setAccessibleName("Período anterior e período atual por equipamento")
+        self.trends.setHorizontalHeaderLabels(comparison.COLUMNS)
+        prepare_table(self.trends)
+        header = self.trends.horizontalHeader()
+        header.setMinimumSectionSize(115)
+        header.setSectionResizeMode(QHeaderView.ResizeToContents)
+        header.setSectionResizeMode(0, QHeaderView.Stretch)
+        self.trends.currentCellChanged.connect(self.describe)
+        layout.addWidget(self.trends, 1)
+        self.explanation = label("")
+        self.explanation.setWordWrap(True)
+        layout.addWidget(self.explanation)
+        self.method = label("")
+        self.method.setWordWrap(True)
+        self.method.setToolTip("\n".join(comparison.NOTES))
+        layout.addWidget(self.method)
+
+    def describe(self, *_):
+        i = self.trends.currentRow()
+        if i < 0 or not self.report:
+            return
+        device = self.report.devices[self.trend_order[i]]
+        parts = []
+        for j, m in enumerate(device.comparison.metrics):
+            if m:
+                delta = comparison.change(m, j)
+                parts.append(f"{comparison.LABELS[j]}   {delta}  ({percent(m.coverage)})")
+        self.explanation.setText("Variação e cobertura comum    ·    " + "     /     ".join(parts))
+
+    def show_comparison(self):
+        report = self.report
+        self.ranges.setText(comparison.periods(report, utc=False))
+        for widget, value in zip(self.totals, comparison.overview(report), strict=True):
+            widget.setText(str(value))
+        self.trends.setRowCount(len(report.devices))
+        order = sorted(
+            range(len(report.devices)), key=lambda i: not report.devices[i].comparison.reasons
+        )
+        self.trend_order = order
+        for row, i in enumerate(order):
+            d = report.devices[i]
+            comp = d.comparison
+            for col, value in enumerate(comparison.cells(d)):
+                if col == 0 and self.share.isChecked():
+                    value = alias(i)
+                item = QTableWidgetItem(value)
+                item.setToolTip(value)
+                if col:
+                    item.setTextAlignment(Qt.AlignCenter)
+                if 1 <= col <= 3:
+                    metric = comp.metrics[col - 1]
+                    item.setToolTip(comparison.detail(metric, col - 1))
+                    if metric and metric.worse:
+                        item.setForeground(QColor(AMBER))
+                if col == 4:
+                    item.setForeground(
+                        QColor(AMBER if comp.reasons else MINT if comp.status == "Sem piora" else SUB)
+                    )
+                    item.setToolTip(", ".join(comp.reasons) or comp.status)
+                self.trends.setItem(row, col, item)
+        self.trends.setCurrentCell(max(0, self.trends.currentRow()), 0)
+        self.describe()
+        hint = comparison.CRITERIA
+        if report.hours == 168 and self.parentWidget().monitor.inventory.noc_days < 14:
+            hint = "Para comparar semanas, escolha 15 dias em Configurações → Histórico e privacidade. A alteração vale para as próximas coletas."
+        self.method.setText(hint)
+
     def load(self):
         host = self.parentWidget()
         args = (
@@ -99,10 +219,11 @@ class ReportDialog(QDialog):
             host.goal.value(),
             host.monitor.active,
         )
-        self.run(lambda: collect(*args), "Lendo as medições do período…")
+        self.run(lambda: collect(*args, compare=True), "Lendo as medições do período…")
 
     def run(self, operation, message):
         self.busy = True
+        self.share.setEnabled(False)
         self.export_btn.setEnabled(False)
         self.close_btn.setEnabled(False)
         self.status.setText(message)
@@ -113,6 +234,7 @@ class ReportDialog(QDialog):
     def ready(self):
         self.busy = False
         self.close_btn.setEnabled(True)
+        self.share.setEnabled(True)
         self.task.operation = None
         result, self.task.value = self.task.value, None
         if self.task.error:
@@ -122,12 +244,26 @@ class ReportDialog(QDialog):
             self.report = result
             self.display()
         else:
-            self.status.setText("Relatório salvo.")
+            self.status.setText(
+                "Relatório salvo sem identificadores."
+                if self.share.isChecked()
+                else "Relatório salvo com nomes."
+            )
             tone(self.status, "good")
         self.export_btn.setEnabled(self.report is not None)
 
     def display(self):
         r = self.report
+        if not r:
+            return
+        self.show_comparison()
+        hidden = self.share.isChecked()
+        self.export_btn.setText("Exportar sem nomes" if hidden else "Exportar")
+        self.privacy.setText(
+            "As duas abas usam códigos temporários. A exportação omite os motivos técnicos e mantém as métricas e os horários em UTC."
+            if hidden
+            else "A exportação inclui as duas abas, os nomes cadastrados, os detalhes dos incidentes e os horários em UTC."
+        )
         self.period.setText(
             f"{r.period(utc=False)}    ·    Meta de SLA   {percent(r.goal)}    ·    {r.total.outcome}"
         )
@@ -141,6 +277,8 @@ class ReportDialog(QDialog):
         self.table.setRowCount(len(r.devices))
         for i, device in enumerate(r.devices):
             for j, value in enumerate(device.cells()):
+                if hidden and j == 0:
+                    value = alias(i)
                 item = QTableWidgetItem(value)
                 item.setToolTip(value)
                 if j:
@@ -165,7 +303,8 @@ class ReportDialog(QDialog):
         picker.setAcceptMode(QFileDialog.AcceptSave)
         picker.setNameFilter(f"{ext.upper()} (*.{ext})")
         picker.setDefaultSuffix(ext)
-        picker.selectFile(datetime.now().strftime("NOC-%Y%m%d-%H%M%S.") + ext)
+        prefix = "NOC-externo-" if self.share.isChecked() else "NOC-"
+        picker.selectFile(prefix + datetime.now().strftime("%Y%m%d-%H%M%S.") + ext)
         if picker.exec():
             path = Path(picker.selectedFiles()[0])
             if path.suffix.lower() == "." + ext:
@@ -177,7 +316,10 @@ class ReportDialog(QDialog):
 
     def save(self, path):
         report = self.report
-        self.run(lambda: export_report(path, report), "Gravando relatório…")
+        hidden = self.share.isChecked()
+        self.run(
+            lambda: export_report(path, report.masked() if hidden else report), "Gravando relatório…"
+        )
 
     def done(self, result):
         if not self.busy:

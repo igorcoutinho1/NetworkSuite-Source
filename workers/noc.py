@@ -6,10 +6,10 @@ from uuid import uuid4
 
 from workers import incidents
 from workers.device_history import Device, Stats
+from workers.noc_comparison import Comparison, compare_device
 from workers.services import Service
 
 WINDOWS = {1: (60, 60), 24: (900, 96), 168: (7200, 84)}
-RETENTION = 8 * 86400
 
 SCHEMA = (
     """
@@ -99,9 +99,9 @@ def record(db, track):
         )
 
 
-def prune(db, now):
+def prune(db, now, days):
     for table in ("trend", "health"):
-        db.execute(f"DELETE FROM {table} WHERE minute<?", (int(now) - RETENTION,))
+        db.execute(f"DELETE FROM {table} WHERE minute<?", (int(now) - days * 86400,))
 
 
 @dataclass(frozen=True)
@@ -116,6 +116,7 @@ class Line:
     ms: float | None
     checks: int
     successes: int
+    comparison: Comparison | None = None
 
 
 @dataclass(frozen=True)
@@ -139,7 +140,7 @@ class Snapshot:
         return sum(r.successes for r in rows), sum(r.checks for r in rows)
 
 
-def snapshot(inventory, hours, selected=None, now=None, *, active=(), full=False):
+def snapshot(inventory, hours, selected=None, now=None, *, active=(), full=False, compare=False):
     devices = inventory.devices()
     now = time.time() if now is None else now
     step, count = WINDOWS[hours]
@@ -151,6 +152,8 @@ def snapshot(inventory, hours, selected=None, now=None, *, active=(), full=False
     with inventory.connect() as db:
         db.execute("BEGIN")
         for d in devices:
+            if compare and selected and d.key != selected:
+                continue
             values = [0] * 6
             state = "unknown"
             last = None
@@ -184,8 +187,25 @@ def snapshot(inventory, hours, selected=None, now=None, *, active=(), full=False
                     (channel, start, now),
                 ).fetchone()
                 detail = detail or "Aguardando"
+            comparison = None
+            if compare:
+                comparison = compare_device(
+                    db, d.key, config[0] if config else None, int(now // 60) * 60, hours * 3600
+                )
             lines.append(
-                Line(d, Stats(*values), last, state, service, result, detail, ms, checks, successes)
+                Line(
+                    d,
+                    Stats(*values),
+                    last,
+                    state,
+                    service,
+                    result,
+                    detail,
+                    ms,
+                    checks,
+                    successes,
+                    comparison,
+                )
             )
         events, count = incidents.load_events(db, start, now, selected, active, full=full)
     lines.sort(key=lambda r: (-r.stats.outages, -r.stats.downtime, r.device.name.casefold()))

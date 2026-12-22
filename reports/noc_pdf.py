@@ -4,6 +4,7 @@ from PySide6.QtCore import QMarginsF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QPageSize, QPainter, QPdfWriter
 
 from constants import APP_NAME
+from reports import comparison
 from reports.noc import COLUMNS, KINDS, NOTES, TITLE, details
 from reports.stability import percent
 
@@ -47,16 +48,25 @@ def render(output, report):
             value = p.fontMetrics().elidedText(value, Qt.ElideRight, int(w))
         p.drawText(QRectF(x, top, w, height), Qt.AlignVCenter | align, value)
 
-    def new_page(section):
+    def new_page(section, subtitle=None):
         nonlocal page, y
         if page and not doc.newPage():
             raise OSError("Falha ao gerar a página.")
         page += 1
         box(0, 0, WIDTH, 4, TEAL)
         text(0, 18, 510, APP_NAME.upper(), 15, TEAL, True)
-        text(510, 18, 490, section.upper(), 15, SUB, True, right=True)
+        text(
+            510,
+            18,
+            490,
+            ("MODO EXTERNO    /    " if report.shared else "") + section.upper(),
+            15,
+            SUB,
+            True,
+            right=True,
+        )
         text(0, 53, WIDTH, TITLE, 36, INK, True, height=52)
-        text(0, 111, 710, report.period(), 17, SUB)
+        text(0, 111, 710, subtitle or report.period(), 17, SUB)
         text(720, 111, 280, "Meta de SLA   " + percent(report.goal), 17, INK, True, right=True)
         box(0, 1357, WIDTH, 1, RULE)
         text(
@@ -105,6 +115,62 @@ def render(output, report):
             widths,
             header=True,
         )
+
+    def comparison_page():
+        nonlocal y
+        new_page(
+            "Evolução",
+            "Duas janelas consecutivas de " + {1: "1 hora", 24: "24 horas", 168: "7 dias"}[report.hours],
+        )
+        section("Comparação com o período anterior")
+        text(0, y, WIDTH, comparison.periods(report), 16, SUB)
+        y += 40
+        for note in comparison.NOTES:
+            text(0, y, WIDTH, note, 14, SUB, height=25)
+            y += 25
+        y += 18
+        row(
+            ("Indicador", "Anterior", "Atual", "Variação", "Cobertura comum"),
+            (245, 174, 165, 196, 220),
+            header=True,
+        )
+        y += 10
+
+    def draw_comparisons():
+        nonlocal y
+        for rank, device in enumerate(report.devices):
+            if not rank or y + 172 > BOTTOM:
+                comparison_page()
+            comp = device.comparison
+            box(0, y, WIDTH, 45, PALE)
+            text(10, y, 753, device.name, 16, INK, True, height=45, wrap=True)
+            text(
+                774,
+                y,
+                214,
+                comp.status,
+                16,
+                WARN if comp.reasons else TEAL if comp.status == "Sem piora" else SUB,
+                True,
+                right=True,
+                height=45,
+            )
+            y += 46
+            for i, m in enumerate(comp.metrics):
+                color = WARN if m and m.worse else INK
+                text(10, y, 224, comparison.LABELS[i], 16, color, True)
+                if not m:
+                    text(250, y, 740, "Sem serviço configurado", 15, SUB, right=True)
+                else:
+                    for x, value in (
+                        (408, comparison.value(m.before, i) if m.delta is not None else "—"),
+                        (573, comparison.value(m.after, i) if m.delta is not None else "—"),
+                        (769, comparison.change(m, i)),
+                        (990, percent(m.coverage)),
+                    ):
+                        text(x - 150, y, 150, value, 16, color, m.worse, right=True)
+                y += 34
+            y += 19
 
     try:
         new_page("Resumo gerencial")
@@ -168,7 +234,9 @@ def render(output, report):
             y += 35
         if not report.events:
             text(0, y + 14, WIDTH, "Nenhum incidente registrado neste período.", 17, TEAL, True)
-        else:
+        if report.hours:
+            draw_comparisons()
+        if report.events:
             for i, e in enumerate(report.events):
                 if not i or y + 118 > BOTTOM:
                     new_page("Registro de incidentes")

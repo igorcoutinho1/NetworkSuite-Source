@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from config import JOURNAL_DAYS, SPEED_DAYS, ConfigManager
+from config import JOURNAL_DAYS, NOC_DAYS, SPEED_DAYS, ConfigManager
 from constants import DATA_DIR, ROUTE_NAME
 from ui.backup import BackupPanel
 from utils.theme import label, tone
@@ -82,7 +82,7 @@ class SettingsWindow(QWidget):
         self.tabs.addTab(privacy, "Histórico e privacidade")
         options = QVBoxLayout(privacy)
         options.setContentsMargins(20, 16, 20, 16)
-        options.setSpacing(9)
+        options.setSpacing(6)
         self.journal_days = self._period(options, "Diário de verificações", JOURNAL_DAYS)
         self.remember = QCheckBox("Salvar verificações e recuperar as últimas rodadas de conectividade")
         self.summary_only = QCheckBox(
@@ -102,8 +102,9 @@ class SettingsWindow(QWidget):
             "Salvar novos testes de velocidade e mostrar a última medição ao abrir"
         )
         options.addWidget(self.save_speed)
+        self.noc_days = self._period(options, "Medições do NOC", NOC_DAYS)
         note = label(
-            "Os prazos também valem para os dados já salvos. Equipamentos, estabilidade e relatórios ficam fora da limpeza."
+            "Para comparar duas semanas, escolha 15 dias. A próxima coleta remove as medições do NOC fora do prazo e preserva os incidentes."
         )
         note.setWordWrap(True)
         options.addWidget(note)
@@ -149,7 +150,11 @@ class SettingsWindow(QWidget):
         return combo
 
     def _load_current_settings(self):
-        for combo, key in ((self.journal_days, "journal_days"), (self.speed_days, "speed_days")):
+        for combo, key in (
+            (self.journal_days, "journal_days"),
+            (self.speed_days, "speed_days"),
+            (self.noc_days, "noc_days"),
+        ):
             combo.setCurrentIndex(combo.findData(self.config.get(key)))
         self.save_speed.setChecked(self.config.get("save_speed"))
         self.summary_only.setChecked(self.config.get("summary_only"))
@@ -179,6 +184,7 @@ class SettingsWindow(QWidget):
             for name, combo, key in (
                 ("Diário", self.journal_days, "journal_days"),
                 ("Velocidade", self.speed_days, "speed_days"),
+                ("Medições do NOC na próxima coleta", self.noc_days, "noc_days"),
             ):
                 days = combo.currentData()
                 if days and days < (self.config.get(key) or float("inf")):
@@ -188,7 +194,7 @@ class SettingsWindow(QWidget):
                 and QMessageBox.question(
                     self,
                     "Reduzir prazo do histórico",
-                    "Salvar agora apagará os registros anteriores aos novos prazos.\n\n"
+                    "Os registros anteriores aos novos prazos serão removidos.\n\n"
                     + "\n".join(shortened)
                     + "\n\nAplicar e salvar?",
                     QMessageBox.Yes | QMessageBox.No,
@@ -203,6 +209,7 @@ class SettingsWindow(QWidget):
                 export_path=str(directory),
                 journal_days=self.journal_days.currentData(),
                 speed_days=self.speed_days.currentData(),
+                noc_days=self.noc_days.currentData(),
                 save_speed=self.save_speed.isChecked(),
                 summary_only=self.summary_only.isChecked(),
                 remember_checks=self.remember.isChecked(),

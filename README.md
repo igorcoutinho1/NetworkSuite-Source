@@ -1,10 +1,10 @@
 # Network Diagnostic Suite
 
-Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.16.0 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
+Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.17.0 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
 
 ## Antes de testar
 
-Se você usa um clone antigo, guarde uma cópia particular do histórico, das preferências e dos relatórios antes de trocar de branch. A versão 1.16.0 reutiliza o perfil das versões 1.9.0 a 1.15.0. Antes de testar, crie uma cópia na versão anterior se precisar voltar a ela. Os arquivos de clones antigos que estão fora do perfil permanecem no local original. A alternativa mais simples é descompactar o código da versão de teste em uma pasta nova.
+Se você usa um clone antigo, guarde uma cópia particular do histórico, das preferências e dos relatórios antes de trocar de branch. A versão 1.17.0 reutiliza o perfil das versões 1.9.0 a 1.16.0. Antes de testar, crie uma cópia na versão anterior se precisar voltar a ela. Os arquivos de clones antigos que estão fora do perfil permanecem no local original. A alternativa mais simples é descompactar o código da versão de teste em uma pasta nova.
 
 O executável pode ser aberto sem instalar Python. Para executar o código-fonte no PowerShell, use Python 3.11 e abra a pasta que contém `main.py`.
 
@@ -38,7 +38,7 @@ Em **Histórico → Pasta de dados**, abra o perfil local da suíte. No Windows,
 | `database/checks.sqlite` | Até 200 testes e 60 rodadas de conectividade. Escolha 1, 7, 30 ou 90 dias. O padrão é 30 dias. |
 | `database/history.sqlite` | Velocidade e latência por fase. A consulta exibe as últimas 200 medições. O padrão é sem limite de prazo. As outras opções são 7, 30, 90 ou 365 dias. |
 | `database/stability.sqlite` | Sessões do monitor de estabilidade, conforme a preferência em **Teste de velocidade → Ajustes**. |
-| `database/devices.sqlite` | Cadastros, serviços, resumos e interrupções. O painel lê séries por minuto de até sete dias. Uma rodada nova descarta os pontos de mais de oito dias. |
+| `database/devices.sqlite` | Cadastros, serviços, resumos e interrupções. O painel lê séries por minuto de até sete dias. Uma rodada nova descarta os pontos com mais de 8 dias por padrão. Para comparar duas semanas, escolha 15 dias. |
 
 O diário guarda o resumo e até as últimas 50 linhas por execução de Ping, Traceroute, RRT, Consulta DNS e Caminho TCP, com limite de 24 mil caracteres. Esses resultados podem conter endereços IP, nomes internos e respostas DNS. Wi-Fi guarda o sinal e características do rádio sem SSID, MAC ou IP. Portas TCP guarda o total e o estado da operação. As rodadas de Conectividade omitem gateway, interface e endereço local.
 
@@ -52,14 +52,14 @@ O diário guarda o resumo e até as últimas 50 linhas por execução de Ping, T
 
 O backup contém os registros já gravados de verificações, velocidade, estabilidade, equipamentos e painel NOC. Cada banco é lido em sua própria transação. Encerre as coletas antes de criar a cópia se precisar incluir a última rodada. A pasta de exportação do computador de destino é preservada. Relatórios, logs e outras cópias não entram no arquivo. Os backups ficam fora da limpeza dos históricos e podem guardar dados de rede antigos. Mantenha uma cópia também em outra unidade sob seu controle.
 
-A versão 1.16.0 lê NDSB 1, criado na versão 1.14.0, e grava NDSB 2 com as regras e os incidentes do NOC. A versão 1.14.0 não abre as novas cópias. O formato usa AES-256-GCM e Argon2id com 64 MiB, três passagens, quatro vias e salt aleatório de 16 bytes. O limite é 128 MiB de dados serializados e 4 MiB por registro. A proteção se aplica ao arquivo de backup. O perfil em uso e os arquivos temporários da restauração no diretório do usuário são locais e não recebem essa criptografia. A suíte reconstrói os bancos com seu próprio esquema. Se o processo parar no meio da troca, abra a mesma versão novamente para recuperar o perfil antes de iniciar a coleta.
+A versão 1.17.0 lê NDSB 1, criado na versão 1.14.0, e grava NDSB 2 com as regras e os incidentes do NOC. A versão 1.14.0 não abre as novas cópias. O formato usa AES-256-GCM e Argon2id com 64 MiB, três passagens, quatro vias e salt aleatório de 16 bytes. O limite é 128 MiB de dados serializados e 4 MiB por registro. A proteção se aplica ao arquivo de backup. O perfil em uso e os arquivos temporários da restauração no diretório do usuário são locais e não recebem essa criptografia. A suíte reconstrói os bancos com seu próprio esquema. Se o processo parar no meio da troca, abra a mesma versão novamente para recuperar o perfil antes de iniciar a coleta.
 
 ### Como controlar o histórico
 
 Em **Configurações → Histórico e privacidade**, você pode alterar os prazos, interromper a gravação do diário ou desativar a gravação dos próximos testes de velocidade. Cada opção controla também a recuperação automática na tela correspondente. O histórico salvo continua acessível até ser apagado ou expirar.
 
 - **Salvar apenas o resumo** omite o destino e as linhas dos próximos testes de Ping, Traceroute, DNS, RRT e Caminho TCP no diário. As informações na tela e nos relatórios continuam completas. O ajuste preserva os registros anteriores.
-- **Salvar configurações** pede confirmação antes de reduzir um prazo. Se você confirmar, o aplicativo excluirá também os dados antigos que já ultrapassaram esse prazo. A limpeza automática ocorre ao abrir, aplicar as preferências ou gravar novos resultados no banco correspondente.
+- **Salvar configurações** pede confirmação antes de reduzir um prazo. Se você confirmar, o aplicativo excluirá também os dados antigos que já ultrapassaram esse prazo. A limpeza automática do diário e da velocidade ocorre ao abrir, aplicar as preferências ou gravar resultados. Para as séries do NOC, a limpeza ocorre na próxima coleta. A restauração de um backup respeita o prazo do NOC no computador de destino.
 - Em **Histórico**, use **Limpar verificações** para apagar o diário inteiro, inclusive as rodadas de conectividade. Para apagar apenas as medições de velocidade, filtre por **Teste de velocidade** e escolha **Limpar velocidade**. A confirmação abrange todas as medições e latências salvas, inclusive as anteriores às 200 exibidas.
 - Essas duas limpezas preservam o cadastro de equipamentos, as sessões de estabilidade e os arquivos exportados. Os dados locais não têm criptografia própria.
 
@@ -105,6 +105,28 @@ Em **Painel NOC**, escolha um equipamento ou todos, o período de 1 hora, 24 hor
 - O MTTR é o tempo médio de recuperação dos incidentes com retorno confirmado durante o período. Inclui a duração observada desde o início, mesmo que anterior à janela. Eventos em aberto ou sem confirmação ficam fora dessa média. O relatório separa os tipos de incidente. A indisponibilidade usa apenas o tempo ICMP contabilizado na janela.
 - O PDF reúne o resumo, o comparativo e os incidentes. O TXT organiza os resultados por seção. No CSV em UTF-8, filtre a coluna **Registro** por Total, Equipamento, Categoria ou Incidente antes de somar valores. Durações numéricas usam segundos, as colunas usam ponto e vírgula e as casas decimais usam vírgula.
 - A tela mostra a hora local. Os arquivos usam UTC e omitem o campo de endereço. Os nomes cadastrados e os motivos, que podem incluir protocolo e porta, aparecem nos documentos. Revise o conteúdo antes de compartilhar.
+
+### Comparar períodos
+
+Em **Painel NOC → Relatório → Comparar períodos**, consulte a hora, o dia ou a semana anterior ao período escolhido. A seta vai do valor anterior para o atual. O resumo inclui o minuto em curso. A comparação usa duas janelas consecutivas com 60, 1.440 ou 10.080 minutos completos cada. Clique na linha para ver a variação e a cobertura comum de cada indicador.
+
+| Indicador | Minutos comparados | Sinal de piora |
+| --- | --- | --- |
+| Disponibilidade ICMP | Observados nos dois períodos, inclusive durante uma queda | Queda de pelo menos 1 ponto percentual |
+| Latência ICMP | Com resposta nos dois períodos. A média é ponderada pelas respostas | Aumento de pelo menos 10 ms e 25% ao mesmo tempo |
+| Sucesso do serviço | Com verificações conclusivas do mesmo serviço nos dois períodos | Queda de pelo menos 5 pontos percentuais |
+
+Cada minuto é pareado com o minuto correspondente da outra janela. Para ICMP, a cobertura soma o menor tempo observado de cada par, limitado a 60 segundos. Para o serviço, conta os minutos pareados. O mínimo é 80% da duração por indicador. A suíte avalia os valores antes de arredondar.
+
+**Piora** indica que um ou mais limites foram atingidos. **Sem piora** indica que todos os indicadores aplicáveis foram comparados e ficaram abaixo dos limites de variação. **Parcial** indica uma comparação incompleta sem sinal de piora nos dados disponíveis. **Inconclusivo** indica cobertura insuficiente em todos os indicadores aplicáveis. Um serviço sem configuração fica fora da avaliação. Os limites servem para triagem. Uma conexão pode continuar abaixo da meta de SLA mesmo sem piora.
+
+Para comparar duas semanas, use **Configurações → Histórico e privacidade → Medições do NOC → 15 dias** e salve. O prazo padrão de 8 dias permite comparar horas e dias. Ampliar o prazo não recupera medições já removidas. Reduzir exige confirmação e preserva resumos e incidentes. O prazo maior aumenta o tamanho do banco e da cópia local. O limite de 128 MiB por backup serializado permanece.
+
+### Compartilhar um relatório do NOC
+
+Marque **Ocultar identificadores** e confira as duas abas antes de exportar. PDF, CSV e TXT substituem nomes e referências por códigos locais ao relatório, omitem os motivos técnicos, protocolos e portas e preservam horários em UTC, tipos, estados e métricas. No CSV, filtre **Registro** por **Comparação** para acessar as variações. As colunas de comparação indicam os dois inícios e o fim exclusivo. Um campo de variação vazio indica que o indicador ficou sem avaliação.
+
+A opção começa desmarcada em cada nova prévia. Ela afeta apenas este relatório. Os dados originais continuam no computador. O programa não envia arquivos. Os horários e o padrão de incidentes ainda podem identificar uma situação conhecida. Revise o conteúdo antes de encaminhar.
 
 ## Equipamentos
 
@@ -283,7 +305,7 @@ pyinstaller --noconfirm --onefile --windowed --icon="assets/icons/app_icon.png" 
 
 ### Publicação de uma versão estável
 
-A janela, a abertura e a tela Sobre usam `APP_VERSION` em `constants.py`. O recurso de versão do Windows vem de `version.txt`. O comando `python -I scripts/release.py v1.16.0` confere os dois arquivos localmente. Ao acrescentar `--packages pasta`, informe uma pasta que contenha os dois pacotes e ainda não tenha um arquivo `SHA256SUMS`. A verificação gera esse arquivo sem enviar nada ao GitHub.
+A janela, a abertura e a tela Sobre usam `APP_VERSION` em `constants.py`. O recurso de versão do Windows vem de `version.txt`. O comando `python -I scripts/release.py v1.17.0` confere os dois arquivos localmente. Ao acrescentar `--packages pasta`, informe uma pasta que contenha os dois pacotes e ainda não tenha um arquivo `SHA256SUMS`. A verificação gera esse arquivo sem enviar nada ao GitHub.
 
 O fluxo de publicação exige uma tag estável no formato `vX.Y.Z` que corresponda à versão do código. Os testes e a compilação rodam nos mesmos fluxos da homologação. Só o passo final recebe `PUBLIC_REPO_TOKEN`. O script recusa uma versão igual ou inferior à última estável e cria um rascunho no repositório público com os dois pacotes e `SHA256SUMS`. A publicação depende da conferência do tamanho e do SHA-256 de cada arquivo enviado. Se uma conferência falhar, revise o rascunho antes de tentar novamente.
 

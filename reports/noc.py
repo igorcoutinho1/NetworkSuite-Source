@@ -3,16 +3,18 @@
 import csv
 import io
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from PySide6.QtCore import QIODevice, QSaveFile
 
+from reports import comparison
 from reports.devices import aggregate, latency
 from reports.stability import duration, percent, stamp
 from workers.device_history import Stats
 from workers.incidents import CATEGORIES, STATUS, Occurrence, reference
 from workers.noc import snapshot
+from workers.noc_comparison import Comparison
 
 TITLE = "Disponibilidade e incidentes"
 COLUMNS = (
@@ -74,6 +76,8 @@ class Result:
     checks: int
     outcome: str
     incidents: Counts
+    key: str = ""
+    comparison: Comparison | None = None
 
     def cells(self):
         return (
@@ -99,6 +103,27 @@ class Report:
     devices: tuple[Result, ...]
     categories: tuple[tuple[str, Counts], ...]
     events: tuple[Occurrence, ...]
+    hours: int = 0
+    shared: bool = False
+
+    def masked(self):
+        if self.shared:
+            return self
+        names = {d.key: alias(i) for i, d in enumerate(self.devices)}
+        if len(names) != len(self.devices) or any(e.device not in names for e in self.events):
+            raise ValueError("O cadastro mudou. Reabra o relatório.")
+        devices = tuple(replace(d, key=names[d.key], name=names[d.key]) for d in self.devices)
+        events = tuple(
+            replace(
+                e,
+                key=f"EV{i:08d}",
+                name=names[e.device],
+                device=names[e.device],
+                reason="Detalhes omitidos",
+            )
+            for i, e in enumerate(self.events, 1)
+        )
+        return replace(self, devices=devices, events=events, shared=True)
 
     def period(self, *, utc=True):
         return f"{stamp(self.start, utc=utc)}   a   {stamp(self.end, utc=utc)}" + (
@@ -106,8 +131,12 @@ class Report:
         )
 
 
-def collect(store, hours, key, goal, active=(), *, now=None):
-    data = snapshot(store, hours, key, now, active=active, full=True)
+def alias(index):
+    return f"Ativo {index + 1:02d}"
+
+
+def collect(store, hours, key, goal, active=(), *, now=None, compare=False):
+    data = snapshot(store, hours, key, now, active=active, full=True, compare=compare)
     lines = tuple(r for r in data.lines if key is None or r.device.key == key)
     if not lines or data.selected != key:
         raise ValueError("O equipamento selecionado não está mais disponível. Confira o filtro.")
@@ -134,10 +163,24 @@ def collect(store, hours, key, goal, active=(), *, now=None):
             counts(items),
         )
 
-    devices = tuple(summarize(r.device.name, (r,), by_device[r.device.key]) for r in lines)
+    devices = tuple(
+        replace(
+            summarize(r.device.name, (r,), by_device[r.device.key]),
+            key=r.device.key,
+            comparison=r.comparison,
+        )
+        for r in lines
+    )
     categories = tuple((name, counts(by_kind[k])) for k, name in CATEGORIES.items())
     return Report(
-        data.start, data.now, goal, summarize("Total", lines, events), devices, categories, events
+        data.start,
+        data.now,
+        goal,
+        summarize("Total", lines, events),
+        devices,
+        categories,
+        events,
+        hours if compare else 0,
     )
 
 
@@ -156,7 +199,7 @@ def details(event):
 
 def plain(report):
     lines = [
-        TITLE,
+        TITLE + ("   /   Identificadores ocultos" if report.shared else ""),
         report.period(),
         f"Meta de SLA   {percent(report.goal)}",
         "",
@@ -167,6 +210,8 @@ def plain(report):
     lines.extend(("", "   |   ".join(KINDS)))
     for name, item in (*report.categories, ("Total", report.total.incidents)):
         lines.append("   |   ".join((name, *item.cells())))
+    if report.hours:
+        lines.extend(("", *comparison.text_lines(report)))
     lines.extend(("", *NOTES, "", "Incidentes por ordem de início, dos mais recentes aos mais antigos"))
     if report.events:
         lines.append(
@@ -212,10 +257,10 @@ def csv_data(report):
         "Duração integral (s)",
         "Motivo",
     )
-    writer.writerow(header)
+    writer.writerow(header + (comparison.CSV_COLUMNS if report.hours else ()))
     period = (stamp(report.start, utc=True), stamp(report.end, utc=True), number(report.goal))
 
-    def write(kind, name="", category="", metrics=("",) * 8, tally=None, event=None):
+    def write(kind, name="", category="", metrics=("",) * 8, tally=None, event=None, extra=()):
         totals = (*tally.cells()[:4], number(tally.mttr)) if tally else ("",) * 5
         info = (
             (
@@ -230,10 +275,16 @@ def csv_data(report):
             else ("",) * 6
         )
         row = (kind, *period, name, category, *metrics, *totals, *info)
+        if report.hours:
+            row += extra or ("",) * len(comparison.CSV_COLUMNS)
         writer.writerow(
             [
-                "'" + v if isinstance(v, str) and v.lstrip().startswith(("=", "+", "-", "@")) else v
-                for v in row
+                "'" + v
+                if isinstance(v, str)
+                and i != len(header) + 7
+                and v.lstrip().startswith(("=", "+", "-", "@"))
+                else v
+                for i, v in enumerate(row)
             ]
         )
 
@@ -258,6 +309,9 @@ def csv_data(report):
         write("Categoria", category=name, tally=tally)
     for e in report.events:
         write("Incidente", e.name, CATEGORIES[e.kind], event=e)
+    if report.hours:
+        for name, extra in comparison.csv_rows(report, number):
+            write("Comparação", name, extra=extra)
     return buf.getvalue().encode("utf-8-sig")
 
 
