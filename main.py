@@ -53,6 +53,7 @@ from constants import (
     APP_VERSION,
     ASSETS_DIR,
     DATA_DIR,
+    RELEASE_CANDIDATE,
     ROUTE_NAME,
     ROUTE_TITLE,
 )
@@ -104,7 +105,7 @@ class MainWindow(QMainWindow):
     def __init__(self, *, monitor=True):
         super().__init__()
         self.config = ConfigManager()
-        self.setWindowTitle(f"{APP_NAME} v{APP_VERSION}")
+        self.setWindowTitle(f"{APP_NAME} {RELEASE_CANDIDATE} v{APP_VERSION}".replace("  ", " "))
         self.setWindowIcon(QIcon(str(ASSETS_DIR / "icons" / "app_icon.png")))
         self.resize(1280, 760)
         self.setMinimumSize(1024, 600)

@@ -73,7 +73,9 @@ def audit(directory: Path) -> list[dict]:
     from workers.tracert_worker import TracertWorker
     from workers.update_worker import (
         ARTIFACT,
+        PACKAGES,
         REPOSITORY,
+        SUMS,
         UpdateCheckerWorker,
         UpdateDownloaderWorker,
         newer_release,
@@ -697,26 +699,40 @@ def audit(directory: Path) -> list[dict]:
             f"{first.name} e {second.name}",
         )
 
+        good_file = b"MZcdefghij" if ARTIFACT.endswith(".exe") else b"\x1f\x8b\x08defghij"
         for tag, expected in [("v1.2.0", False), ("v1.3.0", False), ("v1.4.0", True)]:
             version = UpdateCheckerWorker("v1.3.0")
             reported = []
             version.update_found.connect(
                 lambda asset, results=reported: results.append(asset is not None)
             )
+            digest = hashlib.sha256(good_file).hexdigest()
+            manifest = "".join(f"{digest}  {name}\n" for name in PACKAGES).encode("ascii")
             fake_release = {
                 "tag_name": tag,
+                "draft": False,
+                "prerelease": False,
                 "assets": [
                     {
-                        "name": ARTIFACT,
-                        "digest": "sha256:" + hashlib.sha256(b"abcdefghij").hexdigest(),
-                        "size": 10,
-                        "browser_download_url": f"https://github.com/{REPOSITORY}/releases/download/{tag}/{ARTIFACT}",
+                        "name": name,
+                        "state": "uploaded",
+                        "digest": "sha256:" + hashlib.sha256(payload).hexdigest(),
+                        "size": len(payload),
+                        "browser_download_url": f"https://github.com/{REPOSITORY}/releases/download/{tag}/{name}",
                     }
+                    for name, payload in [*((p, good_file) for p in PACKAGES), (SUMS, manifest)]
                 ],
             }
             with patch("requests.get") as get:
-                get.return_value.status_code = 200
-                get.return_value.json.return_value = fake_release
+                get.side_effect = [
+                    Mock(
+                        status_code=200,
+                        headers={},
+                        is_redirect=False,
+                        iter_content=Mock(return_value=[payload]),
+                    )
+                    for payload in (json.dumps(fake_release).encode(), manifest)
+                ]
                 version.run()
             check(
                 "Atualização",
@@ -732,7 +748,9 @@ def audit(directory: Path) -> list[dict]:
             update.downloaded.connect(received.append)
             update.error.connect(failed.append)
             with patch.object(update, "_open") as stream:
-                stream.return_value.__enter__.return_value.iter_content.return_value = [payload]
+                response = stream.return_value.__enter__.return_value
+                response.headers = {}
+                response.iter_content.return_value = [payload]
                 update.run()
             return received, failed
 
@@ -755,7 +773,7 @@ def audit(directory: Path) -> list[dict]:
             + (partial[0]["download"] if partial else "sem resultado")
             + f", erros = {len(warn)}",
         )
-        received, failed = download(b"abcdefghik")
+        received, failed = download(good_file[:-1] + b"k")
         check(
             "Atualização",
             "Rejeita conteúdo alterado mesmo com tamanho correto",
@@ -765,13 +783,13 @@ def audit(directory: Path) -> list[dict]:
             and not list(out.glob("*.exe")),
             str(failed),
         )
-        received, failed = download(b"abcdefghij")
+        received, failed = download(good_file)
         check(
             "Atualização",
             "Confirma tamanho e SHA-256 antes de disponibilizar o arquivo",
             len(received) == 1
             and not failed
-            and Path(received[0]).read_bytes() == b"abcdefghij"
+            and Path(received[0]).read_bytes() == good_file
             and not list(out.glob("*.part")),
             f"{len(received)} arquivo validado",
         )

@@ -25,8 +25,10 @@ jobs:
       - name: Instalar dependências
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y libgl1 libegl1 libxkbcommon-x11-0 libxcb-cursor0 iputils-ping traceroute
+          sudo apt-get install -y libgl1 libegl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-keysyms1 libxcb-icccm4 libxcb-shape0 iputils-ping traceroute
           python -m pip install -r requirements.txt pyinstaller
+      - name: Conferir versões, licenças e avisos do PyPI
+        run: python -I -X utf8 scripts/auditar_dependencias.py --consultar
       - name: Testar e compilar para x86-64
         run: bash scripts/validar-linux.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

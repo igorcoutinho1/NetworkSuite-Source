@@ -5,8 +5,9 @@ export QT_QPA_PLATFORM=offscreen
 python -m pip check
 python tests/verificar_suite.py .
 python -m unittest discover -s tests -p 'test_*.py'
-pyinstaller --clean --noconfirm --onefile --windowed --add-data "assets:assets" --name NetworkDiagnosticSuite main.py
+pyinstaller --clean --noconfirm --onefile --windowed --additional-hooks-dir scripts/hooks --add-data "assets:assets" --name NetworkDiagnosticSuite main.py
 cd dist
 timeout 45 ./NetworkDiagnosticSuite --verificar-loopback
 sha256sum NetworkDiagnosticSuite > SHA256SUMS
 tar -czf NetworkDiagnosticSuite-Linux-x86_64.tar.gz NetworkDiagnosticSuite SHA256SUMS
+python -I -X utf8 ../scripts/validar_atualizacao.py NetworkDiagnosticSuite-Linux-x86_64.tar.gz

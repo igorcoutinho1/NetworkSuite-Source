@@ -1,4 +1,4 @@
-# Homologação da versão 1.20.0
+# Homologação da versão 1.21.0
 
 ## Validação reproduzível
 
@@ -6,6 +6,16 @@
 - Execute `python -m unittest discover -s tests -p "test_*.py"` para verificar medições sob carga, privacidade, compatibilidade do histórico, ferramentas nativas e mudança de interface.
 - A simulação usa dados conhecidos para verificar cálculos e falhas. A velocidade da conexão e a disponibilidade externa dos servidores exigem medições em campo.
 - Os fluxos de homologação em branches `fase-*` compilam e abrem o pacote no Windows e no Linux. A verificação de loopback usa Equipamentos, Ping e Traceroute com 127.0.0.1. A matriz Linux verifica o mesmo arquivo em contêineres do Ubuntu 24.04, Debian 13 e Fedora 43.
+
+## Fase 18 · Segurança e candidata 1.21.0 RC1
+
+- [x] Identificar a candidata e impedir sua publicação pelo comando de distribuição. Preservar o canal público e a atualização manual.
+- [x] Conferir o manifesto SHA256SUMS, os metadados e o pacote. Limitar tamanho e tempo, permitir cancelar a consulta e o download, recusar arquivo de formato trocado e preservar a versão anterior.
+- [x] Restringir as variáveis entregues ao iPerf3. Revisar as chamadas de utilitários e o envio de credenciais em consultas públicas do atualizador.
+- [x] Reduzir as dependências do Qt e incluir inventário de versões, licenças declaradas e avisos do PyPI nos dois fluxos de compilação. Incluir ensaio HTTPS local com os pacotes gerados.
+- [ ] Registrar resultados em instalações físicas e concluir as verificações da fase 17. Testar a passagem entre versões empacotadas e o retorno com cópia do perfil. Manter a publicação pública separada.
+- [ ] Decidir a política de assinatura independente antes da versão estável. Se adotada, definir custódia, rotação e revogação. Validar versão, plataforma, arquivo, tamanho e hash antes da distribuição.
+- [ ] Fechar a revisão de licenças e avisos de terceiros para o pacote de distribuição. Revisar pendências de bibliotecas nativas em máquinas limpas.
 
 ## Fase 17 · Homologação geral e ajustes
 
@@ -125,7 +135,7 @@ As fases a seguir são uma proposta. Os itens desmarcados das fases anteriores s
 - [ ] Rever o NOC com incidentes, alertas, comparativos, cobertura, horários e privacidade. Verificar as demais ferramentas, inclusive o RRT e o Speed Test automático em Marília. Confirmar interface em 1024 × 600 e alta escala.
 - [ ] Transportar backups de teste entre Windows e Linux, recuperar uma cópia, verificar os bancos, medir o tempo de restauração e testar retenção e relatórios. Tratar os defeitos encontrados. A saída esperada é uma matriz com evidências e pendências classificadas.
 
-### Fase 18 · Segurança e versão candidata
+### Critérios de saída da Fase 18
 
 - [ ] Revisar dependências, licenças, subprocessos, privacidade, limites de recursos e cancelamento. Avaliar os avisos do empacotamento em instalações limpas.
 - [ ] Definir com Igor se a assinatura independente será exigida nesta versão. Se adotada, planejar custódia, rotação e revogação da chave e vincular versão, plataforma, tamanho, nome e hash. Preservar as verificações de origem e SHA-256 existentes.

@@ -19,5 +19,10 @@ env/
 *.db
 /exports/
 *.ndsbak
+*.pem
+*.key
+*.pfx
+*.p12
+*.part
 /.profile-lock*
 /.nds-restore-v1/

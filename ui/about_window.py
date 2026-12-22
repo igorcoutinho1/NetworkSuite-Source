@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from constants import APP_NAME, APP_VERSION, AUTHOR, DOWNLOADS_DIR
+from constants import APP_NAME, APP_VERSION, AUTHOR, DOWNLOADS_DIR, RELEASE_CANDIDATE
 from ui.dashboard import panel
 from utils.theme import label, tone
 from workers.update_worker import (
@@ -31,7 +31,9 @@ class AboutWindow(QWidget):
         layout.addWidget(label("Sobre", "title"))
         box, body = panel()
         body.addWidget(label(APP_NAME, "section"))
-        body.addWidget(label(f"{self.current_version}   /   Desenvolvido por {AUTHOR}"))
+        body.addWidget(
+            label(f"{self.current_version} {RELEASE_CANDIDATE}   ·   Desenvolvido por {AUTHOR}")
+        )
         layout.addWidget(box)
         box, body = panel()
         head = QHBoxLayout()
@@ -43,10 +45,14 @@ class AboutWindow(QWidget):
         body.addWidget(self.lbl_update_status)
         self.package = label("")
         self.package.setWordWrap(True)
+        self.package.setTextFormat(Qt.PlainText)
+        self.package.setAccessibleName("Arquivo, tamanho e SHA-256")
         self.package.setTextInteractionFlags(Qt.TextSelectableByMouse | Qt.TextSelectableByKeyboard)
         self.package.hide()
         body.addWidget(self.package)
         self.progress_bar = QProgressBar()
+        self.progress_bar.setAccessibleName("Progresso do download")
+        self.progress_bar.setTextVisible(False)
         self.progress_bar.setFixedHeight(6)
         self.progress_bar.hide()
         body.addWidget(self.progress_bar)
@@ -66,7 +72,7 @@ class AboutWindow(QWidget):
         body.addLayout(controls)
         layout.addWidget(box)
         info = label(
-            "O aplicativo confere o tamanho e o SHA-256 informado pelo GitHub antes de salvar em Downloads. A instalação é manual."
+            "A suíte compara o manifesto SHA256SUMS com os dados do GitHub e verifica o arquivo antes de salvá-lo em Downloads. A instalação é manual."
         )
         info.setWordWrap(True)
         layout.addWidget(info)
@@ -84,17 +90,20 @@ class AboutWindow(QWidget):
         self.btn_download.hide()
         self.package.hide()
         self.asset = None
-        self.message("Consultando o GitHub…")
+        self.btn_cancel.setEnabled(True)
+        self.btn_cancel.show()
+        self.message("Consultando a versão e o manifesto no GitHub…")
         if self.checker_worker is None:
             self.checker_worker = UpdateCheckerWorker(self.current_version, ARTIFACT, self)
             self.checker_worker.update_found.connect(self.on_update_checked)
             self.checker_worker.error.connect(self.on_update_error)
+            self.checker_worker.cancelled.connect(self.on_cancelled)
             self.checker_worker.finished.connect(self._ready)
         self.checker_worker.start()
 
     def _ready(self):
         self.busy = False
-        self.btn_check_update.setEnabled(True)
+        self.btn_check_update.setEnabled(ARTIFACT is not None)
         self.btn_download.setEnabled(True)
         self.btn_cancel.hide()
         self.progress_bar.hide()
@@ -104,7 +113,9 @@ class AboutWindow(QWidget):
         if asset is None:
             self.message("Nenhuma versão mais recente disponível.", "good")
         else:
-            self.message(f"Versão {asset.tag} disponível para {PACKAGES[asset.name]}.", "info")
+            self.message(
+                f"Versão {asset.tag} para {PACKAGES[asset.name]}   ·   Manifesto conferido.", "info"
+            )
             size = f"{asset.size / 1000000:.1f}".replace(".", ",")
             self.package.setText(f"{asset.name}   ·   {size} MB\nSHA-256    {asset.digest}")
             self.package.show()
@@ -132,13 +143,15 @@ class AboutWindow(QWidget):
         self.downloader_worker.start()
 
     def cancel(self):
-        if self.downloader_worker and self.downloader_worker.isRunning():
-            self.btn_cancel.setEnabled(False)
-            self.message("Cancelando o download…")
-            self.downloader_worker.requestInterruption()
+        for worker in (self.checker_worker, self.downloader_worker):
+            if worker and worker.isRunning():
+                self.btn_cancel.setEnabled(False)
+                self.message("Cancelando…")
+                worker.requestInterruption()
+                break
 
     def on_cancelled(self):
-        self.message("Download cancelado.")
+        self.message("Consulta cancelada." if self.asset is None else "Download cancelado.")
 
     def on_update_error(self, message):
         self.message(message, "error")

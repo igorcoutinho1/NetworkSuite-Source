@@ -77,6 +77,10 @@ def publish(tag, folder, files):
         raise RuntimeError(
             "A publicação exige uma tag do repositório de origem e o token de publicação."
         )
+    if set(files) != {*PACKAGES, "SHA256SUMS"} or any(
+        identity(folder / name) != files[name] for name in files
+    ):
+        raise ValueError("Os arquivos mudaram após a validação.")
     latest = json.loads(gh("release", "view", "--repo", PUBLIC, "--json", "tagName"))["tagName"]
     if not re.fullmatch(r"v?[0-9]+\.[0-9]+\.[0-9]+", latest) or tuple(
         map(int, latest.lstrip("v").split("."))
@@ -106,6 +110,12 @@ def publish(tag, folder, files):
     gh("api", "--method", "PATCH", endpoint, "-F", "draft=false", "-f", "make_latest=true")
 
 
+def check_channel(root=ROOT):
+    text = (root / "constants.py").read_text(encoding="utf-8")
+    if not re.search(r'^RELEASE_CANDIDATE = ""$', text, re.M):
+        raise RuntimeError("A compilação de homologação não pode ser publicada como estável.")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("tag")
@@ -113,6 +123,8 @@ def main():
     parser.add_argument("--publish", action="store_true")
     args = parser.parse_args()
     validate_tag(args.tag)
+    if args.publish:
+        check_channel()
     if args.publish and not args.packages:
         parser.error("Informe a pasta dos pacotes.")
     if args.packages:

@@ -231,6 +231,17 @@ def parse_output(raw, plan, link, reverse):
         raise LanError(BAD_RESULT) from exc
 
 
+def client_environment():
+    # O iPerf3 escolhido pelo usuário não precisa das credenciais do processo pai.
+    allowed = {"SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR", "LANG", "TZ"}
+    env = {k: v for k, v in os.environ.items() if k.upper() in allowed}
+    if WINDOWS:
+        env["PATH"] = str(Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32")
+    else:
+        env.update(PATH=os.defpath, LC_ALL="C")
+    return env
+
+
 def invoke(binary, args, stop, timeout):
     if stop.is_set():
         raise InterruptedError
@@ -242,7 +253,7 @@ def invoke(binary, args, stop, timeout):
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             cwd=str(Path(binary).parent),
-            env=options["env"],
+            env=client_environment(),
             creationflags=options["creationflags"],
         )
     except OSError as exc:

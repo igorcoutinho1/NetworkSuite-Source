@@ -20,7 +20,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Falha nos testes automatizados (código $LASTEXITCODE)" }
     Write-Host "Compilando aplicativo"
 
-    pyinstaller --noconfirm --onefile --windowed --icon="assets/icons/app_icon.png" --add-data "assets;assets" --name "NetworkDiagnosticSuite" --version-file version.txt main.py
+    pyinstaller --noconfirm --onefile --windowed --additional-hooks-dir scripts/hooks --icon="assets/icons/app_icon.png" --add-data "assets;assets" --name "NetworkDiagnosticSuite" --version-file version.txt main.py
     if ($LASTEXITCODE -ne 0) { throw "Falha ao compilar" }
 
     $exe = (Resolve-Path "dist\NetworkDiagnosticSuite.exe").Path
@@ -34,6 +34,8 @@ try {
         throw "Tempo esgotado ao iniciar o aplicativo"
     }
     if ($process.ExitCode -ne 0) { throw "O pacote retornou erro ao iniciar" }
+    python -I -X utf8 scripts/validar_atualizacao.py $exe
+    if ($LASTEXITCODE -ne 0) { throw "Falha no ensaio HTTPS do atualizador" }
     Get-FileHash -Path $exe -Algorithm SHA256
 }
 finally {

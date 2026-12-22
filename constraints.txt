@@ -1,4 +1,16 @@
-# Versões dos pacotes de homologação no Python 3.11.
+# Dependências indiretas e ferramentas nas compilações com Python 3.11.
+shiboken6==6.12.1
+certifi==2026.11.20
+charset-normalizer==3.5.3
+idna==3.22
+numpy==2.4.6
+colorama==0.4.6
+cffi==2.1.1
+pycparser==3.12
+packaging==26.4
+altgraph==0.17.5
+pefile==2024.8.26 ; sys_platform == "win32"
+pywin32-ctypes==0.2.3 ; sys_platform == "win32"
 pyinstaller==6.22.3
 pyinstaller-hooks-contrib==2026.11
 Pillow==13.0.0

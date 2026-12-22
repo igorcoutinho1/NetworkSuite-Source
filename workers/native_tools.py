@@ -35,6 +35,8 @@ def destination(value):
 
 
 def tool(name):
+    if not re.fullmatch("[a-z][a-z0-9-]*", name):
+        raise ValueError("Nome de utilitário inválido.")
     if WINDOWS:
         return str(Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / (name + ".exe"))
     for folder in ("/usr/bin", "/bin", "/usr/sbin", "/sbin"):

@@ -20,15 +20,19 @@ from workers import update_worker as updates
 from workers.speedtest_engine.latency import Latency
 
 TAG = "v" + APP_VERSION
-CONTENT = b"package for testing"
+CONTENT = b"MZpackage for testing"
+
+
+def package_bytes(name):
+    return CONTENT if name == updates.WINDOWS_PACKAGE else b"\x1f\x8b\x08package for testing"
 
 
 def metadata(name):
     return dict(
         name=name,
         state="uploaded",
-        size=len(CONTENT),
-        digest="sha256:" + hashlib.sha256(CONTENT).hexdigest(),
+        size=len(package_bytes(name)),
+        digest="sha256:" + hashlib.sha256(package_bytes(name)).hexdigest(),
         browser_download_url=f"https://github.com/{updates.REPOSITORY}/releases/download/{TAG}/{name}",
     )
 
@@ -116,7 +120,7 @@ class TestPackages(unittest.TestCase):
 
     @staticmethod
     def response(data):
-        r = MagicMock(is_redirect=False, status_code=200)
+        r = MagicMock(is_redirect=False, status_code=200, headers={})
         r.__enter__.return_value = r
         r.iter_content.return_value = [data[:3], data[3:]]
         return r
@@ -157,11 +161,13 @@ class TestPackages(unittest.TestCase):
             )
             with (
                 patch.object(updates, "ARTIFACT", name),
-                patch.object(updates.requests, "get", side_effect=[redirect, self.response(CONTENT)]),
+                patch.object(
+                    updates.requests, "get", side_effect=[redirect, self.response(package_bytes(name))]
+                ),
             ):
                 self.worker(name).run()
                 self.assertFalse(self.errors)
-                self.assertEqual(Path(self.saved[0]).read_bytes(), CONTENT)
+                self.assertEqual(Path(self.saved[0]).read_bytes(), package_bytes(name))
                 self.assertTrue(
                     self.saved[0].endswith(".exe" if name == updates.WINDOWS_PACKAGE else ".tar.gz")
                 )
