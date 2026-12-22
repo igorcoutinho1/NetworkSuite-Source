@@ -1,4 +1,4 @@
-# Homologação da versão 1.18.0
+# Homologação da versão 1.19.0
 
 ## Validação reproduzível
 
@@ -7,6 +7,14 @@
 - A simulação usa dados conhecidos para verificar cálculos e falhas. A velocidade da conexão e a disponibilidade externa dos servidores exigem medições em campo.
 - Os fluxos de homologação em branches `fase-*` compilam e abrem o pacote no Windows e no Linux. A verificação de loopback usa Equipamentos, Ping e Traceroute com 127.0.0.1. A matriz Linux verifica o mesmo arquivo em contêineres do Ubuntu 24.04, Debian 13 e Fedora 43.
 
+## Fase 16 · Teste de vazão na rede local com iPerf3
+
+- [x] Implementar cliente TCP opcional com envio, recebimento reverso, origem definida, um ou quatro fluxos, duração e estimativa de tráfego. Preservar o teste de internet.
+- [x] Mostrar Mbps, MB, duração, retransmissões disponíveis e intervalos. Permitir cancelamento, exportação e registro no diário com privacidade.
+- [x] Verificar o cliente com iPerf3 em loopback no Linux, sem alterar o perfil do usuário. Testar em separado a recusa de destino inválido, mudança de rota, falha parcial, limite de tempo e saída inválida.
+- [ ] Homologar em duas máquinas físicas. Registrar versão e origem do iPerf3, sistema, interfaces, parâmetros, medições e limitações. Usar o mesmo servidor em todos os cenários. Repetir com um e quatro fluxos. Comparar com o cliente de terminal usando as mesmas opções.
+- [ ] Validar o executável Windows selecionado manualmente e os pacotes das distribuições Linux. Testar caminho com espaços, instalação ausente, servidor ocupado, porta incorreta e cancelamento. Conferir fechamento e reabertura do perfil.
+
 ## Fase 15 · Qualidade do Wi-Fi, incidentes e armazenamento
 
 - [ ] Testar por 60 segundos perto do roteador e no local de lentidão. Comparar os tempos de resposta até o roteador e até a internet. Verificar sinal, jitter, perda, rádio e permissões do driver no Windows e no Linux.
@@ -14,7 +22,7 @@
 - [ ] Conferir o diário e o resumo após reiniciar. Exportar PDF, TXT e CSV com as duas opções de privacidade. Verificar a ausência de SSID, MAC, IP e nome da interface no modo protegido.
 - [ ] Conferir ranking, recorrência e linha do tempo no relatório do NOC, inclusive troca de equipamento e identificadores ocultos.
 - [ ] Simular prazos em Armazenamento. Confirmar que a prévia preserva os dados e que o prazo do NOC preserva os incidentes. Validar a restauração de um backup anterior.
-- [ ] Fase 16 proposta · planejar medição de vazão local com iPerf3 e um servidor autorizado na LAN, separada do teste automático de internet.
+- [x] Levar a medição de vazão local com iPerf3 para a Fase 16.
 
 ## Fase 14 · Comparativos do NOC e compartilhamento
 
@@ -98,8 +106,28 @@ A seleção automática da 1.13.2 foi aprovada em campo. A 1.14.0 mantém esse f
 - [ ] Desativar a gravação de velocidade e fazer um teste. Verificar o resultado na sessão e reabrir para confirmar que o teste ficou fora do banco. Conferir a limpeza separada da velocidade.
 - [ ] Validar a atualização manual no Windows e no Linux com uma publicação controlada. Cancelar uma transferência, repetir o download e comparar os pacotes com o manifesto.
 
-## Próximas entregas
+## Caminho proposto até a versão estável
 
-1. Validar o transporte do backup entre instalações reais de Windows e Linux. Acompanhar o tamanho dos bancos e a duração da restauração.
-2. Para a assinatura independente das atualizações, definir quem controla a chave de publicação e como substituir ou revogar a chave pública antes de ativar a exigência no atualizador. O manifesto deverá vincular versão, plataforma, nome, tamanho e hash de cada pacote. A verificação de SHA-256 atual continua ativa. A versão 1.18.0 mantém esta decisão em aberto.
-3. Avaliar orientações assistidas específicas do sistema operacional após a estabilização.
+As fases a seguir são uma proposta. Os itens desmarcados das fases anteriores são roteiros de homologação. Consolidar os que ainda não foram confirmados em campo antes de abrir novas frentes.
+
+### Fase 17 · Homologação em campo e ajustes
+
+- [ ] Testar Windows e Linux em rede autorizada. Comparar cabo e Wi-Fi, gateway e internet, troca de interface e o cliente iPerf3 em dois computadores. Registrar diferenças com os mesmos parâmetros, sem confundir taxa do enlace e vazão.
+- [ ] Rever o NOC com incidentes, alertas, comparativos, cobertura, horários e privacidade. Verificar as demais ferramentas, inclusive o RRT e o Speed Test automático em Marília. Confirmar interface em 1024 × 600 e alta escala.
+- [ ] Transportar backups de teste entre Windows e Linux, recuperar uma cópia, verificar os bancos, medir o tempo de restauração e testar retenção e relatórios. Tratar os defeitos encontrados. A saída esperada é uma matriz com evidências e pendências classificadas.
+
+### Fase 18 · Segurança e versão candidata
+
+- [ ] Revisar dependências, licenças, subprocessos, privacidade, limites de recursos e cancelamento. Avaliar os avisos do empacotamento em instalações limpas.
+- [ ] Definir com Igor se a assinatura independente será exigida nesta versão. Se adotada, planejar custódia, rotação e revogação da chave e vincular versão, plataforma, tamanho, nome e hash. Preservar as verificações de origem e SHA-256 existentes.
+- [ ] Ensaiar a atualização controlada nas duas plataformas, com autorização para o canal de teste, verificando download, interrupção, manifesto, pacote incorreto e retorno à versão anterior. Corrigir falhas e validar novamente. Registrar a versão candidata e seus riscos residuais.
+
+### Fase 19 · Publicação e verificação final
+
+- [ ] Revisar a diferença acumulada em relação à branch principal, consolidar a versão aprovada, preparar notas, guia de instalação e plano de retorno. Validar os artefatos do commit aprovado em ambiente limpo.
+- [ ] Com autorização de Igor, integrar o código e criar a tag de distribuição. Conferir a release pública, downloads, SHA-256, atualização a partir da versão anterior e preservação do perfil. Encerrar com o prompt de backup e a relação de limitações conhecidas.
+
+### Evoluções opcionais
+
+- Avaliar IA assistiva com controle de dados, recomendações específicas para o sistema e revisão humana.
+- Avaliar retenção própria para incidentes, caso o volume observado justifique. Preservar os incidentes existentes por padrão.

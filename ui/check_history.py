@@ -28,6 +28,7 @@ NAMES = {
     "tracert": "Traceroute",
     "nslookup": "Consulta DNS",
     "mtr": ROUTE_NAME,
+    "lan": "Rede local",
     "wifi": "Wi-Fi",
     "ports": "Portas TCP",
     "tcp_path": "Caminho TCP",
@@ -35,6 +36,14 @@ NAMES = {
 
 
 def capture(key, page, summary_only=False):
+    if key == "lan":
+        from reports.lan import history as lan_history
+        from reports.lan import summary as lan_summary
+
+        text = lan_summary(page.result)
+        return Entry(
+            page.result.started, NAMES[key], text, text if summary_only else lan_history(page.result)
+        )
     if key == "wifi":
         if getattr(page, "result", None):
             from reports.wifi import history

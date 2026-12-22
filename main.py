@@ -62,6 +62,7 @@ from ui.check_history import ChecksWindow
 from ui.connectivity_window import ConnectivityWindow
 from ui.dashboard import DashboardWindow
 from ui.devices_window import DevicesWindow
+from ui.lan_window import LanWindow
 from ui.mtr_window import MTRWindow
 from ui.noc_window import NocWindow
 from ui.nslookup_window import NSLookupWindow
@@ -89,6 +90,7 @@ PAGES = [
     ("nslookup", "Consulta DNS", NSLookupWindow),
     ("mtr", ROUTE_NAME, MTRWindow),
     ("speedtest", "Teste de velocidade", SpeedtestWindow),
+    ("lan", "Rede local", LanWindow),
     ("wifi", "Wi-Fi", WifiWindow),
     ("ports", "Portas TCP", PortScannerWindow),
     ("tcp_path", "Caminho TCP", TCPPathWindow),
@@ -184,6 +186,11 @@ class MainWindow(QMainWindow):
         self.settings_view.backup.restore_requested.connect(self._restore_after_close)
         self.devices_view.inventory.noc_days = self.config.get("noc_days")
         self.noc_view.bind(self.devices_view)
+        self.lan_view.internet_busy = lambda: self.speedtest_view.worker is not None
+        self.speedtest_view.lan_busy = lambda: self.lan_view.running
+        self.lan_view.busy_changed.connect(
+            lambda active: self._show_monitor_status(self.btn_lan, active)
+        )
         self.noc_view.fullscreen.connect(self.toggle_noc)
         self.noc_view.inventory_requested.connect(self.btn_devices.click)
         self.checks_view.devices_requested.connect(self.device_history)

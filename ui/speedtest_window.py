@@ -61,6 +61,7 @@ class SpeedtestWindow(QWidget):
     def __init__(self):
         super().__init__()
         self.worker = self.monitor_worker = None
+        self.lan_busy = lambda: False
         self.cancelling = False
         self.previous = None
         self.saved_records = []
@@ -578,6 +579,10 @@ class SpeedtestWindow(QWidget):
 
     def start_test(self, discovery=False, *, check_only=False, want_id=""):
         if self.worker is not None:
+            return
+        if self.lan_busy():
+            self.lbl_status.setText("Aguarde o fim da medição em Rede local.")
+            tone(self.lbl_status, "warning")
             return
         if discovery or check_only or self.server.currentIndex() != 0:
             self.manual.setChecked(True)

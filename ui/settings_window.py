@@ -88,7 +88,7 @@ class SettingsWindow(QWidget):
         self.journal_days = self._period(options, "Diário de verificações", JOURNAL_DAYS)
         self.remember = QCheckBox("Salvar verificações e recuperar as últimas rodadas de conectividade")
         self.summary_only = QCheckBox(
-            f"Salvar apenas o resumo de Ping, Traceroute, DNS, Wi-Fi, {ROUTE_NAME} e Caminho TCP"
+            f"Salvar apenas o resumo de Ping, Traceroute, DNS, Rede local, Wi-Fi, {ROUTE_NAME} e Caminho TCP"
         )
         options.addWidget(self.remember)
         options.addWidget(self.summary_only)

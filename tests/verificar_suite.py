@@ -135,6 +135,7 @@ def audit(directory: Path) -> list[dict]:
             "nslookup",
             "mtr",
             "speedtest",
+            "lan",
             "wifi",
             "ports",
             "tcp_path",

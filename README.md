@@ -1,10 +1,10 @@
 # Network Diagnostic Suite
 
-Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.18.0 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
+Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.19.0 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
 
 ## Antes de testar
 
-Se você usa um clone antigo, guarde uma cópia particular do histórico, das preferências e dos relatórios antes de trocar de branch. A versão 1.18.0 reutiliza o perfil das versões 1.9.0 a 1.17.0. Antes de testar, crie uma cópia na versão anterior se precisar voltar a ela. Os arquivos de clones antigos que estão fora do perfil permanecem no local original. A alternativa mais simples é descompactar o código da versão de teste em uma pasta nova.
+Se você usa um clone antigo, guarde uma cópia particular do histórico, das preferências e dos relatórios antes de trocar de branch. A versão 1.19.0 reutiliza o perfil das versões 1.9.0 a 1.18.0. Antes de testar, crie uma cópia na versão anterior se precisar voltar a ela. Os arquivos de clones antigos que estão fora do perfil permanecem no local original. A alternativa mais simples é descompactar o código da versão de teste em uma pasta nova.
 
 O executável pode ser aberto sem instalar Python. Para executar o código-fonte no PowerShell, use Python 3.11 e abra a pasta que contém `main.py`.
 
@@ -24,9 +24,31 @@ py -3.11 -m venv .venv
 - **Ping, Traceroute e Consulta DNS** verificam respostas, saltos da rota e resolução de nomes.
 - **RRT · Route in Real Time** acompanha latência, perda e jitter por salto. Use **Iniciar** e **Parar** para controlar a coleta. A ausência de resposta em um salto intermediário pode ocorrer com o destino final acessível. No Histórico, as medições de versões anteriores aparecem no filtro **RRT** sem reescrever os registros originais. A ferramenta Traceroute permanece separada.
 - **Teste de velocidade** mede as transferências em Mbps e mostra o servidor, a latência ICMP, o jitter e a perda. O teste pode consumir muitos dados.
+- **Rede local** mede envio e recebimento entre dois computadores com o iPerf3 opcional.
 - **Wi-Fi** mostra a conexão ativa informada pelo NetworkManager no Linux ou pelo serviço WLAN no Windows. Confira a permissão de localização do sistema se o Windows restringir a consulta.
 - **Portas TCP e Caminho TCP** destinam-se a redes onde você tem autorização para fazer diagnósticos. Caminho TCP está disponível apenas no Windows e pode exigir privilégios adicionais. Um tempo esgotado isolado não determina a causa.
 - As telas com **Exportar** oferecem TXT, CSV e PDF. Confira os dados da rede antes de compartilhar um arquivo.
+
+## Rede local com iPerf3
+
+Use esta tela para comparar o caminho até outro computador da sua rede. Para avaliar o Wi-Fi, deixe o servidor no cabo e repita a medição com o mesmo cliente perto do roteador e no local de lentidão. Depois, faça um teste com os dois computadores no cabo. Mantenha o servidor, a duração, o número de fluxos e a taxa alvo iguais.
+
+### Preparação
+
+- O iPerf3 é opcional e separado do executável da suíte. Não há download automático. Use instalações atuais e de confiança do **iPerf3** nos dois computadores. O iPerf2 tem protocolo diferente.
+- Ubuntu e Debian oferecem o pacote `iperf3`. No Fedora, procure o pacote com o mesmo nome. O cliente procura `/usr/bin/iperf3` e `/usr/local/bin/iperf3`. Em **Configurar iPerf3** é possível selecionar outra instalação.
+- No Windows, a suíte procura `%ProgramFiles%\iperf3\iperf3.exe` ou aceita a seleção de `iperf3.exe` em **Configurar iPerf3**. Mantenha as DLLs da distribuição junto ao executável. A ESnet não oferece suporte oficial ao Windows nem fornece binários próprios. Use uma distribuição aprovada pela sua organização. O caminho selecionado vale apenas para a sessão.
+- A suíte não inclui código nem binários de terceiros do iPerf3. Consulte a [licença do projeto](https://github.com/esnet/iperf/blob/master/LICENSE), as [opções de instalação](https://software.es.net/iperf/obtaining.html), a [FAQ de compatibilidade](https://software.es.net/iperf/faq.html) e o [manual](https://software.es.net/iperf/invoking.html).
+
+### Execução
+
+1. Em uma rede autorizada, escolha um segundo computador. Se já existe um servidor iPerf3 autorizado, use o IPv4 e a porta dele. Caso contrário, abra o terminal no outro computador e execute `iperf3 -s -p 5201`. Esse processo aceita conexões de teste enquanto estiver ativo. Restrinja o acesso à rede de teste autorizada e encerre com Ctrl+C após a medição. A suíte não abre portas no firewall nem inicia o servidor.
+2. Em **Rede local**, preencha o IPv4 privado do servidor e a mesma porta TCP. A tela aceita os blocos 10.0.0.0/8, 172.16.0.0/12 e 192.168.0.0/16. Não há busca de máquinas. Endereços privados também podem ser roteados por VPN. Confira a interface usada no resultado.
+3. Escolha 5, 10 ou 20 segundos por sentido, com um ou quatro fluxos. **Sem limite** busca a capacidade disponível e pode ocupar o enlace. A estimativa antes de iniciar usa 1.000 Mbps como exemplo ou a taxa alvo de 100, 250, 500 ou 1.000 Mbps escolhida. A taxa é dividida entre os fluxos e pode oscilar. Não há cota rígida de bytes. Por exemplo, 5 segundos por sentido a 100 Mbps correspondem a cerca de 125 MB de dados, fora os cabeçalhos.
+4. Clique em **Iniciar teste**. O cliente envia primeiro e recebe depois em modo reverso. A suíte impede o teste de velocidade da internet em paralelo. Uma mudança detectada na interface ou no endereço de origem, uma falha ou o cancelamento impede a gravação da sessão como concluída. A origem é vinculada em cada etapa e verificada nos limites das medições.
+5. Leia a média reportada pelo receptor em cada sentido. O gráfico sobrepõe os intervalos das duas etapas, observados no cliente. Ele é atualizado ao fim de cada sentido. Retransmissões TCP aparecem quando disponíveis. Um traço indica ausência do indicador. O teste mede o caminho completo entre as máquinas, sujeito aos limites do servidor, cliente, interfaces e demais tráfegos.
+
+O histórico segue a configuração do diário e omite IPs, porta e nome da interface. A exportação em PDF, CSV e TXT também os oculta por padrão. Para incluí-los no arquivo, desmarque **Ocultar identificadores**. Revise os dados antes de compartilhá-los. A medição de internet em um clique permanece independente.
 
 ## Qualidade do Wi-Fi
 
@@ -65,7 +87,7 @@ O diário guarda o resumo e até as últimas 50 linhas por execução de Ping, T
 
 O backup contém os registros já gravados de verificações, velocidade, estabilidade, equipamentos e painel NOC. Cada banco é lido em sua própria transação. Encerre as coletas antes de criar a cópia se precisar incluir a última rodada. A pasta de exportação do computador de destino é preservada. Relatórios, logs e outras cópias não entram no arquivo. Os backups ficam fora da limpeza dos históricos e podem guardar dados de rede antigos. Mantenha uma cópia também em outra unidade sob seu controle.
 
-A versão 1.18.0 lê NDSB 1, criado na versão 1.14.0, e grava NDSB 2 com as regras e os incidentes do NOC. A versão 1.14.0 não abre as novas cópias. O formato usa AES-256-GCM e Argon2id com 64 MiB, três passagens, quatro vias e salt aleatório de 16 bytes. O limite é 128 MiB de dados serializados e 4 MiB por registro. A proteção se aplica ao arquivo de backup. O perfil em uso e os arquivos temporários da restauração no diretório do usuário são locais e não recebem essa criptografia. A suíte reconstrói os bancos com seu próprio esquema. Se o processo parar no meio da troca, abra a mesma versão novamente para recuperar o perfil antes de iniciar a coleta.
+A versão 1.19.0 lê NDSB 1, criado na versão 1.14.0, e grava NDSB 2 com as regras e os incidentes do NOC. A versão 1.14.0 não abre as novas cópias. O formato usa AES-256-GCM e Argon2id com 64 MiB, três passagens, quatro vias e salt aleatório de 16 bytes. O limite é 128 MiB de dados serializados e 4 MiB por registro. A proteção se aplica ao arquivo de backup. O perfil em uso e os arquivos temporários da restauração no diretório do usuário são locais e não recebem essa criptografia. A suíte reconstrói os bancos com seu próprio esquema. Se o processo parar no meio da troca, abra a mesma versão novamente para recuperar o perfil antes de iniciar a coleta.
 
 ### Como controlar o histórico
 
@@ -324,7 +346,7 @@ pyinstaller --noconfirm --onefile --windowed --icon="assets/icons/app_icon.png" 
 
 ### Publicação de uma versão estável
 
-A janela, a abertura e a tela Sobre usam `APP_VERSION` em `constants.py`. O recurso de versão do Windows vem de `version.txt`. O comando `python -I scripts/release.py v1.18.0` confere os dois arquivos localmente. Ao acrescentar `--packages pasta`, informe uma pasta que contenha os dois pacotes e ainda não tenha um arquivo `SHA256SUMS`. A verificação gera esse arquivo sem enviar nada ao GitHub.
+A janela, a abertura e a tela Sobre usam `APP_VERSION` em `constants.py`. O recurso de versão do Windows vem de `version.txt`. O comando `python -I scripts/release.py v1.19.0` confere os dois arquivos localmente. Ao acrescentar `--packages pasta`, informe uma pasta que contenha os dois pacotes e ainda não tenha um arquivo `SHA256SUMS`. A verificação gera esse arquivo sem enviar nada ao GitHub.
 
 O fluxo de publicação exige uma tag estável no formato `vX.Y.Z` que corresponda à versão do código. Os testes e a compilação rodam nos mesmos fluxos da homologação. Só o passo final recebe `PUBLIC_REPO_TOKEN`. O script recusa uma versão igual ou inferior à última estável e cria um rascunho no repositório público com os dois pacotes e `SHA256SUMS`. A publicação depende da conferência do tamanho e do SHA-256 de cada arquivo enviado. Se uma conferência falhar, revise o rascunho antes de tentar novamente.
 
