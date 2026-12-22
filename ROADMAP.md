@@ -12,6 +12,7 @@
 - [x] Identificar a candidata e impedir sua publicação pelo comando de distribuição. Preservar o canal público e a atualização manual.
 - [x] Conferir o manifesto SHA256SUMS, os metadados e o pacote. Limitar tamanho e tempo, permitir cancelar a consulta e o download, recusar arquivo de formato trocado e preservar a versão anterior.
 - [x] Restringir as variáveis entregues ao iPerf3. Revisar as chamadas de utilitários e o envio de credenciais em consultas públicas do atualizador.
+- [x] Substituir a conversão de PNG para ICO pelo Qt no Windows e excluir PIL dos pacotes. O inventário da primeira compilação sinalizou o aviso GHSA-rr9w-vmjp-9cg9 no Pillow 13.0.0.
 - [x] Reduzir as dependências do Qt e incluir inventário de versões, licenças declaradas e avisos do PyPI nos dois fluxos de compilação. Incluir ensaio HTTPS local com os pacotes gerados.
 - [ ] Registrar resultados em instalações físicas e concluir as verificações da fase 17. Testar a passagem entre versões empacotadas e o retorno com cópia do perfil. Manter a publicação pública separada.
 - [ ] Decidir a política de assinatura independente antes da versão estável. Se adotada, definir custódia, rotação e revogação. Validar versão, plataforma, arquivo, tamanho e hash antes da distribuição.

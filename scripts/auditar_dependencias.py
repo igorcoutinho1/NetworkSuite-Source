@@ -19,7 +19,7 @@ def inventory():
         for line in (ROOT / source).read_text(encoding="utf-8").splitlines():
             if not line or line.startswith(("#", "-c ")):
                 continue
-            if sys.platform != "win32" and ("win32" in line or line.startswith("Pillow==")):
+            if sys.platform != "win32" and "win32" in line:
                 continue
             name, version = line.split(";")[0].strip().split("==")
             if not re.fullmatch(r"[\w.-]+", name) or not re.fullmatch(r"[\d.]+", version):
@@ -28,7 +28,17 @@ def inventory():
             if package.version != version:
                 raise ValueError(f"{name} · versão instalada {package.version} · esperada {version}")
             meta = package.metadata
-            license_id = meta.get("License-Expression") or meta.get("License") or "Revisão manual"
+            classifiers = [
+                c.split(" :: ")[-1]
+                for c in meta.get_all("Classifier", [])
+                if c.startswith("License :: ")
+            ]
+            license_id = (
+                meta.get("License-Expression")
+                or meta.get("License")
+                or " / ".join(classifiers)
+                or "Revisão manual"
+            )
             yield name, version, license_id.splitlines()[0][:110]
 
 

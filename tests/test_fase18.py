@@ -221,3 +221,42 @@ class DistributionTests(unittest.TestCase):
         for value in ("../ping", "./ping", "ping.exe", r"dir\ping", "-ping"):
             with self.assertRaises(ValueError):
                 native_tools.tool(value)
+
+
+class BuildTests(unittest.TestCase):
+    def test_icon_sizes_from_the_original_image(self):
+        from PySide6.QtGui import QImageReader
+
+        from scripts.icone_windows import ROOT, SIZES, create_icon
+
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / "suite.ico"
+            create_icon(ROOT / "assets/icons/app_icon.png", target)
+            reader = QImageReader(str(target))
+            self.assertEqual(reader.imageCount(), len(SIZES))
+            for index, size in enumerate(SIZES):
+                self.assertTrue(reader.jumpToImage(index))
+                icon = reader.read()
+                self.assertEqual((icon.width(), icon.height()), (size, size))
+                self.assertTrue(icon.hasAlphaChannel())
+            del reader
+
+    def test_inventory_does_not_accept_active_advisories_or_yanked_builds(self):
+        from scripts import auditar_dependencias as audit
+
+        for advisories, yanked, expected in [
+            ([{"id": "alerta-ativo"}], False, "alerta-ativo"),
+            ([{"id": "retirado", "withdrawn": "2026-01-02"}], False, ""),
+            ([], True, "versão retirada"),
+        ]:
+            with patch.object(audit, "urlopen") as request:
+                request.return_value.__enter__.return_value.read.return_value = json.dumps(
+                    dict(info=dict(version="1.0.0", yanked=yanked), vulnerabilities=advisories)
+                ).encode()
+                self.assertEqual(audit.notices(("teste", "1.0.0", "MIT")), expected)
+
+    def test_incomplete_audit_is_not_an_approval(self):
+        from scripts import auditar_dependencias as audit
+
+        with patch.object(audit, "urlopen", side_effect=OSError), patch.object(audit.time, "sleep"):
+            self.assertEqual(audit.notices(("teste", "1.0.0", "MIT")), "consulta inconclusiva")

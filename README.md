@@ -337,14 +337,15 @@ Para testar o pacote no Windows, ative o ambiente virtual e execute o script de 
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
-python -m pip install -c constraints.txt pyinstaller Pillow
+python -m pip install -c constraints.txt pyinstaller
 .\scripts\validar-windows.ps1
 ```
 
-O script usa o comando de empacotamento abaixo e verifica, no pacote, a abertura e o retorno de Equipamentos, Ping, Traceroute e de um serviço TCP temporário do painel NOC em 127.0.0.1. O argumento `--verificar-loopback` repete essa verificação.
+O script converte o PNG original em um ícone ICO com sete tamanhos usando o Qt. Ele usa o comando de empacotamento abaixo e verifica, no pacote, a abertura e o retorno de Equipamentos, Ping, Traceroute e de um serviço TCP temporário do painel NOC em 127.0.0.1. O argumento `--verificar-loopback` repete essa verificação.
 
 ```powershell
-pyinstaller --noconfirm --onefile --windowed --additional-hooks-dir scripts/hooks --icon="assets/icons/app_icon.png" --add-data "assets;assets" --name "NetworkDiagnosticSuite" --version-file version.txt main.py
+python -I scripts/icone_windows.py
+pyinstaller --noconfirm --onefile --windowed --additional-hooks-dir scripts/hooks --exclude-module PIL --icon="build/app_icon.ico" --add-data "assets;assets" --name "NetworkDiagnosticSuite" --version-file version.txt main.py
 ```
 
 ### Ensaio da candidata
