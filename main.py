@@ -466,6 +466,17 @@ def run_window(app, logger, smoke, loopback):
             and not window.windowIcon().pixmap(24, 24).isNull()
             and bool(app.styleSheet())
         )
+        if valid and getattr(sys, "frozen", False):
+            from ui.notices import load_notices
+            from utils import release_trust
+
+            notices = load_notices(ASSETS_DIR / "avisos.json")
+            valid = all(
+                any(title.startswith(package + " ") for title in notices)
+                for package in ("PySide6-Essentials", "shiboken6", "cryptography", "Python")
+            )
+            if release_trust.PUBLIC_KEY_HEX or not RELEASE_CANDIDATE:
+                valid = valid and len(release_trust.fingerprint()) == 64
         if valid and loopback:
             # Teste do pacote com inventário temporário e tráfego só de loopback.
             import secrets

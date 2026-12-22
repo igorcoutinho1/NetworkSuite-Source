@@ -22,7 +22,9 @@ try {
     python -I scripts/icone_windows.py
     if ($LASTEXITCODE -ne 0) { throw "Falha na geração do ícone Windows" }
 
-    pyinstaller --noconfirm --onefile --windowed --additional-hooks-dir scripts/hooks --exclude-module PIL --icon="build/app_icon.ico" --add-data "assets;assets" --name "NetworkDiagnosticSuite" --version-file version.txt main.py
+    python -I -X utf8 scripts/avisos.py
+    if ($LASTEXITCODE -ne 0) { throw "Falha na coleta de avisos" }
+    pyinstaller --noconfirm --onefile --windowed --additional-hooks-dir scripts/hooks --exclude-module PIL --icon="build/app_icon.ico" --add-data "assets;assets" --add-data "build/avisos.json;assets" --name "NetworkDiagnosticSuite" --version-file version.txt main.py
     if ($LASTEXITCODE -ne 0) { throw "Falha ao compilar" }
 
     $exe = (Resolve-Path "dist\NetworkDiagnosticSuite.exe").Path

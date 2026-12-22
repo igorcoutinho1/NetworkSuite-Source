@@ -20,6 +20,7 @@ env/
 /exports/
 *.ndsbak
 *.pem
+CHAVE-PUBLICA-NDS.txt
 *.key
 *.pfx
 *.p12

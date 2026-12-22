@@ -7,36 +7,34 @@ from getpass import GetPassWarning, getpass
 from pathlib import Path
 from warnings import simplefilter
 
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts import release
+from scripts.chave_local import generate_key, load_key, private_path, public_info
 from utils import release_trust as trust
-
-
-def private_path(path):
-    if path.is_symlink() or path.resolve().is_relative_to(release.ROOT):
-        raise ValueError("Guarde a chave privada fora do repositório e sem links simbólicos.")
-    return path.resolve()
 
 
 def generate(path):
     path = private_path(path)
-    password = getpass("Senha para proteger a chave privada (mínimo de 16 caracteres) ")
-    if len(password) < 16 or password != getpass("Confirme a senha "):
-        raise ValueError("Senha curta ou confirmação diferente.")
-    key = Ed25519PrivateKey.generate()
-    blob = key.private_bytes(
-        serialization.Encoding.PEM,
-        serialization.PrivateFormat.PKCS8,
-        serialization.BestAvailableEncryption(password.encode()),
+    key = generate_key(
+        path,
+        getpass("Senha para proteger a chave privada (mínimo de 16 caracteres) "),
+        getpass("Confirme a senha "),
     )
-    with open(path, "xb", opener=lambda p, flags: os.open(p, flags, 0o600)) as stream:
-        stream.write(blob)
-    print(f'PUBLIC_KEY_HEX = "{key.public_key().public_bytes_raw().hex()}"')
+    print(public_info(key), end="")
+
+
+def confirm_public(path):
+    expected = f'PUBLIC_KEY_HEX = "{trust.PUBLIC_KEY_HEX}"\nSHA256_PUBLICA = "{trust.fingerprint()}"\n'
+    if (
+        path.is_symlink()
+        or not path.is_file()
+        or path.stat().st_size > 512
+        or path.read_text(encoding="ascii") != expected
+    ):
+        raise ValueError("A chave pública fornecida diverge da compilação.")
+    print("Chave da compilação conferida.", trust.fingerprint())
 
 
 def sign(path, tag, folder):
@@ -51,16 +49,8 @@ def sign(path, tag, folder):
         raise ValueError("Separe a chave da pasta dos pacotes.")
     if input("Depois de conferir os hashes, digite a tag para autorizar a assinatura ") != tag:
         raise ValueError("Assinatura cancelada.")
-    try:
-        key = serialization.load_pem_private_key(
-            path.read_bytes(), getpass("Senha da chave privada ").encode()
-        )
-    except (ValueError, TypeError) as exc:
-        raise ValueError("Chave ou senha inválida.") from exc
-    if (
-        not isinstance(key, Ed25519PrivateKey)
-        or key.public_key().public_bytes_raw() != trust.public_key().public_bytes_raw()
-    ):
+    key = load_key(path, getpass("Senha da chave privada "))
+    if key.public_key().public_bytes_raw() != trust.public_key().public_bytes_raw():
         raise ValueError("A chave privada não corresponde à chave pública da versão.")
     signature = key.sign(trust.signed_bytes(tag, files))
     trust.verify(tag, files, signature)
@@ -78,6 +68,8 @@ def main():
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("gerar").add_argument("key", type=Path)
+    sub.add_parser("publica").add_argument("key", type=Path)
+    sub.add_parser("conferir").add_argument("public_file", type=Path)
     signer = sub.add_parser("assinar")
     signer.add_argument("key", type=Path)
     signer.add_argument("tag")
@@ -85,9 +77,18 @@ def main():
     args = parser.parse_args()
     if args.command == "gerar":
         generate(args.key)
+    elif args.command == "conferir":
+        confirm_public(args.public_file)
+    elif args.command == "publica":
+        print(public_info(load_key(args.key, getpass("Senha da chave privada "))), end="")
     else:
         sign(args.key, args.tag, args.folder)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (ValueError, OSError, RuntimeError, GetPassWarning) as exc:
+        sys.exit(str(exc))
+    except (KeyboardInterrupt, EOFError):
+        sys.exit("Operação interrompida.")

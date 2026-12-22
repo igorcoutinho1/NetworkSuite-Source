@@ -1,5 +1,6 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QApplication,
     QHBoxLayout,
     QProgressBar,
     QPushButton,
@@ -9,6 +10,7 @@ from PySide6.QtWidgets import (
 
 from constants import APP_NAME, APP_VERSION, AUTHOR, DOWNLOADS_DIR, RELEASE_CANDIDATE
 from ui.dashboard import panel
+from ui.notices import NoticesDialog
 from utils import release_trust as trust
 from utils.theme import label, tone
 from workers.update_worker import (
@@ -31,21 +33,34 @@ class AboutWindow(QWidget):
         layout.setSpacing(16)
         layout.addWidget(label("Sobre", "title"))
         box, body = panel()
-        body.addWidget(label(APP_NAME, "section"))
+        title = QHBoxLayout()
+        title.addWidget(label(APP_NAME, "section"), 1)
+        self.btn_notices = QPushButton("Licenças e avisos")
+        self.btn_notices.clicked.connect(self.open_notices)
+        title.addWidget(self.btn_notices)
+        body.addLayout(title)
         body.addWidget(
             label(f"{self.current_version} {RELEASE_CANDIDATE}   ·   Desenvolvido por {AUTHOR}")
         )
+        signing = QHBoxLayout()
+        self.btn_fingerprint = QPushButton("Copiar SHA-256")
+        self.btn_fingerprint.setAccessibleName("Copiar impressão digital da chave pública")
+        self.btn_fingerprint.clicked.connect(self.copy_fingerprint)
         try:
             mark = trust.fingerprint()
-            status = label(f"Chave Ed25519   ·   {mark[:16]}…")
+            self.fingerprint = mark
+            status = label(f"Chave Ed25519   ·   {mark[:12]}…{mark[-12:]}")
+            status.setAccessibleName("SHA-256 da chave pública " + mark)
             status.setToolTip("SHA-256 da chave pública\n" + mark)
         except trust.SignatureError:
-            status = label(
-                "Chave de distribuição pendente. Esta compilação bloqueia o download de atualizações."
-            )
+            self.fingerprint = None
+            self.btn_fingerprint.hide()
+            status = label("Chave de distribuição pendente. Downloads de atualização bloqueados.")
             tone(status, "warning")
         status.setWordWrap(True)
-        body.addWidget(status)
+        signing.addWidget(status, 1)
+        signing.addWidget(self.btn_fingerprint)
+        body.addLayout(signing)
         layout.addWidget(box)
         box, body = panel()
         head = QHBoxLayout()
@@ -89,6 +104,16 @@ class AboutWindow(QWidget):
         info.setWordWrap(True)
         layout.addWidget(info)
         layout.addStretch()
+
+    def open_notices(self):
+        dialog = NoticesDialog(self)
+        dialog.setAttribute(Qt.WA_DeleteOnClose)
+        dialog.open()
+
+    def copy_fingerprint(self):
+        if self.fingerprint:
+            QApplication.clipboard().setText(self.fingerprint)
+            self.btn_fingerprint.setText("SHA-256 copiado")
 
     def message(self, text, kind="secondary"):
         self.lbl_update_status.setText(text)

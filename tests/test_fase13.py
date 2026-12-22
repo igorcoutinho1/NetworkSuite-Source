@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
+from PySide6.QtCore import QEvent
 from PySide6.QtWidgets import QApplication, QLabel
 
 from constants import ROUTE_NAME, ROUTE_TITLE
@@ -74,7 +75,15 @@ class Phase13(unittest.TestCase):
     def test_rrt_ui_capture_and_export(self):
         with patch("ui.mtr_window.setup_export_menu") as menu:
             page = MTRWindow()
-        self.addCleanup(page.close)
+
+        def dispose_graphs():
+            # Termine os eventos de layout enquanto os dois PlotItems ainda têm dono.
+            self.app.processEvents()
+            page.close()
+            page.deleteLater()
+            self.app.sendPostedEvents(page, QEvent.DeferredDelete)
+
+        self.addCleanup(dispose_graphs)
         self.assertEqual(ROUTE_TITLE, "RRT · Route in Real Time")
         self.assertIn(ROUTE_TITLE, [item.text() for item in page.findChildren(QLabel)])
         self.assertEqual(menu.call_args.args[2], ROUTE_TITLE)

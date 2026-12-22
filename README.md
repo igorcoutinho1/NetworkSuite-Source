@@ -1,6 +1,6 @@
 # Network Diagnostic Suite
 
-Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 2.0.0 RC2 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
+Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 2.0.0 RC3 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
 
 ## Antes de testar
 
@@ -321,7 +321,7 @@ Para compilar em Linux com Python 3.11 e ambiente virtual ativo, use `python -m 
 - O IP público começa oculto. Por padrão, o aplicativo consulta o ipify a cada 30 segundos e ao trocar de rede. Para impedir essas consultas, desmarque **Consultar o IP público no serviço ipify** e salve.
 - A busca e a seleção automática consultam serviços de localização por IP (ipinfo.io ou ipwho.is) e os catálogos do Speedtest. Uma busca complementar pode enviar a cidade estimada ao Speedtest. Se os servidores regionais forem incompatíveis, a alternativa automática usa speed.cloudflare.com. O uso de um ID já selecionado dispensa nova consulta de localização. Os serviços acessados e os servidores de medição recebem o IP da conexão mesmo com o rodapé oculto.
 - **Sobre → Verificar atualizações** consulta a versão estável do repositório público. A suíte aceita o executável de Windows x64 ou o arquivo compactado de Linux x86-64 conforme o sistema. Se faltar o pacote esperado, a tela avisa. Versões de homologação ficam fora da consulta.
-- A consulta verifica as duas plataformas e compara o conteúdo de `SHA256SUMS` com os hashes da API antes de oferecer o download. A suíte limita a resposta da API a 1 MiB e o pacote a 300 MiB, usa HTTPS, confere nome, origem, tamanho, cabeçalho de formato e SHA-256. O atualizador também exige a assinatura Ed25519 do conjunto da versão. A RC2 sem chave pública de produção permite consultar o canal e bloqueia downloads de atualização. **Cancelar** interrompe a consulta ou o download e descarta o arquivo parcial assim que a leitura de rede retorna. Ao concluir, a tela mostra o caminho em Downloads. Feche a versão em uso antes de abrir o novo executável ou de iniciar o programa extraído no Linux. A instalação é manual.
+- A consulta verifica as duas plataformas e compara o conteúdo de `SHA256SUMS` com os hashes da API antes de oferecer o download. A suíte limita a resposta da API a 1 MiB e o pacote a 300 MiB, usa HTTPS, confere nome, origem, tamanho, cabeçalho de formato e SHA-256. O atualizador também exige a assinatura Ed25519 do conjunto da versão. A RC3 sem chave pública de produção permite consultar o canal e bloqueia downloads de atualização. **Cancelar** interrompe a consulta ou o download e descarta o arquivo parcial assim que a leitura de rede retorna. Ao concluir, a tela mostra o caminho em Downloads. Feche a versão em uso antes de abrir o novo executável ou de iniciar o programa extraído no Linux. A instalação é manual.
 
 ## Verificar e compilar
 
@@ -345,12 +345,19 @@ O script converte o PNG original em um ícone ICO com sete tamanhos usando o Qt.
 
 ```powershell
 python -I scripts/icone_windows.py
-pyinstaller --noconfirm --onefile --windowed --additional-hooks-dir scripts/hooks --exclude-module PIL --icon="build/app_icon.ico" --add-data "assets;assets" --name "NetworkDiagnosticSuite" --version-file version.txt main.py
+python -I -X utf8 scripts/avisos.py
+pyinstaller --noconfirm --onefile --windowed --additional-hooks-dir scripts/hooks --exclude-module PIL --icon="build/app_icon.ico" --add-data "assets;assets" --add-data "build/avisos.json;assets" --name "NetworkDiagnosticSuite" --version-file version.txt main.py
 ```
+
+### Chave de distribuição e avisos
+
+Abra **Sobre → Licenças e avisos** para consultar o inventário e buscar um trecho na licença do componente selecionado. O pacote reúne os textos disponíveis nos metadados das dependências, as ferramentas de compilação, os textos GNU LGPLv3 e GPLv3 e a referência do Qt. O inventário é local. Os arquivos de compilação não substituem a revisão de bibliotecas nativas e dos termos de distribuição.
+
+Quando a versão tiver uma chave de produção, **Sobre → Copiar SHA-256** copia a impressão digital da chave pública para conferência por outro canal. O hash da chave é diferente do hash do instalador. Somente o responsável pela distribuição precisa do [assistente de preparação](DISTRIBUICAO.md#preparar-a-chave-de-distribuição). O assistente fica fora do aplicativo e dos pacotes da versão estável.
 
 ### Ensaio da candidata
 
-A versão 2.0.0 RC2 identifica a homologação no título e na tela Sobre. O canal público permanece separado. A versão candidata não poderá ser promovida pelo comando de publicação enquanto o marcador `RELEASE_CANDIDATE` estiver preenchido. Uma candidata com a chave incorporada pode receber a estável de mesmo número uma única vez. Um aplicativo já estável ignora versões iguais e anteriores.
+A versão 2.0.0 RC3 identifica a homologação no título e na tela Sobre. O canal público permanece separado. A versão candidata não poderá ser promovida pelo comando de publicação enquanto o marcador `RELEASE_CANDIDATE` estiver preenchido. Uma candidata com a chave incorporada pode receber a estável de mesmo número uma única vez. Um aplicativo já estável ignora versões iguais e anteriores.
 
 - O pacote usa PySide6 Essentials e gráficos 2D. Os fluxos de compilação conferem as versões instaladas, a licença declarada e os avisos do PyPI de cada pacote listado em `requirements.txt` e `constraints.txt` aplicável à plataforma. Reproduza no ambiente limpo de compilação com `python -I -X utf8 scripts/auditar_dependencias.py --consultar`. A consulta envia nomes e versões ao PyPI. A opção sem consulta imprime o inventário local. Para cada versão estável, reveja também as bibliotecas nativas e os avisos de licença aplicáveis.
 - Os fluxos de Windows e Linux executam `scripts/validar_atualizacao.py` com o caminho do pacote recém-compilado. O ensaio usa o código da tela Sobre, um servidor HTTPS no próprio computador, um certificado temporário e uma pasta descartável. Testa rejeição de manifesto alterado, cancelamento, repetição, SHA-256 e preservação de um arquivo anterior. A instalação continua manual.
@@ -358,6 +365,6 @@ A versão 2.0.0 RC2 identifica a homologação no título e na tela Sobre. O can
 
 ### Publicação de uma versão estável
 
-O comando `python -I scripts/release.py v2.0.0` confere a versão do aplicativo e o recurso do Windows. Com `--stable`, o comando exige uma compilação estável e uma chave pública de distribuição. Na RC2, a recusa é esperada.
+O comando `python -I scripts/release.py v2.0.0` confere a versão do aplicativo e o recurso do Windows. Com `--stable`, o comando exige uma compilação estável e uma chave pública de distribuição. Na RC3, a recusa é esperada.
 
 O [guia de distribuição](DISTRIBUICAO.md) orienta a primeira instalação verificada, a assinatura local e o retorno. A tag de origem prepara os dois pacotes. A publicação exige uma segunda ação sobre a mesma tag, a execução validada e uma assinatura externa. Veja também as [notas da versão](RELEASE_NOTES.md) e os [critérios de homologação](ROADMAP.md).

@@ -218,6 +218,27 @@ def exercise(folder, package):
                 saved[0].unlink()
                 assert list(target.iterdir()) == [previous] and previous.read_bytes() == b"anterior"
                 page.close()
+                for marker, offered in (("RC3", True), ("", False)):
+                    with patch.object(about_window, "RELEASE_CANDIDATE", marker):
+                        page = about_window.AboutWindow()
+                        page.btn_check_update.click()
+                        finish(page)
+                        assert (page.asset is not None) == offered, page.lbl_update_status.text()
+                        if offered:
+                            page.asset.verify_proof()
+                        else:
+                            assert "Nenhuma versão" in page.lbl_update_status.text()
+                        page.close()
+                with patch.object(trust, "PUBLIC_KEY_HEX", ""):
+                    page = about_window.AboutWindow()
+                    page.current_version = "v1.3.0"
+                    page.btn_check_update.click()
+                    finish(page)
+                    assert page.asset is None and "assinatura" in page.lbl_update_status.text().lower()
+                    page.close()
+                print(
+                    "Canal de teste OK · transição RC para estável, versão igual ignorada, chave ausente recusada"
+                )
                 print(
                     "HTTPS local OK · chave incorreta recusada, assinatura válida, manifesto recusado, cancelamento, nova tentativa e arquivo anterior preservado"
                 )

@@ -1,4 +1,4 @@
-# Homologação da versão 2.0.0 RC2
+# Homologação da versão 2.0.0 RC3
 
 ## Validação reproduzível
 
@@ -6,6 +6,15 @@
 - Execute `python -m unittest discover -s tests -p "test_*.py"` para verificar medições sob carga, privacidade, compatibilidade do histórico, ferramentas nativas e mudança de interface.
 - A simulação usa dados conhecidos para verificar cálculos e falhas. A velocidade da conexão e a disponibilidade externa dos servidores exigem medições em campo.
 - Os fluxos de homologação em branches `fase-*` compilam e abrem o pacote no Windows e no Linux. A verificação de loopback usa Equipamentos, Ping e Traceroute com 127.0.0.1. A matriz Linux verifica o mesmo arquivo em contêineres do Ubuntu 24.04, Debian 13 e Fedora 43.
+
+## Fase 20 · Chave e homologação final
+
+- [x] Separar o assistente offline de Windows do aplicativo e testar geração, reabertura, divergências e recuperação da parte pública. Manter a chave privada fora dos canais de entrega.
+- [x] Conferir a impressão digital da chave pública na tela Sobre e no código. Incluir o inventário e a pesquisa de avisos de terceiros nos dois pacotes.
+- [x] Ampliar o ensaio HTTPS com a troca de candidata para estável do mesmo número, recusa de chave ausente e ausência de nova oferta após atualizar.
+- [ ] Receber exclusivamente a parte pública, conferir com Igor por canal independente, incorporar a chave e repetir as compilações. Conferir o SHA-256 da chave na tela Sobre.
+- [ ] Homologar em computadores reais, conferir a primeira instalação e a recuperação do perfil. Fechar a revisão de bibliotecas nativas e avisos do Qt antes de autorizar a distribuição.
+- [ ] Somente com autorização de Igor, promover a revisão aprovada, assinar os pacotes da tag na máquina de custódia e conferir a distribuição real.
 
 ## Fase 19 · Distribuição assinada
 

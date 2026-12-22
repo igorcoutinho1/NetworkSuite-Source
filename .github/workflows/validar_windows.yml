@@ -30,6 +30,56 @@ jobs:
       - name: Validar diagnósticos, compilar e verificar o loopback
         shell: pwsh
         run: ./scripts/validar-windows.ps1
+      - name: Compilar e testar o assistente offline de chave em uma pasta temporária
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/fase-')
+        shell: pwsh
+        run: |
+          pyinstaller --clean --noconfirm --onefile --console --icon="build/app_icon.ico" --name "PrepararChaveNDS" scripts/chave_local.py
+          if ($LASTEXITCODE -ne 0) { throw "Falha ao compilar o assistente" }
+          ./dist/PrepararChaveNDS.exe --verificar-inicio
+          if ($LASTEXITCODE -ne 0) { throw "Falha no teste isolado do assistente" }
+          Get-FileHash -Path dist/PrepararChaveNDS.exe -Algorithm SHA256 | Format-List
+      - name: Guardar o assistente separado da distribuição pública
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/fase-')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: PrepararChaveNDS-Windows-x64
+          path: dist/PrepararChaveNDS.exe
+          if-no-files-found: error
+          retention-days: 7
+      - name: Recuperar o código da RC2 para o ensaio de retorno da Fase 20
+        if: startsWith(github.ref, 'refs/heads/fase-20-')
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: a8714eb9754e2b402b6a04d83e9fc99fc9c694ee
+          path: anterior
+          persist-credentials: false
+      - name: Conferir os dois executáveis e o retorno do perfil sintético à RC2
+        if: startsWith(github.ref, 'refs/heads/fase-20-')
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          Push-Location anterior
+          try {
+            python -I scripts/icone_windows.py
+            pyinstaller --clean --noconfirm --onefile --windowed --additional-hooks-dir scripts/hooks --exclude-module PIL --icon="build/app_icon.ico" --add-data "assets;assets" --name "NetworkDiagnosticSuite" --version-file version.txt main.py
+          } finally {
+            Pop-Location
+          }
+          $exchange = Join-Path $env:RUNNER_TEMP "retorno-rc2"
+          foreach ($stage in 'origem', 'retorno', 'conferir') {
+            $source = if ($stage -eq 'retorno') { '.' } else { 'anterior' }
+            $exe = (Resolve-Path "$source/dist/NetworkDiagnosticSuite.exe").Path
+            $process = Start-Process -FilePath $exe -ArgumentList '--verificar-inicio' -PassThru
+            if (-not $process.WaitForExit(60000)) {
+              Stop-Process -Id $process.Id -ErrorAction SilentlyContinue
+              throw "Falha ao abrir o programa em $stage"
+            }
+            if ($process.ExitCode -ne 0) { throw "O executável falhou em $stage" }
+            python -I -X utf8 "$source/scripts/validar_perfil.py" $stage $exchange
+            Write-Host "Retorno Windows OK · $source · $stage"
+          }
       - name: Guardar o executável de homologação por sete dias
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

@@ -2,7 +2,7 @@
 
 ## Instalar pela primeira vez
 
-As versões até a 1.21.0 e a candidata 2.0.0 RC2 sem chave de produção não autenticam a primeira instalação da versão assinada. A RC2 impede o download pelo aplicativo. Guarde a pasta anterior, os relatórios e uma cópia do perfil antes de migrar. Na v1.3.0, preserve a pasta inteira do aplicativo. Não presuma que dados soltos serão importados.
+As versões até a 1.21.0 e as candidatas sem chave de produção não autenticam a primeira instalação da versão assinada. A candidata sem chave impede o download pelo aplicativo. Guarde a pasta anterior, os relatórios e uma cópia do perfil antes de migrar. Na v1.3.0, preserve a pasta inteira do aplicativo. Não presuma que dados soltos serão importados.
 
 1. Use uma cópia de confiança do código de verificação correspondente à tag. Confirme o valor de `PUBLIC_KEY_HEX` em `utils/release_trust.py` com Igor por um canal independente previamente conhecido. Não substitua a chave com base em uma instrução recebida junto do download. Se não conseguir confirmar a chave ou o verificador, aguarde.
 2. No [canal público](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases), obtenha os dois pacotes da mesma versão, `SHA256SUMS` e `SHA256SUMS.sig`. Guarde os quatro arquivos em uma pasta nova chamada `pacotes`. O verificador de primeira instalação confere o conjunto completo. Ele precisa de Python 3.11 ou superior e da biblioteca cryptography do projeto.
@@ -21,25 +21,46 @@ Responsável pela chave privada e pela decisão de publicação — Igor Coutinh
 
 Use equipamento confiável sob seu controle. Prepare o ambiente antes de desconectar a rede. Guarde o arquivo privado em uma pasta restrita e fora do repositório, dos artefatos e de pastas sincronizadas. Mantenha uma segunda cópia protegida em mídia separada. Guarde a senha separadamente. Nunca envie a chave privada ou a senha para chat, GitHub, variável do CI ou relatório.
 
-No PowerShell, com o Python do ambiente do projeto e uma unidade segura montada em `E:` como exemplo, execute este comando uma única vez.
+### Windows sem instalar Python
+
+1. Use somente o artefato de teste **PrepararChaveNDS-Windows-x64** do commit revisado. Extraia o ZIP em uma pasta nova. Antes de abrir o programa, execute `Get-FileHash .\PrepararChaveNDS.exe -Algorithm SHA256` no PowerShell e confira o valor por uma via independente de confiança. Se tiver dúvida sobre a origem do utilitário, use o código revisado abaixo.
+2. Desconecte a rede e abra `PrepararChaveNDS.exe` como usuário comum. Se já gerou uma chave na Fase 19 em outra pasta, feche o programa e leia a seção seguinte. Para a primeira chave, digite `CRIAR` e confirme duas vezes uma senha única com pelo menos 16 caracteres. A digitação fica oculta.
+3. Guarde uma cópia protegida de `%LOCALAPPDATA%\NetworkDiagnosticSuite-Assinatura\distribuicao.pem` em local seguro. Guarde a senha separadamente. Nunca compartilhe o PEM, a senha ou a pasta inteira. Na próxima abertura, o utilitário pede a senha para recuperar a mesma parte pública. Ele não substitui uma chave existente.
+4. Abra a pasta `%LOCALAPPDATA%\NetworkDiagnosticSuite-Assinatura\publico` pelo Explorador. Para incorporar a chave, compartilhe somente `CHAVE-PUBLICA-NDS.txt`. Ele contém a linha pública e sua impressão digital, ambas em hexadecimal. Confira a impressão digital por outra via antes de confiar na compilação.
+
+### Código revisado ou chave anterior
+
+Na raiz da revisão, com Python 3.11 e a dependência cryptography instalada conforme `requirements.txt`, use `python -I scripts/chave_local.py` para seguir o mesmo assistente. No Linux, a pasta padrão é `~/.local/share/NetworkDiagnosticSuite-Assinatura/`. A rotina local recusa o CI e usa entrada interativa para a senha.
+
+Se a chave já existir em outra pasta sob seu controle, consulte somente sua parte pública, ajustando o caminho deste exemplo.
 
 ```powershell
-python -I scripts/assinar.py gerar E:\nds-distribuicao.pem
+python -I scripts/assinar.py publica E:\nds-distribuicao.pem
 ```
 
-O terminal pede a senha duas vezes e imprime somente a linha pública. Copie essa linha para `utils/release_trust.py`, no lugar de `PUBLIC_KEY_HEX = ""`. Confira os 64 caracteres hexadecimais no código revisado e registre a impressão digital da chave por um segundo canal. Só essa parte pública entra no código. Não use o diretório temporário de extração do PyInstaller como fonte de confiança.
+Para criar uma chave nova em mídia restrita escolhida manualmente, use `python -I scripts/assinar.py gerar E:\nds-distribuicao.pem`. Esse modo imprime os dois campos públicos no terminal. Não gere outra chave se você já tiver uma.
+
+### Conferência da compilação
+
+Incorpore apenas a linha pública em `utils/release_trust.py`, no campo `PUBLIC_KEY_HEX`. Confira os 64 caracteres hexadecimais e compare a impressão digital com o valor independente do responsável. O arquivo público não deve ser lido dinamicamente pelo aplicativo. Para comparar uma cópia pública recebida com o código, execute o comando abaixo na raiz da revisão. Ele não edita arquivos.
+
+```powershell
+python -I scripts/assinar.py conferir "$env:LOCALAPPDATA\NetworkDiagnosticSuite-Assinatura\publico\CHAVE-PUBLICA-NDS.txt"
+```
+
+Após recompilar a candidata, abra **Sobre → Copiar SHA-256** e compare os 64 caracteres com `SHA256_PUBLICA`. A assinatura de teste usa chaves temporárias descartadas. A confirmação do código e o teste com chave temporária não autorizam publicação.
 
 ## Construir e autorizar uma versão
 
 - Antes de criar uma tag, conclua a revisão dos avisos de terceiros, os ensaios de campo e o retorno. Confira os dois repositórios, revise o diff com a principal, proteja a branch, o workflow e as tags e restrinja a credencial de publicação ao repositório de distribuição. Obtenha autorização de Igor para integrar a versão estável e abrir a distribuição.
-- Confirme os números em `constants.py`, `version.txt` e `RELEASE_NOTES.md`. Remova o marcador de candidata apenas do código aprovado. Execute `python -I scripts/release.py v2.0.0 --stable`. A chave pública já deve estar incorporada no código que será compilado. Não tente assinar os pacotes da RC2.
+- Confirme os números em `constants.py`, `version.txt` e `RELEASE_NOTES.md`. Remova o marcador de candidata apenas do código aprovado. Execute `python -I scripts/release.py v2.0.0 --stable`. A chave pública já deve estar incorporada no código que será compilado. Não tente assinar os pacotes das candidatas.
 - Com o fluxo revisado na principal, a tag de origem dispara testes de Windows, Linux e transporte do perfil. Em caso de sucesso, o job **preparar** guarda `distribuicao-para-assinatura` por sete dias. A criação da tag por si só não publica a versão neste fluxo. Confira o commit da tag, o número da execução e os resultados antes de obter o artefato.
 - Extraia o artefato em uma pasta nova `pacotes`. Compare os dois hashes com os resultados de compilação e confira a procedência dos arquivos em um ambiente limpo. Uma assinatura não corrige comprometimento do ambiente de compilação. Não reconstrua os binários entre validação e publicação.
 
 Na máquina de assinatura, usando o código revisado da tag, execute os comandos abaixo.
 
 ```powershell
-python -I scripts/assinar.py assinar E:\nds-distribuicao.pem v2.0.0 pacotes
+python -I scripts/assinar.py assinar "$env:LOCALAPPDATA\NetworkDiagnosticSuite-Assinatura\distribuicao.pem" v2.0.0 pacotes
 python -I scripts/release.py v2.0.0 --packages pacotes --verify
 ```
 
