@@ -26,6 +26,7 @@ from reports.stability import duration, percent
 from ui.dashboard import panel
 from ui.devices_window import StorageTask
 from ui.incidents import AlertDialog, IncidentDialog
+from ui.noc_report import ReportDialog
 from utils.theme import AMBER, BLUE, MINT, RED, SUB, label, prepare_table, tone
 from workers import noc
 from workers.device_history import Stats
@@ -230,6 +231,8 @@ class NocWindow(QWidget):
         self.snapshot = None
         self.monitor = None
         self.event_dialog = None
+        self.report_worker = StorageTask(self)
+        self.report_dialog = None
         self.timer = QTimer(self)
         self.timer.setInterval(60000)
         self.timer.timeout.connect(self.refresh)
@@ -248,7 +251,10 @@ class NocWindow(QWidget):
         self.expand.clicked.connect(self.fullscreen.emit)
         self.rules = QPushButton("Alertas")
         self.rules.clicked.connect(self.open_rules)
-        for btn in (self.manage, self.rules, self.start, self.expand):
+        self.report_btn = QPushButton("Relatório")
+        self.report_btn.setToolTip("Comparar equipamentos e exportar os incidentes deste período.")
+        self.report_btn.clicked.connect(self.open_report)
+        for btn in (self.manage, self.rules, self.report_btn, self.start, self.expand):
             top.addWidget(btn)
         root.addLayout(top)
         filters = QHBoxLayout()
@@ -365,6 +371,18 @@ class NocWindow(QWidget):
         monitor.storage.finished.connect(self.refresh)
         monitor.worker.failed.connect(self.failed)
 
+    def open_report(self):
+        if self.report_dialog or not self.monitor or self.report_worker.isRunning():
+            return
+        self.report_dialog = ReportDialog(self)
+        self.report_dialog.finished.connect(self.dismiss_report)
+        self.report_dialog.open()
+        self.report_dialog.load()
+
+    def dismiss_report(self):
+        self.report_dialog.deleteLater()
+        self.report_dialog = None
+
     def open_rules(self):
         dialog = AlertDialog(self)
         dialog.exec()
@@ -394,6 +412,7 @@ class NocWindow(QWidget):
     def controls(self):
         running = bool(self.monitor and self.monitor.running)
         self.rules.setEnabled(self.monitor is not None)
+        self.report_btn.setEnabled(bool(self.snapshot and self.snapshot.lines and self.monitor))
         self.incidents.setEnabled(bool(self.snapshot))
         self.start.setText("Parar monitor" if running else "Iniciar monitor")
         self.start.setEnabled(

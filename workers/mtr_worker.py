@@ -93,7 +93,7 @@ class MTRWorker(QThread):
                 **process_options(),
             )
         except FileNotFoundError:
-            self.error.emit("O MTR precisa do utilitário traceroute instalado no sistema.")
+            self.error.emit("Instale o utilitário traceroute para acompanhar a rota neste sistema.")
             return
         except (ValueError, OSError):
             self.error.emit("Confira o destino e o acesso ao utilitário de rota.")

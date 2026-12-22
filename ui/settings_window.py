@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from config import JOURNAL_DAYS, SPEED_DAYS, ConfigManager
-from constants import DATA_DIR
+from constants import DATA_DIR, ROUTE_NAME
 from ui.backup import BackupPanel
 from utils.theme import label, tone
 
@@ -86,7 +86,7 @@ class SettingsWindow(QWidget):
         self.journal_days = self._period(options, "Diário de verificações", JOURNAL_DAYS)
         self.remember = QCheckBox("Salvar verificações e recuperar as últimas rodadas de conectividade")
         self.summary_only = QCheckBox(
-            "Salvar apenas o resumo de Ping, Traceroute, DNS, MTR e Caminho TCP"
+            f"Salvar apenas o resumo de Ping, Traceroute, DNS, {ROUTE_NAME} e Caminho TCP"
         )
         options.addWidget(self.remember)
         options.addWidget(self.summary_only)

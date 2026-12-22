@@ -139,7 +139,7 @@ class Snapshot:
         return sum(r.successes for r in rows), sum(r.checks for r in rows)
 
 
-def snapshot(inventory, hours, selected=None, now=None, *, active=()):
+def snapshot(inventory, hours, selected=None, now=None, *, active=(), full=False):
     devices = inventory.devices()
     now = time.time() if now is None else now
     step, count = WINDOWS[hours]
@@ -187,6 +187,6 @@ def snapshot(inventory, hours, selected=None, now=None, *, active=()):
             lines.append(
                 Line(d, Stats(*values), last, state, service, result, detail, ms, checks, successes)
             )
-        events, count = incidents.load_events(db, start, now, selected, active)
+        events, count = incidents.load_events(db, start, now, selected, active, full=full)
     lines.sort(key=lambda r: (-r.stats.outages, -r.stats.downtime, r.device.name.casefold()))
     return Snapshot(tuple(lines), tuple(points), start, step, now, selected, events, count)

@@ -8,12 +8,10 @@ from PySide6.QtCore import QIODevice, QMarginsF, QRectF, QSaveFile, Qt
 from PySide6.QtGui import QColor, QFont, QPageSize, QPainter, QPdfWriter
 
 from reports.stability import duration, percent, stamp
-from workers.device_history import THRESHOLD, Stats
+from workers.device_history import Stats
 
 OUTCOME = {"recovered": "Resposta recebida", "interrupted": "Fim da observação", "open": "Em andamento"}
-METHOD = (
-    f"Interrupção após {THRESHOLD} perdas ICMP consecutivas. Filtros de rede podem impedir respostas."
-)
+METHOD = "Vale o limite de perdas ICMP da coleta. Filtros de rede podem impedir respostas."
 NOTE = "Pausas e perdas sem confirmação ficam fora do tempo observado. O total soma o tempo de cada equipamento."
 SUMMARY = ("Disponibilidade", "Observado", "Sem resposta", "Interrupções", "Respostas", "Latência média")
 COLUMNS = ("Início UTC", "Última amostra UTC", "Duração", "Desfecho")

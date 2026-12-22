@@ -48,7 +48,14 @@ from PySide6.QtWidgets import (
 )
 
 from config import ConfigManager
-from constants import APP_NAME, APP_VERSION, ASSETS_DIR, DATA_DIR
+from constants import (
+    APP_NAME,
+    APP_VERSION,
+    ASSETS_DIR,
+    DATA_DIR,
+    ROUTE_NAME,
+    ROUTE_TITLE,
+)
 from ui.about_window import AboutWindow
 from ui.backup import finish_restore
 from ui.check_history import ChecksWindow
@@ -80,7 +87,7 @@ PAGES = [
     ("ping", "Ping", PingWindow),
     ("tracert", "Traceroute", TracertWindow),
     ("nslookup", "Consulta DNS", NSLookupWindow),
-    ("mtr", "MTR", MTRWindow),
+    ("mtr", ROUTE_NAME, MTRWindow),
     ("speedtest", "Teste de velocidade", SpeedtestWindow),
     ("wifi", "Wi-Fi", WifiWindow),
     ("ports", "Portas TCP", PortScannerWindow),
@@ -287,6 +294,8 @@ class MainWindow(QMainWindow):
             btn.setToolTip(
                 btn.accessibleName() + " em monitoramento"
                 if btn.property("monitoring")
+                else ROUTE_TITLE
+                if btn is self.btn_mtr
                 else (btn.accessibleName() if value else "")
             )
             btn.style().unpolish(btn)
@@ -370,7 +379,14 @@ class MainWindow(QMainWindow):
                 continue
             workers.extend(
                 getattr(page, key, None)
-                for key in ("worker", "monitor_worker", "checker_worker", "downloader_worker", "storage")
+                for key in (
+                    "worker",
+                    "monitor_worker",
+                    "checker_worker",
+                    "downloader_worker",
+                    "storage",
+                    "report_worker",
+                )
             )
         active = [w for w in workers if isinstance(w, QThread) and w.isRunning()]
         if active:
@@ -448,6 +464,7 @@ def run_window(app, logger, smoke, loopback):
 
             from PySide6.QtNetwork import QHostAddress, QTcpServer
 
+            from reports.noc import collect, export_report
             from workers.device_history import Inventory
             from workers.noc import configure, snapshot
             from workers.profile_backup import create_backup
@@ -470,6 +487,12 @@ def run_window(app, logger, smoke, loopback):
             inventory = Inventory(Path(temporary.name) / "test.sqlite")
             inventory.devices()
             local = inventory.register("Loopback", "127.0.0.1")
+            report = collect(inventory, 1, local.key, 99.9)
+            for ext, prefix in (("pdf", b"%PDF"), ("txt", b"Disponibilidade"), ("csv", b"\xef\xbb\xbf")):
+                sample = Path(temporary.name) / f"relatorio.{ext}"
+                export_report(sample, report)
+                if not sample.read_bytes().startswith(prefix):
+                    return 2
             listener = QTcpServer(window)
             if not listener.listen(QHostAddress("127.0.0.1"), 0):
                 temporary.cleanup()

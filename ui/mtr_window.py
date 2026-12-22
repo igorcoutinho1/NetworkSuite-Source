@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from constants import ROUTE_TITLE
 from utils.helpers import setup_export_menu
 from utils.theme import AMBER, BLUE, RED, TEXT, label
 from workers.mtr_worker import MTRWorker
@@ -33,7 +34,10 @@ class MTRWindow(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 20, 24, 20)
         layout.setSpacing(12)
-        layout.addWidget(label("MTR", "title"))
+        layout.addWidget(label(ROUTE_TITLE, "title"))
+        layout.addWidget(
+            label("Acompanhe a latência, a perda de pacotes e o jitter em cada salto da rota.")
+        )
 
         control_layout = QHBoxLayout()
 
@@ -66,7 +70,7 @@ class MTRWindow(QWidget):
 
         self.table = QTableWidget(0, 11)
         headers = [
-            "Hop",
+            "Salto",
             "Host / IP",
             "Perda %",
             "Env",
@@ -85,11 +89,11 @@ class MTRWindow(QWidget):
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)  # Apenas IP estica
 
         graphs_layout = QHBoxLayout()
-        self.graph_lat = pg.PlotWidget(title="Latência do Destino (ms)")
+        self.graph_lat = pg.PlotWidget(title="Latência do destino (ms)")
         self.graph_lat.showGrid(x=True, y=True, alpha=0.15)
         self.plot_lat = self.graph_lat.plot(pen=pg.mkPen(color=BLUE, width=2))
 
-        self.graph_loss = pg.PlotWidget(title="Perda de Pacotes (%)")
+        self.graph_loss = pg.PlotWidget(title="Perda de pacotes (%)")
         self.graph_loss.showGrid(x=True, y=True, alpha=0.15)
         self.graph_loss.setYRange(0, 100)
         self.plot_loss = self.graph_loss.plot(pen=pg.mkPen(color=RED, width=2))
@@ -102,7 +106,7 @@ class MTRWindow(QWidget):
 
         layout.addLayout(content_layout)
 
-        setup_export_menu(self.btn_export, self.table, "MTR", self)
+        setup_export_menu(self.btn_export, self.table, ROUTE_TITLE, self)
 
     def start_mtr(self) -> None:
         host = self.input_host.text().strip()

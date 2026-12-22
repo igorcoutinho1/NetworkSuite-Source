@@ -22,9 +22,7 @@ from PySide6.QtWidgets import (
 
 from reports.stability import duration
 from utils.theme import AMBER, MINT, RED, SUB, label, prepare_table, tone
-
-CATEGORIES = {"icmp": "Perda ICMP", "slow": "Latência alta", "service": "Serviço"}
-STATUS = {"open": "Em aberto", "recovered": "Recuperado", "interrupted": "Sem confirmação"}
+from workers.incidents import CATEGORIES, STATUS, reference
 
 
 class AlertDialog(QDialog):
@@ -111,10 +109,6 @@ class AlertDialog(QDialog):
 
 def when(stamp):
     return datetime.fromtimestamp(stamp).strftime("%d/%m %H:%M:%S")
-
-
-def reference(item):
-    return item.key[:10].upper() + (f"-{item.key.split('-')[-1]}" if item.kind == "icmp" else "")
 
 
 class IncidentDialog(QDialog):

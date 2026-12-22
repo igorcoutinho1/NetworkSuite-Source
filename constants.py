@@ -4,7 +4,9 @@ from pathlib import Path
 from PySide6.QtCore import QStandardPaths
 
 APP_NAME = "Network Diagnostic Suite"
-APP_VERSION = "1.15.0"
+APP_VERSION = "1.16.0"
+ROUTE_NAME = "RRT"
+ROUTE_TITLE = f"{ROUTE_NAME} · Route in Real Time"
 AUTHOR = "Igor Coutinho"
 BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 ASSETS_DIR = BASE_DIR / "assets"

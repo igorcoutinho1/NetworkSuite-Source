@@ -1,4 +1,4 @@
-# Homologação da versão 1.15.0
+# Homologação da versão 1.16.0
 
 ## Validação reproduzível
 
@@ -6,6 +6,14 @@
 - Execute `python -m unittest discover -s tests -p "test_*.py"` para verificar medições sob carga, privacidade, compatibilidade do histórico, ferramentas nativas e mudança de interface.
 - A simulação usa dados conhecidos para verificar cálculos e falhas. A velocidade da conexão e a disponibilidade externa dos servidores exigem medições em campo.
 - Os fluxos de homologação em branches `fase-*` compilam e abrem o pacote no Windows e no Linux. A verificação de loopback usa Equipamentos, Ping e Traceroute com 127.0.0.1. A matriz Linux verifica o mesmo arquivo em contêineres do Ubuntu 24.04, Debian 13 e Fedora 43.
+
+## Fase 13 · Route in Real Time e relatórios do painel NOC
+
+- [ ] Abrir um perfil da versão 1.15.0. Conferir as medições antigas e novas em **Histórico → RRT** e o título **RRT · Route in Real Time** na tela e nas exportações. Validar o atalho independente de Traceroute.
+- [ ] Comparar **Painel NOC → Relatório** para todos os equipamentos e para apenas um, nos três períodos. Conferir a meta e a cobertura com e sem tempo observado.
+- [ ] Confirmar no laboratório que o MTTR inclui somente recuperações observadas e que uma falha simultânea de serviço não duplica a indisponibilidade ICMP.
+- [ ] Exportar PDF, CSV e TXT com a coleta ativa. Verificar o recorte fixo, os nomes, as horas em UTC, os eventos, a gravação em pasta escolhida e a ausência do campo de endereço.
+- [ ] Reabrir o relatório, conferir a atualização e testar o fluxo de velocidade em um clique.
 
 ## Fase 12 · Alertas, disponibilidade e incidentes
 
@@ -49,7 +57,7 @@ A seleção automática da 1.13.2 foi aprovada em campo. A 1.14.0 mantém esse f
 
 - [ ] Abrir o aplicativo em uma pasta nova, conferir o ícone, a versão, o redimensionamento e o acesso a cada tela em 100% e 125% de escala.
 - [ ] Alternar entre cabo e Wi-Fi, validar o nome da interface e a reinicialização dos gráficos e das séries. Desabilitar o IP público e reabrir o aplicativo.
-- [ ] Consultar Ping, Traceroute, DNS, MTR e Wi-Fi em ambiente autorizado. Conferir as permissões de localização no Windows e o NetworkManager no Linux. Testar Caminho TCP apenas no Windows.
+- [ ] Consultar Ping, Traceroute, DNS, RRT e Wi-Fi em ambiente autorizado. Conferir as permissões de localização no Windows e o NetworkManager no Linux. Testar Caminho TCP apenas no Windows.
 - [ ] Abrir uma cópia do perfil da versão 1.13.2 e conferir os cadastros, as preferências e a última velocidade salva. Verificar se a mediana começa vazia.
 - [ ] Definir a Área de Trabalho para relatórios, fechar e reabrir. Conferir o destino do PDF, TXT e CSV. Verificar que as preferências e os bancos continuam na pasta do perfil.
 - [ ] Consultar o Histórico e filtrar por ferramenta. Testar desativação do diário, reabertura e limpeza em um perfil de teste.
@@ -76,5 +84,5 @@ A seleção automática da 1.13.2 foi aprovada em campo. A 1.14.0 mantém esse f
 ## Próximas entregas
 
 1. Validar o transporte do backup entre instalações reais de Windows e Linux. Acompanhar o tamanho dos bancos e a duração da restauração.
-2. Para a assinatura independente das atualizações, definir quem controla a chave de publicação e como substituir ou revogar a chave pública antes de ativar a exigência no atualizador. O manifesto deverá vincular versão, plataforma, nome, tamanho e hash de cada pacote. A verificação de SHA-256 atual continua ativa. A versão 1.15.0 mantém esta decisão em aberto.
+2. Para a assinatura independente das atualizações, definir quem controla a chave de publicação e como substituir ou revogar a chave pública antes de ativar a exigência no atualizador. O manifesto deverá vincular versão, plataforma, nome, tamanho e hash de cada pacote. A verificação de SHA-256 atual continua ativa. A versão 1.16.0 mantém esta decisão em aberto.
 3. Avaliar orientações assistidas específicas do sistema operacional após a estabilização.

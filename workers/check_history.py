@@ -13,7 +13,7 @@ from queue import Queue
 from PySide6.QtCore import QThread, Signal
 
 from config import JOURNAL_DAYS, SPEED_DAYS
-from constants import DATA_DIR
+from constants import DATA_DIR, ROUTE_NAME
 from workers.connectivity_worker import HISTORY_LIMIT, Reading, Round
 from workers.ipv4_route import Route
 from workers.speedtest_engine.constants import DB_FILE
@@ -243,6 +243,8 @@ class Journal:
                     if not all(isinstance(t, str) for t in (name, summary, detail)):
                         continue
                     data = reading(stamp, payload) if name == CONNECT else None
+                    if name == "MTR":
+                        name = ROUTE_NAME
                     saved.append(Entry(stamp, name, summary, detail, data))
                 except (ValueError, TypeError, OverflowError, OSError):
                     continue

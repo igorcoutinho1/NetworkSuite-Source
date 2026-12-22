@@ -55,6 +55,7 @@ def audit(directory: Path) -> list[dict]:
     from PySide6.QtCore import QThread
     from PySide6.QtWidgets import QApplication, QMessageBox
 
+    from constants import ROUTE_NAME
     from reports.csv_export import export_to_csv
     from reports.pdf_export import export_to_pdf
     from reports.txt_export import export_to_txt
@@ -271,7 +272,7 @@ def audit(directory: Path) -> list[dict]:
             for _ in range(3):
                 ping_single_hop(hop)
         check(
-            "MTR",
+            ROUTE_NAME,
             "Contagem e média de um salto com perda parcial",
             (hop["sent"], hop["recv"], hop["avg"], hop["loss"]) == (3, 2, 15, 33),
             f"{hop['recv']}/{hop['sent']} respostas / {hop['avg']} ms / {hop['loss']}%",
@@ -292,7 +293,7 @@ def audit(directory: Path) -> list[dict]:
         win.mtr_view.add_hop_row(ping_single_hop(no_reply))
         displayed = win.mtr_view.table.item(0, 8).text()
         check(
-            "MTR",
+            ROUTE_NAME,
             "Salto sem amostras não aparenta ter latência zero",
             displayed != "0 ms",
             f"Última leitura exibida = {displayed}",

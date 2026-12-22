@@ -188,7 +188,15 @@ class Occurrence:
     reason: str
 
 
-def load_events(db, start, now, selected, active):
+CATEGORIES = {"icmp": "Perda ICMP", "slow": "Latência alta", "service": "Serviço"}
+STATUS = {"open": "Em aberto", "recovered": "Recuperado", "interrupted": "Sem confirmação"}
+
+
+def reference(item):
+    return item.key[:10].upper() + (f"-{item.key.split('-')[-1]}" if item.kind == "icmp" else "")
+
+
+def load_events(db, start, now, selected, active, *, full=False):
     # Priorizar abertos preserva incidentes longos mesmo quando a lista fica cheia.
     keys = [f"{key[0]}-{key[1]}" if isinstance(key, tuple) else key for key in active]
     bound = ",".join("?" for _ in keys) or "NULL"
@@ -207,7 +215,7 @@ def load_events(db, start, now, selected, active):
         WHERE last>=? AND start<=? AND (? IS NULL OR device=?)
         ORDER BY live DESC,start DESC,ref LIMIT ?
         """,
-        (*keys, start, now, selected, selected, MAX_SHOWN),
+        (*keys, start, now, selected, selected, -1 if full else MAX_SHOWN),
     )
     items = []
     total = 0

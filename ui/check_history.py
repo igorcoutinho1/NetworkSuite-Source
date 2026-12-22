@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from config import ConfigManager
-from constants import DATA_DIR
+from constants import DATA_DIR, ROUTE_NAME
 from utils.theme import label, prepare_table, tone
 from workers.check_history import CONNECT, SPEED, Entry, JournalWorker, round_entry
 
@@ -27,7 +27,7 @@ NAMES = {
     "ping": "Ping",
     "tracert": "Traceroute",
     "nslookup": "Consulta DNS",
-    "mtr": "MTR",
+    "mtr": ROUTE_NAME,
     "wifi": "Wi-Fi",
     "ports": "Portas TCP",
     "tcp_path": "Caminho TCP",

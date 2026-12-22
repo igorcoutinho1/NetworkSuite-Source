@@ -1,10 +1,10 @@
 # Network Diagnostic Suite
 
-Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.15.0 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
+Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.16.0 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
 
 ## Antes de testar
 
-Se você usa um clone antigo, guarde uma cópia particular do histórico, das preferências e dos relatórios antes de trocar de branch. A versão 1.15.0 reutiliza o perfil das versões 1.9.0 a 1.14.0. Antes de testar, crie uma cópia na versão anterior se precisar voltar a ela. Os arquivos de clones antigos que estão fora do perfil permanecem no local original. A alternativa mais simples é descompactar o código da versão de teste em uma pasta nova.
+Se você usa um clone antigo, guarde uma cópia particular do histórico, das preferências e dos relatórios antes de trocar de branch. A versão 1.16.0 reutiliza o perfil das versões 1.9.0 a 1.15.0. Antes de testar, crie uma cópia na versão anterior se precisar voltar a ela. Os arquivos de clones antigos que estão fora do perfil permanecem no local original. A alternativa mais simples é descompactar o código da versão de teste em uma pasta nova.
 
 O executável pode ser aberto sem instalar Python. Para executar o código-fonte no PowerShell, use Python 3.11 e abra a pasta que contém `main.py`.
 
@@ -21,7 +21,8 @@ py -3.11 -m venv .venv
 - **Histórico** reúne testes recentes por ferramenta e dá acesso às sessões de estabilidade e aos registros dos equipamentos.
 - **Conectividade** verifica o gateway, duas conexões TCP externas e uma consulta DNS em paralelo.
 - **Equipamentos** monitora a resposta ICMP dos endereços cadastrados e registra interrupções por equipamento.
-- **Ping, Traceroute, DNS e MTR** mostram respostas, tempos e perdas. Uma ausência de resposta intermediária pode ocorrer mesmo quando o destino final responde.
+- **Ping, Traceroute e Consulta DNS** verificam respostas, saltos da rota e resolução de nomes.
+- **RRT · Route in Real Time** acompanha latência, perda e jitter por salto. Use **Iniciar** e **Parar** para controlar a coleta. A ausência de resposta em um salto intermediário pode ocorrer com o destino final acessível. No Histórico, as medições de versões anteriores aparecem no filtro **RRT** sem reescrever os registros originais. A ferramenta Traceroute permanece separada.
 - **Teste de velocidade** mede as transferências em Mbps e mostra o servidor, a latência ICMP, o jitter e a perda. O teste pode consumir muitos dados.
 - **Wi-Fi** mostra a conexão ativa informada pelo NetworkManager no Linux ou pelo serviço WLAN no Windows. Confira a permissão de localização do sistema se o Windows restringir a consulta.
 - **Portas TCP e Caminho TCP** destinam-se a redes onde você tem autorização para fazer diagnósticos. Caminho TCP está disponível apenas no Windows e pode exigir privilégios adicionais. Um tempo esgotado isolado não determina a causa.
@@ -39,7 +40,7 @@ Em **Histórico → Pasta de dados**, abra o perfil local da suíte. No Windows,
 | `database/stability.sqlite` | Sessões do monitor de estabilidade, conforme a preferência em **Teste de velocidade → Ajustes**. |
 | `database/devices.sqlite` | Cadastros, serviços, resumos e interrupções. O painel lê séries por minuto de até sete dias. Uma rodada nova descarta os pontos de mais de oito dias. |
 
-O diário guarda o resumo e até as últimas 50 linhas por execução de Ping, Traceroute, MTR, Consulta DNS e Caminho TCP, com limite de 24 mil caracteres. Esses resultados podem conter endereços IP, nomes internos e respostas DNS. Wi-Fi guarda o sinal e características do rádio sem SSID, MAC ou IP. Portas TCP guarda o total e o estado da operação. As rodadas de Conectividade omitem gateway, interface e endereço local.
+O diário guarda o resumo e até as últimas 50 linhas por execução de Ping, Traceroute, RRT, Consulta DNS e Caminho TCP, com limite de 24 mil caracteres. Esses resultados podem conter endereços IP, nomes internos e respostas DNS. Wi-Fi guarda o sinal e características do rádio sem SSID, MAC ou IP. Portas TCP guarda o total e o estado da operação. As rodadas de Conectividade omitem gateway, interface e endereço local.
 
 ### Backup local com senha
 
@@ -51,13 +52,13 @@ O diário guarda o resumo e até as últimas 50 linhas por execução de Ping, T
 
 O backup contém os registros já gravados de verificações, velocidade, estabilidade, equipamentos e painel NOC. Cada banco é lido em sua própria transação. Encerre as coletas antes de criar a cópia se precisar incluir a última rodada. A pasta de exportação do computador de destino é preservada. Relatórios, logs e outras cópias não entram no arquivo. Os backups ficam fora da limpeza dos históricos e podem guardar dados de rede antigos. Mantenha uma cópia também em outra unidade sob seu controle.
 
-A versão 1.15.0 lê NDSB 1, criado na versão 1.14.0, e grava NDSB 2 com as regras e os incidentes do NOC. A versão 1.14.0 não abre as novas cópias. O formato usa AES-256-GCM e Argon2id com 64 MiB, três passagens, quatro vias e salt aleatório de 16 bytes. O limite é 128 MiB de dados serializados e 4 MiB por registro. A proteção se aplica ao arquivo de backup. O perfil em uso e os arquivos temporários da restauração no diretório do usuário são locais e não recebem essa criptografia. A suíte reconstrói os bancos com seu próprio esquema. Se o processo parar no meio da troca, abra a mesma versão novamente para recuperar o perfil antes de iniciar a coleta.
+A versão 1.16.0 lê NDSB 1, criado na versão 1.14.0, e grava NDSB 2 com as regras e os incidentes do NOC. A versão 1.14.0 não abre as novas cópias. O formato usa AES-256-GCM e Argon2id com 64 MiB, três passagens, quatro vias e salt aleatório de 16 bytes. O limite é 128 MiB de dados serializados e 4 MiB por registro. A proteção se aplica ao arquivo de backup. O perfil em uso e os arquivos temporários da restauração no diretório do usuário são locais e não recebem essa criptografia. A suíte reconstrói os bancos com seu próprio esquema. Se o processo parar no meio da troca, abra a mesma versão novamente para recuperar o perfil antes de iniciar a coleta.
 
 ### Como controlar o histórico
 
 Em **Configurações → Histórico e privacidade**, você pode alterar os prazos, interromper a gravação do diário ou desativar a gravação dos próximos testes de velocidade. Cada opção controla também a recuperação automática na tela correspondente. O histórico salvo continua acessível até ser apagado ou expirar.
 
-- **Salvar apenas o resumo** omite o destino e as linhas dos próximos testes de Ping, Traceroute, DNS, MTR e Caminho TCP no diário. As informações na tela e nos relatórios continuam completas. O ajuste preserva os registros anteriores.
+- **Salvar apenas o resumo** omite o destino e as linhas dos próximos testes de Ping, Traceroute, DNS, RRT e Caminho TCP no diário. As informações na tela e nos relatórios continuam completas. O ajuste preserva os registros anteriores.
 - **Salvar configurações** pede confirmação antes de reduzir um prazo. Se você confirmar, o aplicativo excluirá também os dados antigos que já ultrapassaram esse prazo. A limpeza automática ocorre ao abrir, aplicar as preferências ou gravar novos resultados no banco correspondente.
 - Em **Histórico**, use **Limpar verificações** para apagar o diário inteiro, inclusive as rodadas de conectividade. Para apagar apenas as medições de velocidade, filtre por **Teste de velocidade** e escolha **Limpar velocidade**. A confirmação abrange todas as medições e latências salvas, inclusive as anteriores às 200 exibidas.
 - Essas duas limpezas preservam o cadastro de equipamentos, as sessões de estabilidade e os arquivos exportados. Os dados locais não têm criptografia própria.
@@ -94,6 +95,16 @@ O indicador **Serviços** mostra o total de sucessos dividido pelo total de veri
 Em **Incidentes**, confira as ocorrências que coincidem com o período do painel. A janela mostra até 250 registros, priorizando os abertos e depois os mais recentes. Os filtros por tipo e estado atuam nessa lista. Os horários são locais e a duração inclui todo o intervalo observado, mesmo quando começou antes do recorte. **Copiar incidente** inclui o nome de cadastro e omite o campo de endereço. Verifique o nome antes de compartilhar.
 
 Trocar um serviço preserva os incidentes confirmados com o protocolo e a porta originais. Remover o equipamento apaga suas ocorrências e seu histórico. As novas ocorrências ficam em `database/devices.sqlite` sem expiração automática. O relatório de Equipamentos continua dedicado ao ICMP.
+
+### Relatório de disponibilidade e incidentes
+
+Em **Painel NOC**, escolha um equipamento ou todos, o período de 1 hora, 24 horas ou 7 dias e a meta de SLA. Use **Relatório** para conferir o resumo e **Exportar** para escolher o formato e o destino. A prévia mantém as medições do instante de abertura. A coleta em andamento continua. Reabra a janela para atualizar os dados.
+
+- O relatório usa os equipamentos e o período do painel. Inclui todos os incidentes registrados que coincidem com o recorte, inclusive além dos 250 da lista. Os filtros locais da janela de incidentes não se aplicam.
+- A disponibilidade ICMP usa a proporção do tempo observado com resposta, comparada à meta antes de arredondar. Sem tempo observado, a meta fica sem avaliação. A cobertura estimada divide o tempo observado pelo intervalo entre o primeiro minuto da janela e a consulta, por equipamento, com teto de 100%. No total, os tempos são somados e as lacunas de coleta reduzem a cobertura.
+- O MTTR é o tempo médio de recuperação dos incidentes com retorno confirmado durante o período. Inclui a duração observada desde o início, mesmo que anterior à janela. Eventos em aberto ou sem confirmação ficam fora dessa média. O relatório separa os tipos de incidente. A indisponibilidade usa apenas o tempo ICMP contabilizado na janela.
+- O PDF reúne o resumo, o comparativo e os incidentes. O TXT organiza os resultados por seção. No CSV em UTF-8, filtre a coluna **Registro** por Total, Equipamento, Categoria ou Incidente antes de somar valores. Durações numéricas usam segundos, as colunas usam ponto e vírgula e as casas decimais usam vírgula.
+- A tela mostra a hora local. Os arquivos usam UTC e omitem o campo de endereço. Os nomes cadastrados e os motivos, que podem incluir protocolo e porta, aparecem nos documentos. Revise o conteúdo antes de compartilhar.
 
 ## Equipamentos
 
@@ -231,7 +242,7 @@ sha256sum -c SHA256SUMS
 ./NetworkDiagnosticSuite
 ```
 
-A soma incluída serve para conferir a extração. Para verificar a procedência, baixe o pacote diretamente da execução do GitHub Actions deste repositório. Ping, Traceroute e MTR usam utilitários do sistema. No Ubuntu e Debian, os pacotes correspondentes são `iputils-ping` e `traceroute`. No Fedora, use `iputils` e `traceroute`. Para identificar a rota, prefira instalar `iproute2` no Ubuntu e Debian ou `iproute` no Fedora. Sem o comando `ip`, a suíte tenta localizar uma rota padrão da interface ativa em `/proc/net/route`. O painel de Wi-Fi lê o estado atual com `nmcli` sem solicitar nova varredura e requer o serviço NetworkManager ativo.
+A soma incluída serve para conferir a extração. Para verificar a procedência, baixe o pacote diretamente da execução do GitHub Actions deste repositório. Ping, Traceroute e RRT usam utilitários do sistema. No Ubuntu e Debian, os pacotes correspondentes são `iputils-ping` e `traceroute`. No Fedora, use `iputils` e `traceroute`. Para identificar a rota, prefira instalar `iproute2` no Ubuntu e Debian ou `iproute` no Fedora. Sem o comando `ip`, a suíte tenta localizar uma rota padrão da interface ativa em `/proc/net/route`. O painel de Wi-Fi lê o estado atual com `nmcli` sem solicitar nova varredura e requer o serviço NetworkManager ativo.
 
 A versão 1.14.0 fixa as dependências diretas em `requirements.txt` e as principais ferramentas de empacotamento em `constraints.txt`. Os dois scripts conferem a compatibilidade das dependências com `pip check`. O teste `--verificar-loopback` exercita a criação e a restauração de um perfil temporário dentro do executável.
 
@@ -272,7 +283,7 @@ pyinstaller --noconfirm --onefile --windowed --icon="assets/icons/app_icon.png" 
 
 ### Publicação de uma versão estável
 
-A janela, a abertura e a tela Sobre usam `APP_VERSION` em `constants.py`. O recurso de versão do Windows vem de `version.txt`. O comando `python -I scripts/release.py v1.15.0` confere os dois arquivos localmente. Ao acrescentar `--packages pasta`, informe uma pasta que contenha os dois pacotes e ainda não tenha um arquivo `SHA256SUMS`. A verificação gera esse arquivo sem enviar nada ao GitHub.
+A janela, a abertura e a tela Sobre usam `APP_VERSION` em `constants.py`. O recurso de versão do Windows vem de `version.txt`. O comando `python -I scripts/release.py v1.16.0` confere os dois arquivos localmente. Ao acrescentar `--packages pasta`, informe uma pasta que contenha os dois pacotes e ainda não tenha um arquivo `SHA256SUMS`. A verificação gera esse arquivo sem enviar nada ao GitHub.
 
 O fluxo de publicação exige uma tag estável no formato `vX.Y.Z` que corresponda à versão do código. Os testes e a compilação rodam nos mesmos fluxos da homologação. Só o passo final recebe `PUBLIC_REPO_TOKEN`. O script recusa uma versão igual ou inferior à última estável e cria um rascunho no repositório público com os dois pacotes e `SHA256SUMS`. A publicação depende da conferência do tamanho e do SHA-256 de cada arquivo enviado. Se uma conferência falhar, revise o rascunho antes de tentar novamente.
 
