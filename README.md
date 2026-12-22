@@ -1,10 +1,10 @@
 # Network Diagnostic Suite
 
-Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.17.0 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
+Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 1.18.0 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
 
 ## Antes de testar
 
-Se você usa um clone antigo, guarde uma cópia particular do histórico, das preferências e dos relatórios antes de trocar de branch. A versão 1.17.0 reutiliza o perfil das versões 1.9.0 a 1.16.0. Antes de testar, crie uma cópia na versão anterior se precisar voltar a ela. Os arquivos de clones antigos que estão fora do perfil permanecem no local original. A alternativa mais simples é descompactar o código da versão de teste em uma pasta nova.
+Se você usa um clone antigo, guarde uma cópia particular do histórico, das preferências e dos relatórios antes de trocar de branch. A versão 1.18.0 reutiliza o perfil das versões 1.9.0 a 1.17.0. Antes de testar, crie uma cópia na versão anterior se precisar voltar a ela. Os arquivos de clones antigos que estão fora do perfil permanecem no local original. A alternativa mais simples é descompactar o código da versão de teste em uma pasta nova.
 
 O executável pode ser aberto sem instalar Python. Para executar o código-fonte no PowerShell, use Python 3.11 e abra a pasta que contém `main.py`.
 
@@ -28,7 +28,20 @@ py -3.11 -m venv .venv
 - **Portas TCP e Caminho TCP** destinam-se a redes onde você tem autorização para fazer diagnósticos. Caminho TCP está disponível apenas no Windows e pode exigir privilégios adicionais. Um tempo esgotado isolado não determina a causa.
 - As telas com **Exportar** oferecem TXT, CSV e PDF. Confira os dados da rede antes de compartilhar um arquivo.
 
+## Qualidade do Wi-Fi
+
+Em **Wi-Fi → Testar qualidade**, mantenha os 60 segundos ou escolha **Contínuo**. Para comparar dois ambientes, faça uma sessão perto do roteador e outra onde sente lentidão. Observe o sinal, a média até o roteador, o jitter e a perda local. No gráfico, a linha turquesa mostra o roteador e a lilás mostra a internet. Cada × indica um ping sem resposta. Os indicadores de internet ficam abaixo do gráfico.
+
+- A cada dois segundos, quando possível, o aplicativo verifica a rota IPv4, envia ping ao gateway e a 8.8.8.8 pela interface Wi-Fi e confere novamente a rota. Se a rota inicial usar cabo ou VPN, o teste pode ficar indisponível. Trocas detectadas de rede, endereço ou gateway suspendem a coleta até a conexão inicial retornar. Confira **Eventos**. Uma pausa indica falta de leitura confiável.
+- Quando o ping externo falha, o aplicativo tenta uma conexão TCP 443 ao mesmo destino. Se o TCP responde, o ICMP pode estar limitado. A ausência de resposta dos dois testes a um único destino também pode ter outras causas. A consulta de example.com usa o resolvedor do sistema a cada dez segundos ou mais e pode seguir outro caminho.
+- Perda = pings sem resposta divididos pelas tentativas conclusivas. Jitter = média das diferenças absolutas entre tempos de resposta consecutivos, interrompida a cada falha ou lacuna. O resumo destaca respostas acima de 30 ms no roteador ou 100 ms no destino externo. Esses limites são referências de triagem.
+- **Atualizar rádio** consulta o adaptador sem iniciar um novo teste de rede. Conforme o driver, veja padrão, canal, largura, frequência, autenticação e taxas do enlace. O Windows pode estimar o RSSI pelo percentual de sinal. No Linux, o utilitário opcional `iw` complementa os dados do `nmcli`. Para medir download e upload, use **Teste de velocidade**.
+- As médias incluem a sessão inteira. O gráfico e os arquivos incluem até 120 amostras e a lista de eventos mantém as últimas 30 mudanças. Exporte o resultado antes de iniciar outro teste ou atualizar o rádio. PDF, CSV e TXT omitem SSID, nome do adaptador, endereço físico e IP local por padrão. Desmarque **Ocultar identificadores** apenas se quiser incluí-los no arquivo.
+
 ## Dados e relatórios
+
+Para avaliar os prazos antes de salvar, altere as opções em **Configurações → Histórico e privacidade** e abra **Armazenamento**. A prévia lê os bancos locais e conta registros fora do prazo naquele momento. Ela considera a idade dos registros. Limites de quantidade, exclusões manuais, relatórios e backups ficam fora dessa projeção. A prévia não apaga dados. Volte à aba de privacidade para aplicar os prazos. O NOC expira medições na próxima coleta e preserva os incidentes.
+
 
 Em **Histórico → Pasta de dados**, abra o perfil local da suíte. No Windows, em geral fica em `%LOCALAPPDATA%\NetworkDiagnosticSuite`. No Linux, fica em `$XDG_DATA_HOME/NetworkDiagnosticSuite` ou `~/.local/share/NetworkDiagnosticSuite`. O perfil continua disponível quando o executável muda de pasta. Cada usuário do sistema tem seu próprio perfil.
 
@@ -40,7 +53,7 @@ Em **Histórico → Pasta de dados**, abra o perfil local da suíte. No Windows,
 | `database/stability.sqlite` | Sessões do monitor de estabilidade, conforme a preferência em **Teste de velocidade → Ajustes**. |
 | `database/devices.sqlite` | Cadastros, serviços, resumos e interrupções. O painel lê séries por minuto de até sete dias. Uma rodada nova descarta os pontos com mais de 8 dias por padrão. Para comparar duas semanas, escolha 15 dias. |
 
-O diário guarda o resumo e até as últimas 50 linhas por execução de Ping, Traceroute, RRT, Consulta DNS e Caminho TCP, com limite de 24 mil caracteres. Esses resultados podem conter endereços IP, nomes internos e respostas DNS. Wi-Fi guarda o sinal e características do rádio sem SSID, MAC ou IP. Portas TCP guarda o total e o estado da operação. As rodadas de Conectividade omitem gateway, interface e endereço local.
+O diário guarda o resumo e até as últimas 50 linhas por execução de Ping, Traceroute, RRT, Consulta DNS e Caminho TCP, com limite de 24 mil caracteres. Esses resultados podem conter endereços IP, nomes internos e respostas DNS. Wi-Fi guarda o resumo e, conforme a preferência, métricas e mudanças de estado sem SSID, MAC ou IP. Portas TCP guarda o total e o estado da operação. As rodadas de Conectividade omitem gateway, interface e endereço local.
 
 ### Backup local com senha
 
@@ -52,7 +65,7 @@ O diário guarda o resumo e até as últimas 50 linhas por execução de Ping, T
 
 O backup contém os registros já gravados de verificações, velocidade, estabilidade, equipamentos e painel NOC. Cada banco é lido em sua própria transação. Encerre as coletas antes de criar a cópia se precisar incluir a última rodada. A pasta de exportação do computador de destino é preservada. Relatórios, logs e outras cópias não entram no arquivo. Os backups ficam fora da limpeza dos históricos e podem guardar dados de rede antigos. Mantenha uma cópia também em outra unidade sob seu controle.
 
-A versão 1.17.0 lê NDSB 1, criado na versão 1.14.0, e grava NDSB 2 com as regras e os incidentes do NOC. A versão 1.14.0 não abre as novas cópias. O formato usa AES-256-GCM e Argon2id com 64 MiB, três passagens, quatro vias e salt aleatório de 16 bytes. O limite é 128 MiB de dados serializados e 4 MiB por registro. A proteção se aplica ao arquivo de backup. O perfil em uso e os arquivos temporários da restauração no diretório do usuário são locais e não recebem essa criptografia. A suíte reconstrói os bancos com seu próprio esquema. Se o processo parar no meio da troca, abra a mesma versão novamente para recuperar o perfil antes de iniciar a coleta.
+A versão 1.18.0 lê NDSB 1, criado na versão 1.14.0, e grava NDSB 2 com as regras e os incidentes do NOC. A versão 1.14.0 não abre as novas cópias. O formato usa AES-256-GCM e Argon2id com 64 MiB, três passagens, quatro vias e salt aleatório de 16 bytes. O limite é 128 MiB de dados serializados e 4 MiB por registro. A proteção se aplica ao arquivo de backup. O perfil em uso e os arquivos temporários da restauração no diretório do usuário são locais e não recebem essa criptografia. A suíte reconstrói os bancos com seu próprio esquema. Se o processo parar no meio da troca, abra a mesma versão novamente para recuperar o perfil antes de iniciar a coleta.
 
 ### Como controlar o histórico
 
@@ -124,9 +137,15 @@ Para comparar duas semanas, use **Configurações → Histórico e privacidade �
 
 ### Compartilhar um relatório do NOC
 
-Marque **Ocultar identificadores** e confira as duas abas antes de exportar. PDF, CSV e TXT substituem nomes e referências por códigos locais ao relatório, omitem os motivos técnicos, protocolos e portas e preservam horários em UTC, tipos, estados e métricas. No CSV, filtre **Registro** por **Comparação** para acessar as variações. As colunas de comparação indicam os dois inícios e o fim exclusivo. Um campo de variação vazio indica que o indicador ficou sem avaliação.
+Marque **Ocultar identificadores** e confira as três abas antes de exportar. PDF, CSV e TXT substituem nomes e referências por códigos locais ao relatório, omitem os motivos técnicos, protocolos e portas e preservam horários em UTC, tipos, estados e métricas. No CSV, filtre **Registro** por **Comparação** para acessar as variações. As colunas de comparação indicam os dois inícios e o fim exclusivo. Um campo de variação vazio indica que o indicador ficou sem avaliação.
 
 A opção começa desmarcada em cada nova prévia. Ela afeta apenas este relatório. Os dados originais continuam no computador. O programa não envia arquivos. Os horários e o padrão de incidentes ainda podem identificar uma situação conhecida. Revise o conteúdo antes de encaminhar.
+
+### Central de incidentes
+
+Abra **Painel NOC → Relatório → Incidentes**. O ranking considera todos os incidentes que tocam o período e respeita o filtro de equipamento. A ordem usa o total de incidentes, depois as repetições e os casos em aberto. Compare a coluna de cobertura antes de interpretar a posição. Dois incidentes da mesma categoria no mesmo equipamento contam como uma repetição. As categorias são perda ICMP, latência alta e serviço.
+
+Selecione um equipamento para consultar a linha do tempo em grupos de 50, do mais recente para o mais antigo. Os horários na tela são locais. O filtro de privacidade também cobre a linha do tempo e seus detalhes. O ranking é para consulta no aplicativo. O relatório exporta as ocorrências individuais em UTC.
 
 ## Equipamentos
 
@@ -305,7 +324,7 @@ pyinstaller --noconfirm --onefile --windowed --icon="assets/icons/app_icon.png" 
 
 ### Publicação de uma versão estável
 
-A janela, a abertura e a tela Sobre usam `APP_VERSION` em `constants.py`. O recurso de versão do Windows vem de `version.txt`. O comando `python -I scripts/release.py v1.17.0` confere os dois arquivos localmente. Ao acrescentar `--packages pasta`, informe uma pasta que contenha os dois pacotes e ainda não tenha um arquivo `SHA256SUMS`. A verificação gera esse arquivo sem enviar nada ao GitHub.
+A janela, a abertura e a tela Sobre usam `APP_VERSION` em `constants.py`. O recurso de versão do Windows vem de `version.txt`. O comando `python -I scripts/release.py v1.18.0` confere os dois arquivos localmente. Ao acrescentar `--packages pasta`, informe uma pasta que contenha os dois pacotes e ainda não tenha um arquivo `SHA256SUMS`. A verificação gera esse arquivo sem enviar nada ao GitHub.
 
 O fluxo de publicação exige uma tag estável no formato `vX.Y.Z` que corresponda à versão do código. Os testes e a compilação rodam nos mesmos fluxos da homologação. Só o passo final recebe `PUBLIC_REPO_TOKEN`. O script recusa uma versão igual ou inferior à última estável e cria um rascunho no repositório público com os dois pacotes e `SHA256SUMS`. A publicação depende da conferência do tamanho e do SHA-256 de cada arquivo enviado. Se uma conferência falhar, revise o rascunho antes de tentar novamente.
 

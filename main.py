@@ -179,7 +179,7 @@ class MainWindow(QMainWindow):
             for table in page.findChildren(QTableWidget):
                 prepare_table(table)
             for attr in ("btn_start", "btn_refresh", "btn_check_update", "btn_save"):
-                if hasattr(page, attr):
+                if hasattr(page, attr) and getattr(page, attr).property("primary") is None:
                     getattr(page, attr).setProperty("primary", True)
         self.settings_view.backup.restore_requested.connect(self._restore_after_close)
         self.devices_view.inventory.noc_days = self.config.get("noc_days")

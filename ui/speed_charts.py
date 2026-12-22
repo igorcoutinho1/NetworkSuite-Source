@@ -7,14 +7,23 @@ from PySide6.QtCore import QEasingCurve, QPointF, QRectF, QSize, Qt, QVariantAni
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QSizePolicy, QToolTip, QWidget
 
-from utils.theme import AMBER, RED, SUB, TEXT
+from utils.theme import AMBER, BLUE, RED, SUB, TEXT
 from workers.stability_history import MAX_GAP
 from workers.stability_worker import WINDOW
 
 CYAN = "#41D6DC"
 PURPLE = "#B29BFF"
 TRACK = "#333C48"
-COLORS = {"download": CYAN, "upload": PURPLE, "jitter": AMBER, "loss": RED}
+COLORS = {
+    "wifi": BLUE,
+    "gateway": CYAN,
+    "wifi_jitter": AMBER,
+    "wifi_loss": RED,
+    "download": CYAN,
+    "upload": PURPLE,
+    "jitter": AMBER,
+    "loss": RED,
+}
 
 
 def font(p, size, bold=False):

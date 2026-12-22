@@ -4,7 +4,7 @@ from pathlib import Path
 from PySide6.QtCore import QStandardPaths
 
 APP_NAME = "Network Diagnostic Suite"
-APP_VERSION = "1.17.0"
+APP_VERSION = "1.18.0"
 ROUTE_NAME = "RRT"
 ROUTE_TITLE = f"{ROUTE_NAME} · Route in Real Time"
 AUTHOR = "Igor Coutinho"

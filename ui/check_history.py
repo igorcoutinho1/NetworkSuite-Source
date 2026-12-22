@@ -36,6 +36,12 @@ NAMES = {
 
 def capture(key, page, summary_only=False):
     if key == "wifi":
+        if getattr(page, "result", None):
+            from reports.wifi import history
+            from reports.wifi import summary as wifi_summary
+
+            text = wifi_summary(page.result)
+            return Entry(time.time(), NAMES[key], text, text if summary_only else history(page.result))
         summary = "Sinal   " + page.lbl_signal_text.text()
         fields = [
             a.text() + "    " + b.text()

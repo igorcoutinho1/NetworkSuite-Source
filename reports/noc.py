@@ -2,7 +2,7 @@
 
 import csv
 import io
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -95,6 +95,36 @@ class Result:
 
 
 @dataclass(frozen=True)
+class Rank:
+    index: int
+    rows: tuple[int, ...]
+    categories: tuple[int, ...]
+    repeated: int
+    opened: int
+
+
+def ranking(devices, events):
+    # Use o índice da ocorrência para que o mesmo recorte também funcione com códigos temporários.
+    groups = defaultdict(list)
+    for i, event in enumerate(events):
+        groups[event.device].append(i)
+    result = []
+    for i, device in enumerate(devices):
+        rows = tuple(groups[device.key])
+        kinds = Counter(events[j].kind for j in rows)
+        result.append(
+            Rank(
+                i,
+                rows,
+                tuple(kinds[key] for key in CATEGORIES),
+                len(rows) - len(kinds),
+                sum(events[j].state == "open" for j in rows),
+            )
+        )
+    return tuple(sorted(result, key=lambda r: (-len(r.rows), -r.repeated, -r.opened, r.index)))
+
+
+@dataclass(frozen=True)
 class Report:
     start: float
     end: float
@@ -105,6 +135,7 @@ class Report:
     events: tuple[Occurrence, ...]
     hours: int = 0
     shared: bool = False
+    ranks: tuple[Rank, ...] = ()
 
     def masked(self):
         if self.shared:
@@ -181,6 +212,7 @@ def collect(store, hours, key, goal, active=(), *, now=None, compare=False):
         categories,
         events,
         hours if compare else 0,
+        ranks=ranking(devices, events),
     )
 
 

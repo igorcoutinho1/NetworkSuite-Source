@@ -1,4 +1,4 @@
-# Homologação da versão 1.17.0
+# Homologação da versão 1.18.0
 
 ## Validação reproduzível
 
@@ -6,6 +6,15 @@
 - Execute `python -m unittest discover -s tests -p "test_*.py"` para verificar medições sob carga, privacidade, compatibilidade do histórico, ferramentas nativas e mudança de interface.
 - A simulação usa dados conhecidos para verificar cálculos e falhas. A velocidade da conexão e a disponibilidade externa dos servidores exigem medições em campo.
 - Os fluxos de homologação em branches `fase-*` compilam e abrem o pacote no Windows e no Linux. A verificação de loopback usa Equipamentos, Ping e Traceroute com 127.0.0.1. A matriz Linux verifica o mesmo arquivo em contêineres do Ubuntu 24.04, Debian 13 e Fedora 43.
+
+## Fase 15 · Qualidade do Wi-Fi, incidentes e armazenamento
+
+- [ ] Testar por 60 segundos perto do roteador e no local de lentidão. Comparar os tempos de resposta até o roteador e até a internet. Verificar sinal, jitter, perda, rádio e permissões do driver no Windows e no Linux.
+- [ ] No modo contínuo, alternar para o cabo, voltar ao Wi-Fi e parar a coleta. Conferir a pausa e a retomada sem atribuir dados do cabo ao Wi-Fi. Testar também o fechamento durante uma rodada.
+- [ ] Conferir o diário e o resumo após reiniciar. Exportar PDF, TXT e CSV com as duas opções de privacidade. Verificar a ausência de SSID, MAC, IP e nome da interface no modo protegido.
+- [ ] Conferir ranking, recorrência e linha do tempo no relatório do NOC, inclusive troca de equipamento e identificadores ocultos.
+- [ ] Simular prazos em Armazenamento. Confirmar que a prévia preserva os dados e que o prazo do NOC preserva os incidentes. Validar a restauração de um backup anterior.
+- [ ] Fase 16 proposta · planejar medição de vazão local com iPerf3 e um servidor autorizado na LAN, separada do teste automático de internet.
 
 ## Fase 14 · Comparativos do NOC e compartilhamento
 
@@ -92,5 +101,5 @@ A seleção automática da 1.13.2 foi aprovada em campo. A 1.14.0 mantém esse f
 ## Próximas entregas
 
 1. Validar o transporte do backup entre instalações reais de Windows e Linux. Acompanhar o tamanho dos bancos e a duração da restauração.
-2. Para a assinatura independente das atualizações, definir quem controla a chave de publicação e como substituir ou revogar a chave pública antes de ativar a exigência no atualizador. O manifesto deverá vincular versão, plataforma, nome, tamanho e hash de cada pacote. A verificação de SHA-256 atual continua ativa. A versão 1.17.0 mantém esta decisão em aberto.
+2. Para a assinatura independente das atualizações, definir quem controla a chave de publicação e como substituir ou revogar a chave pública antes de ativar a exigência no atualizador. O manifesto deverá vincular versão, plataforma, nome, tamanho e hash de cada pacote. A verificação de SHA-256 atual continua ativa. A versão 1.18.0 mantém esta decisão em aberto.
 3. Avaliar orientações assistidas específicas do sistema operacional após a estabilização.

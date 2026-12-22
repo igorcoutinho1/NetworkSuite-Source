@@ -25,6 +25,7 @@ from reports import comparison
 from reports.noc import COLUMNS, TITLE, alias, collect, export_report
 from reports.stability import percent
 from ui.dashboard import panel
+from ui.incident_center import IncidentCenter
 from utils.theme import AMBER, MINT, SUB, label, prepare_table, tone
 
 
@@ -94,6 +95,8 @@ class ReportDialog(QDialog):
         note.setWordWrap(True)
         body.addWidget(note)
         self.build_comparison()
+        self.center = IncidentCenter()
+        self.tabs.addTab(self.center, "Incidentes")
         self.privacy = label("")
         self.privacy.setWordWrap(True)
         root.addWidget(self.privacy)
@@ -258,11 +261,12 @@ class ReportDialog(QDialog):
             return
         self.show_comparison()
         hidden = self.share.isChecked()
+        self.center.display(r, hidden)
         self.export_btn.setText("Exportar sem nomes" if hidden else "Exportar")
         self.privacy.setText(
-            "As duas abas usam códigos temporários. A exportação omite os motivos técnicos e mantém as métricas e os horários em UTC."
+            "Todas as abas usam códigos temporários. A exportação omite os motivos técnicos e mantém as métricas e os horários em UTC."
             if hidden
-            else "A exportação inclui as duas abas, os nomes cadastrados, os detalhes dos incidentes e os horários em UTC."
+            else "A exportação inclui resumo, comparativo e incidentes com nomes e horários em UTC. O ranking é apenas para consulta."
         )
         self.period.setText(
             f"{r.period(utc=False)}    ·    Meta de SLA   {percent(r.goal)}    ·    {r.total.outcome}"

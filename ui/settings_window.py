@@ -19,6 +19,8 @@ from PySide6.QtWidgets import (
 from config import JOURNAL_DAYS, NOC_DAYS, SPEED_DAYS, ConfigManager
 from constants import DATA_DIR, ROUTE_NAME
 from ui.backup import BackupPanel
+from ui.devices_window import StorageTask
+from ui.storage_panel import StoragePanel
 from utils.theme import label, tone
 
 
@@ -86,7 +88,7 @@ class SettingsWindow(QWidget):
         self.journal_days = self._period(options, "Diário de verificações", JOURNAL_DAYS)
         self.remember = QCheckBox("Salvar verificações e recuperar as últimas rodadas de conectividade")
         self.summary_only = QCheckBox(
-            f"Salvar apenas o resumo de Ping, Traceroute, DNS, {ROUTE_NAME} e Caminho TCP"
+            f"Salvar apenas o resumo de Ping, Traceroute, DNS, Wi-Fi, {ROUTE_NAME} e Caminho TCP"
         )
         options.addWidget(self.remember)
         options.addWidget(self.summary_only)
@@ -123,6 +125,11 @@ class SettingsWindow(QWidget):
         root.addLayout(row)
         self.backup = BackupPanel()
         self.tabs.addTab(self.backup, "Backup local")
+        self.storage = StorageTask(self)
+        self.usage = StoragePanel(
+            self.storage, DATA_DIR / "database", (self.journal_days, self.speed_days, self.noc_days)
+        )
+        self.tabs.addTab(self.usage, "Armazenamento")
         self.tabs.currentChanged.connect(self._change_tab)
         self._load_current_settings()
 
@@ -131,7 +138,9 @@ class SettingsWindow(QWidget):
         return self.backup.worker
 
     def _change_tab(self, index):
-        editing = self.tabs.widget(index) is not self.backup
+        editing = self.tabs.widget(index) not in (self.backup, self.usage)
+        if self.tabs.widget(index) is self.usage:
+            self.usage.load()
         self.btn_save.setVisible(editing)
         self.status.setVisible(editing)
 
