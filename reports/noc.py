@@ -277,8 +277,10 @@ def export_report(path, report):
             data = csv_data(report) if suffix == ".csv" else plain(report)
             if output.write(data) != len(data):
                 raise OSError("Erro ao gravar relatório.")
-        if not output.commit():
-            raise OSError("Erro ao salvar relatório.")
     except Exception:
+        # O cancelamento marca a escrita como inválida. O commit descarta e fecha o temporário.
         output.cancelWriting()
+        output.commit()
         raise
+    if not output.commit():
+        raise OSError("Erro ao salvar relatório.")

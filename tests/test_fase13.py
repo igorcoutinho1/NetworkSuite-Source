@@ -184,10 +184,12 @@ class Phase13(unittest.TestCase):
             export_report(self.root / "report.exe", self.report())
         path = self.root / "existing.pdf"
         path.write_bytes(b"existing")
-        with patch("reports.noc_pdf.render", side_effect=OSError):
+        with patch("reports.noc_pdf.render", side_effect=OSError) as render:
             with self.assertRaises(OSError):
                 export_report(path, self.report())
+        self.assertFalse(render.call_args.args[0].isOpen())
         self.assertEqual(path.read_bytes(), b"existing")
+        self.assertEqual(list(self.root.glob("existing.pdf.*")), [])
 
     def test_preview_and_write_do_not_start_monitor(self):
         devices = DevicesWindow(self.inv)
