@@ -7,12 +7,23 @@
 - A simulação usa dados conhecidos para verificar cálculos e falhas. A velocidade da conexão e a disponibilidade externa dos servidores exigem medições em campo.
 - Os fluxos de homologação em branches `fase-*` compilam e abrem o pacote no Windows e no Linux. A verificação de loopback usa Equipamentos, Ping e Traceroute com 127.0.0.1. A matriz Linux verifica o mesmo arquivo em contêineres do Ubuntu 24.04, Debian 13 e Fedora 43.
 
+## Fase 22 · Conferência da distribuição
+
+- [x] Igor conferiu o arquivo, a abertura e a chave da RC5. A cópia de referência continua sendo a da Fase 21. A Fase 22 mantém o código do aplicativo e o número da versão.
+- [x] Remover da principal antiga somente a publicação automática ao criar tags. A versão pública permanece na v1.3.0.
+- [x] Reunir a validação de Windows, Linux e perfil em uma execução, comparar os dois pacotes com os respectivos inventários e guardar os avisos para revisão.
+- [x] Separar a verificação manual da publicação. Exigir proteção da tag e da principal, conferência do commit, execução de origem e assinatura independente.
+- [ ] Conferir a persistência após reiniciar, os relatórios, a medição no provedor, o Wi-Fi e o iPerf3 em equipamentos reais. Exercitar recuperação em perfil descartável.
+- [ ] Revisar os termos e fontes dos componentes distribuídos. Configurar as proteções e o ambiente descritos no [guia](DISTRIBUICAO.md). Verificar a retirada da credencial antiga.
+- [ ] Promover a estável somente com autorização separada. Repetir a validação nos pacotes definitivos, assinar localmente e verificar a primeira instalação.
+
 ## Fase 21 · Bibliotecas nativas e verificação em campo
 
 - [x] Unificar a configuração de empacotamento para Windows e Linux. Excluir o módulo interativo Readline e preservar o executável único sem console.
 - [x] Exibir as bibliotecas na tela de avisos e confrontar os hashes do inventário com o conteúdo empacotado nos dois sistemas. Guardar os inventários de cada execução separadamente.
 - [x] No Windows, usar Python 3.14 no empacotamento e Schannel no Qt. Conferir a recusa de certificado local desconhecido nas duas plataformas.
-- [ ] Conferir no computador de teste o arquivo, a impressão digital, a migração e o retorno. Anotar os resultados das medições de campo e a plataforma.
+- [x] Conferir arquivo, abertura e impressão digital da RC5.
+- [ ] Validar migração, retorno e medições de campo por plataforma.
 - [ ] Concluir a revisão de distribuição de terceiros, incluindo Qt e Windows. Registrar as pendências antes de promover a versão.
 - [ ] Com autorização separada, gerar os pacotes estáveis, colher a assinatura independente do responsável e validar a instalação.
 

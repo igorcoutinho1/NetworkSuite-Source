@@ -2,6 +2,12 @@
 
 Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 2.0.0 RC5 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
 
+## Fase 22 · Conferência da distribuição
+
+A referência dos testes de campo é a [RC5 da Fase 21](https://github.com/igorcoutinho1/NetworkSuite-Source/commit/fd2a0e70119819a722e2fbd68efa168ed6c09183). Quem já verificou essa cópia pode continuar com ela. Cada compilação posterior tem seus próprios hashes.
+
+O fluxo **Validar distribuição** reúne os testes de Windows, Linux e transporte do perfil. A última etapa confere os dois executáveis, cruza as bibliotecas e os avisos e guarda o artefato `revisao-de-distribuicao`. A execução em uma branch de teste não usa credenciais de publicação nem produz uma versão para assinatura. Consulte a [conferência dos pacotes](DISTRIBUICAO.md#conferir-os-pacotes-em-conjunto) e os [pré-requisitos da versão estável](DISTRIBUICAO.md#preparar-o-repositório).
+
 ## Antes de testar
 
 Se você usa um clone antigo, guarde uma cópia particular do histórico, das preferências e dos relatórios antes de trocar de branch. A versão 2.0.0 reutiliza o perfil das versões 1.9.0 a 1.21.0. Antes de testar, crie uma cópia na versão anterior se precisar voltar a ela. Os arquivos de clones antigos que estão fora do perfil permanecem no local original. A alternativa mais simples é descompactar o código da versão de teste em uma pasta nova.

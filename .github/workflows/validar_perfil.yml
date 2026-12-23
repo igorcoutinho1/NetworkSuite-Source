@@ -2,8 +2,6 @@ name: Validar transporte do perfil
 
 on:
   workflow_call:
-  push:
-    branches: ['fase-*']
 
 permissions:
   contents: read

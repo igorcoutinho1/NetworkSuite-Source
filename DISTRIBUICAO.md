@@ -15,6 +15,30 @@ A RC5 pode validar uma atualização assinada. Seus próprios pacotes de teste a
 3. Confira `origens_sem_entrada` e as bibliotecas de origem a confirmar. As entradas de pacotes Python usam os metadados instalados. No Ubuntu de compilação o dpkg informa o pacote e a versão. Quando disponível, o arquivo de copyright local também acompanha a suíte. O rótulo Windows · Runtime identifica uma família de nomes de DLL, sem atestar os direitos sobre ela.
 4. Antes de distribuir, confira os [módulos Qt](https://doc.qt.io/qt-6/licensing.html), os [componentes incluídos no Qt](https://doc.qt.io/qt-6/licenses-used-in-qt.html), as [condições da modalidade escolhida](https://www.qt.io/development/open-source-lgpl-obligations) e os [arquivos redistribuíveis do Visual C++](https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files). Verifique a disponibilidade do código correspondente, os textos e os meios de substituição de bibliotecas aplicáveis ao empacotamento. Revise também as bibliotecas embutidas estaticamente, os componentes gráficos, OpenSSL e os arquivos dos fornecedores de Python e NumPy. O inventário cobre os arquivos compartilhados, sem identificar todo código interno. Registre a decisão de distribuição separadamente.
 
+## Conferir os pacotes em conjunto
+
+Em uma branch `fase-*`, **Validar distribuição** chama os fluxos de Windows, Linux e perfil uma vez cada. A etapa final lê os dois pacotes e os dois inventários da mesma execução. A leitura do tar.gz é sequencial. A conferência aceita somente o executável Linux e seu manifesto interno. Ela valida o SHA-256 dos executáveis, de cada biblioteca, dos avisos e a relação de origem que aparece na tela Sobre.
+
+O artefato `revisao-de-distribuicao` guarda os dois inventários, os avisos em texto e uma lista de hashes. Esse material serve à revisão do responsável. Evite confundir seu manifesto com uma assinatura. A publicação tem quatro arquivos e continua exigindo a assinatura original dos pacotes definitivos. A evidência de campo da RC5 anterior não aprova uma recompilação.
+
+Para repetir localmente, use uma cópia de confiança dos artefatos do projeto. Coloque somente o EXE e o tar.gz em `pacotes`. Extraia os dois inventários em `inventarios/windows/inventario-nativo.json` e `inventarios/linux/inventario-nativo.json`. Use uma pasta de saída nova. O comando não inicia os executáveis.
+
+```text
+python -m pip install -c constraints.txt cryptography pyinstaller
+python -I -X utf8 scripts/conferir_pacotes.py pacotes inventarios revisao
+```
+
+## Preparar o repositório
+
+O fluxo legado da principal perdeu a etapa de publicação no commit `608a5e26353700f52735a289013e48261001141a`. Revisões antigas ainda contêm o fluxo anterior. Verifique se a credencial antiga foi revogada na origem e remova o segredo `PUBLIC_REPO_TOKEN` caso ainda exista. Não reutilize esse segredo.
+
+1. Revise as mudanças de código e os arquivos históricos antes de integrar. Proteja a principal e as tags de versão com regras que restrinjam criação, atualização e remoção. Confira quem pode ignorar as regras. A checagem automática vê a existência de proteção, não avalia todas as permissões.
+2. Crie o ambiente `distribuicao` no repositório de origem. Permita somente tags de versão. Configure aprovação independente quando disponível e desative a autoaprovação. Restrinja alterações nos fluxos de publicação.
+3. Disponibilize `NDS_PUBLIC_RELEASE_TOKEN` somente como segredo desse ambiente, limitado à publicação no repositório público. Não defina esse nome no nível do repositório ou organização. O segredo é uma credencial de GitHub. A chave privada Ed25519 e sua senha permanecem fora do GitHub. Verifique permissões e prazo de validade sem expor o valor.
+4. O fluxo da Fase 22 só estará disponível para uso manual depois de incorporado à principal. Uma tag protegida de versão estável deve apontar para um commit da principal. O processo admite tags leves ou anotadas e recusa uma tag movida entre a compilação e a autorização. Não crie tags sobre revisões antigas.
+
+Veja [proteções de ambientes](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) e [acionamento manual](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch).
+
 ## Instalar pela primeira vez
 
 As versões até a 1.21.0 e as candidatas sem chave de produção não autenticam a primeira instalação da versão assinada. A candidata sem chave impede o download pelo aplicativo. Guarde a pasta anterior, os relatórios e uma cópia do perfil antes de migrar. Na v1.3.0, preserve a pasta inteira do aplicativo. Não presuma que dados soltos serão importados.
@@ -87,7 +111,7 @@ Na máquina conectada, depois da autorização de publicação, use GitHub CLI a
 gh workflow run build_and_release.yml --repo igorcoutinho1/NetworkSuite-Source --ref v2.0.0 -f execucao=ID_DA_EXECUCAO -f assinatura=ASSINATURA_PUBLICA_HEX
 ```
 
-O fluxo exige acionamento manual sobre a tag. Confere a execução, o commit, os pacotes e a assinatura antes do passo com o token. Confere o rascunho antes de publicá-lo e depois consulta o canal estável. Se esse último passo falhar, verifique o estado público antes de repetir qualquer ação. Não exclua a tag nem publique outra cópia às cegas.
+O fluxo exige acionamento manual sobre a tag. O trabalho **conferir** verifica a procedência e a assinatura sem a credencial de publicação. Após a aprovação configurada no ambiente, **publicar** baixa outra vez os artefatos da mesma execução, repete as verificações e só fornece a credencial ao passo de publicação. Confere o rascunho antes de publicá-lo e depois consulta o canal estável. Se esse último passo falhar, verifique o estado público antes de repetir qualquer ação. Não exclua a tag nem publique outra cópia às cegas.
 
 Baixe outra vez os quatro arquivos públicos em pasta limpa. Com GitHub CLI disponível, execute `python -I scripts/release.py v2.0.0 --packages pacotes --verify-live` sobre essa cópia. Teste a migração de perfil em uma máquina descartável por sistema e registre hashes e evidências.
 
