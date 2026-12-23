@@ -1,4 +1,4 @@
-name: Build and Publish EXE
+name: Compilar EXE
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
 
 jobs:
   build-and-release:
-    name: Compilar e Lançar
+    name: Compilar para Windows
     runs-on: windows-latest
 
     steps:
@@ -27,13 +27,3 @@ jobs:
       - name: 🛠️ Compilar EXE com PyInstaller
         run: |
           pyinstaller --noconfirm --onefile --windowed --icon="assets/icons/app_icon.png" --add-data "assets;assets" --name "NetworkDiagnosticSuite" main.py
-
-      - name: 🚀 Publicar no Repositório Público
-        uses: softprops/action-gh-release@v1
-        with:
-          repository: igorcoutinho1/Network-Diagnostic-Suite
-          token: ${{ secrets.PUBLIC_REPO_TOKEN }}
-          name: Versão ${{ github.ref_name }}
-          tag_name: ${{ github.ref_name }}
-          body: "🚀 Versão blindada! \n\n* Todas as dependências de rede embarcadas.\n* Correção de diretórios de ícones.\n\nFaça o download do executável abaixo."
-          files: dist/NetworkDiagnosticSuite.exe
