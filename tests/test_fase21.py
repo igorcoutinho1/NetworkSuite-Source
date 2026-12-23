@@ -66,6 +66,21 @@ class InventoryTests(unittest.TestCase):
         self.assertNotIn(str(self.root), str((data, report)))
         self.assertEqual(report[self.dest]["sha256"], self.files[self.dest]["sha256"])
 
+    def test_schannel_removes_only_external_openssl(self):
+        python = self.root / "python"
+        qt = ("PySide6/plugins/tls/qschannelbackend.dll", "schannel", "BINARY")
+        interpreter = ("libssl-3.dll", python / "libssl-3.dll", "BINARY")
+        alternative = ("libcrypto-3-x64.dll", python / "libcrypto-3-x64.dll", "BINARY")
+        items = [
+            qt,
+            ("PySide6/plugins/tls/qopensslbackend.dll", "plugin", "BINARY"),
+            ("LIBSSL-3-X64.dll", self.root / "external.dll", "BINARY"),
+            interpreter,
+            alternative,
+        ]
+        with patch.object(nativos.sys, "base_prefix", str(python)):
+            self.assertEqual(nativos.windows_binaries(items), [qt, interpreter, alternative])
+
     def test_empty_or_missing_index_fails(self):
         with self.assertRaises(ValueError):
             nativos.verify(archive({}), {}, self.docs)

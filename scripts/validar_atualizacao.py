@@ -24,6 +24,7 @@ os.environ["QT_QPA_PLATFORM"] = "offscreen"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from PySide6.QtNetwork import QSslSocket
 from PySide6.QtWidgets import QApplication
 
 from constants import APP_VERSION, RELEASE_CANDIDATE
@@ -67,6 +68,26 @@ def tls(folder):
 def sha(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def verify_untrusted_tls(port):
+    # O servidor usa um certificado temporário que o sistema não conhece.
+    if sys.platform == "win32":
+        if not QSslSocket.setActiveBackend("schannel"):
+            raise RuntimeError("Schannel indisponível para o teste do Qt.")
+    if not QSslSocket.supportsSsl():
+        raise RuntimeError("TLS indisponível para o teste do Qt.")
+    sock = QSslSocket()
+    errors = []
+    sock.sslErrors.connect(errors.extend)
+    sock.setPeerVerifyMode(QSslSocket.VerifyPeer)
+    try:
+        sock.connectToHostEncrypted("127.0.0.1", port)
+        if sock.waitForEncrypted(8000) or not errors:
+            raise RuntimeError("Não foi possível confirmar a recusa do certificado local.")
+        print(f"Qt TLS · {QSslSocket.activeBackend()} · certificado sem confiança recusado")
+    finally:
+        sock.abort()
 
 
 def exercise(folder, package):
@@ -178,6 +199,7 @@ def exercise(folder, package):
             )
 
         try:
+            verify_untrusted_tls(server.server_port)
             # A compilação real deve recusar a chave efêmera mesmo com manifesto e hashes corretos.
             Handler.invalid = Handler.wrong_key = False
             with patch.object(update.requests, "get", side_effect=local):

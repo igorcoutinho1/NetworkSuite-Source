@@ -476,6 +476,10 @@ def run_window(app, logger, smoke, loopback):
                 for package in ("PySide6-Essentials", "shiboken6", "cryptography", "Python")
             )
             valid = valid and window.about_view.fingerprint == release_trust.fingerprint()
+            if sys.platform == "win32":
+                from PySide6.QtNetwork import QSslSocket
+
+                valid = valid and QSslSocket.supportsSsl() and QSslSocket.activeBackend() == "schannel"
         if "--sha256-chave" in sys.argv:
             index = sys.argv.index("--sha256-chave") + 1
             valid = valid and index < len(sys.argv) and sys.argv[index] == window.about_view.fingerprint

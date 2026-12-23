@@ -11,6 +11,7 @@
 
 - [x] Unificar a configuração de empacotamento para Windows e Linux. Excluir o módulo interativo Readline e preservar o executável único sem console.
 - [x] Exibir as bibliotecas na tela de avisos e confrontar os hashes do inventário com o conteúdo empacotado nos dois sistemas. Guardar os inventários de cada execução separadamente.
+- [x] No Windows, usar Python 3.14 no empacotamento e Schannel no Qt. Conferir a recusa de certificado local desconhecido nas duas plataformas.
 - [ ] Conferir no computador de teste o arquivo, a impressão digital, a migração e o retorno. Anotar os resultados das medições de campo e a plataforma.
 - [ ] Concluir a revisão de distribuição de terceiros, incluindo Qt e Windows. Registrar as pendências antes de promover a versão.
 - [ ] Com autorização separada, gerar os pacotes estáveis, colher a assinatura independente do responsável e validar a instalação.

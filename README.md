@@ -6,10 +6,10 @@ Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido po
 
 Se você usa um clone antigo, guarde uma cópia particular do histórico, das preferências e dos relatórios antes de trocar de branch. A versão 2.0.0 reutiliza o perfil das versões 1.9.0 a 1.21.0. Antes de testar, crie uma cópia na versão anterior se precisar voltar a ela. Os arquivos de clones antigos que estão fora do perfil permanecem no local original. A alternativa mais simples é descompactar o código da versão de teste em uma pasta nova.
 
-O executável pode ser aberto sem instalar Python. Para executar o código-fonte no PowerShell, use Python 3.11 e abra a pasta que contém `main.py`.
+O executável pode ser aberto sem instalar Python. Para executar o código-fonte no PowerShell, use Python 3.14 para reproduzir a compilação Windows e abra a pasta que contém `main.py`.
 
 ```powershell
-py -3.11 -m venv .venv
+py -3.14 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe main.py
 ```
@@ -350,6 +350,8 @@ python -I -X utf8 scripts/nativos.py dist/NetworkDiagnosticSuite.exe
 ```
 
 O arquivo de configuração do PyInstaller mantém a distribuição em arquivo único sem console, os recursos, o ícone e o gancho do pyqtgraph. A lista de bibliotecas é obtida na análise e conferida uma segunda vez no executável concluído. O script Linux usa a mesma configuração.
+
+O pacote Windows usa Python 3.14. O Qt usa o provedor TLS do Windows (Schannel), sem importar o segundo par de DLLs do OpenSSL encontrado no ambiente de compilação. O Python mantém suas próprias bibliotecas TLS. O teste de abertura confere o provedor no executável Windows. O ensaio do Qt com servidor local exige uma recusa explícita do certificado de teste. O Linux e o ensaio de transporte do perfil mantêm o Python 3.11.
 
 ### Chave de distribuição e avisos
 

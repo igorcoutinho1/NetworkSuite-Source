@@ -4,7 +4,7 @@ from pathlib import Path
 
 root = Path(SPECPATH).parent
 sys.path.insert(0, str(root))
-from scripts.nativos import prepare
+from scripts.nativos import prepare, windows_binaries
 
 windows = sys.platform == "win32"
 analysis = Analysis(
@@ -14,6 +14,8 @@ analysis = Analysis(
     hookspath=[str(root / "scripts" / "hooks")],
     excludes=["PIL", "readline"],
 )
+if windows:
+    analysis.binaries = windows_binaries(analysis.binaries)
 prepare(analysis.binaries + analysis.datas, root / "build")
 analysis.datas.append(("assets/avisos.json", str(root / "build" / "avisos.json"), "DATA"))
 options = {}

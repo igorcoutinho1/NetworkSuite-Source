@@ -21,6 +21,21 @@ INDEX = "Bibliotecas nativas"
 REVIEW = "Origem a confirmar"
 
 
+def windows_binaries(entries):
+    """O Qt usa Schannel. Preserve as bibliotecas TLS do próprio interpretador."""
+    skip = {"libcrypto-3-x64.dll", "libssl-3-x64.dll"}
+    python_dir = Path(sys.base_prefix).resolve()
+    kept = []
+    for dest, source, kind in entries:
+        name = dest.replace("\\", "/").split("/")[-1].lower()
+        if name == "qopensslbackend.dll":
+            continue
+        if name in skip and not Path(source).resolve().is_relative_to(python_dir):
+            continue
+        kept.append((dest, source, kind))
+    return kept
+
+
 def relative(name):
     name = name.replace("\\", "/")
     if not name or ":" in name or any(p in ("", ".", "..") for p in name.split("/")):
@@ -190,6 +205,8 @@ def audit(exe, output):
     print(f"Inventário nativo · {len(files)} arquivos verificados · {len(notices)} avisos")
     if missing:
         print("Revisar origens sem entrada própria:", ", ".join(missing))
+        if sys.platform == "win32" or (sys.platform == "linux" and shutil.which("dpkg-query")):
+            raise ValueError("Há bibliotecas sem entrada no inventário da compilação.")
 
 
 if __name__ == "__main__":
