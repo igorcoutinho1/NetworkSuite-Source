@@ -32,12 +32,15 @@ try {
     if ($LASTEXITCODE -ne 0 -or (Get-Item $exe).VersionInfo.ProductVersion -ne $expected) {
         throw "A versão do executável diverge de APP_VERSION"
     }
-    $process = Start-Process -FilePath $exe -ArgumentList "--verificar-loopback" -PassThru
+    $pin = (Get-Content -Raw -Path tests/sha256_chave_publica.txt).Trim()
+    if ($pin -cnotmatch '^[0-9a-f]{64}$') { throw "Impressão digital de referência inválida" }
+    $process = Start-Process -FilePath $exe -ArgumentList @("--verificar-loopback", "--sha256-chave", $pin) -PassThru
     if (-not $process.WaitForExit(60000)) {
         Stop-Process -Id $process.Id -ErrorAction SilentlyContinue
         throw "Tempo esgotado ao iniciar o aplicativo"
     }
     if ($process.ExitCode -ne 0) { throw "O pacote retornou erro ao iniciar" }
+    Write-Host "SHA-256 da chave no binário Windows · $pin"
     python -I -X utf8 scripts/validar_atualizacao.py $exe
     if ($LASTEXITCODE -ne 0) { throw "Falha no ensaio HTTPS do atualizador" }
     Get-FileHash -Path $exe -Algorithm SHA256

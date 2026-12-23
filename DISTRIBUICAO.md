@@ -1,5 +1,13 @@
 # Distribuição da v2.0.0
 
+## Candidata 2.0.0 RC4
+
+A RC4 contém a chave pública conferida pelo responsável. O teste de inicialização dos pacotes Windows e Linux confronta a impressão digital de **Sobre** com a referência de homologação em `tests/sha256_chave_publica.txt`. A referência pertence aos testes e não altera a chave que o aplicativo aceita. Uma troca de chave exige nova confirmação independente e a revisão dessa referência.
+
+Quem já criou a chave deve preservá-la. Compare o valor de **Sobre → Copiar SHA-256** com `SHA256_PUBLICA` no assistente local. Uma divergência interrompe a homologação. A RC3 não possui a chave e precisa ser substituída manualmente por uma cópia da RC4 previamente conferida.
+
+A RC4 pode validar uma atualização assinada. Seus próprios pacotes de teste ainda não receberam a assinatura de distribuição. O marcador de candidata continua impedindo a promoção direta.
+
 ## Instalar pela primeira vez
 
 As versões até a 1.21.0 e as candidatas sem chave de produção não autenticam a primeira instalação da versão assinada. A candidata sem chave impede o download pelo aplicativo. Guarde a pasta anterior, os relatórios e uma cópia do perfil antes de migrar. Na v1.3.0, preserve a pasta inteira do aplicativo. Não presuma que dados soltos serão importados.

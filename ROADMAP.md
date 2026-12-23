@@ -1,4 +1,4 @@
-# Homologação da versão 2.0.0 RC3
+# Homologação da versão 2.0.0 RC4
 
 ## Validação reproduzível
 
@@ -12,7 +12,8 @@
 - [x] Separar o assistente offline de Windows do aplicativo e testar geração, reabertura, divergências e recuperação da parte pública. Manter a chave privada fora dos canais de entrega.
 - [x] Conferir a impressão digital da chave pública na tela Sobre e no código. Incluir o inventário e a pesquisa de avisos de terceiros nos dois pacotes.
 - [x] Ampliar o ensaio HTTPS com a troca de candidata para estável do mesmo número, recusa de chave ausente e ausência de nova oferta após atualizar.
-- [ ] Receber exclusivamente a parte pública, conferir com Igor por canal independente, incorporar a chave e repetir as compilações. Conferir o SHA-256 da chave na tela Sobre.
+- [x] Receber apenas a parte pública e conferir com Igor a impressão digital no assistente. A RC4 incorpora a chave pública. Os testes comparam o SHA-256 exibido em Sobre com a referência confirmada e recusam uma assinatura de laboratório.
+- [ ] Conferir a RC4 na máquina de Igor, incluindo o valor copiado em Sobre e os históricos após a migração. A primeira assinatura de distribuição ainda depende da chave privada local.
 - [ ] Homologar em computadores reais, conferir a primeira instalação e a recuperação do perfil. Fechar a revisão de bibliotecas nativas e avisos do Qt antes de autorizar a distribuição.
 - [ ] Somente com autorização de Igor, promover a revisão aprovada, assinar os pacotes da tag na máquina de custódia e conferir a distribuição real.
 
@@ -22,7 +23,7 @@
 - [x] Usar a mesma definição da assinatura no aplicativo e na preparação dos arquivos. Bloquear ofertas sem assinatura válida. Separar compilação por tag e publicação manual dos mesmos pacotes.
 - [x] Preparar notas, instruções de instalação e plano de retorno. Testar adulteração, chave diferente, manifesto, interrupção, recusa de regressão e transição de candidata para estável.
 - [ ] Concluir as medições físicas da Fase 17 e a revisão dos avisos e licenças de terceiros. Registrar a homologação real da candidata.
-- [ ] Igor deve guardar a chave privada fora do repositório. Incorporar a pública conferida, repetir os testes com os novos binários e validar a primeira instalação por um canal independente.
+- [ ] Validar a primeira instalação assinada por um canal independente. Manter a chave privada fora do repositório.
 - [ ] Com autorização para promover a estável, integrar a revisão, preparar os pacotes por tag, conferir os hashes e assinar localmente. Publicar os mesmos arquivos e verificar a atualização e o retorno em campo.
 
 ## Fase 18 · Segurança e candidata 1.21.0 RC1
@@ -157,7 +158,7 @@ As fases a seguir são uma proposta. Os itens desmarcados das fases anteriores s
 ### Critérios de saída da Fase 18
 
 - [ ] Revisar dependências, licenças, subprocessos, privacidade, limites de recursos e cancelamento. Avaliar os avisos do empacotamento em instalações limpas.
-- [x] Igor exigiu assinatura independente na Fase 19. A chave de produção continua pendente.
+- [x] Igor exigiu assinatura independente na Fase 19. A chave pública foi incorporada na Fase 20, RC4.
 - [ ] Ensaiar a atualização controlada nas duas plataformas, com autorização para o canal de teste, verificando download, interrupção, manifesto, pacote incorreto e retorno à versão anterior. Corrigir falhas e validar novamente. Registrar a versão candidata e seus riscos residuais.
 
 ### Fase 19 · Publicação e verificação final

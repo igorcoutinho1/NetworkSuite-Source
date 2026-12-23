@@ -26,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from PySide6.QtWidgets import QApplication
 
-from constants import APP_VERSION
+from constants import APP_VERSION, RELEASE_CANDIDATE
 from ui import about_window
 from utils import release_trust as trust
 from workers import update_worker as update
@@ -178,6 +178,19 @@ def exercise(folder, package):
             )
 
         try:
+            # A compilação real deve recusar a chave efêmera mesmo com manifesto e hashes corretos.
+            Handler.invalid = Handler.wrong_key = False
+            with patch.object(update.requests, "get", side_effect=local):
+                page = about_window.AboutWindow()
+                assert page.fingerprint == trust.fingerprint()
+                page.current_version = "v1.3.0"
+                page.btn_check_update.click()
+                finish(page)
+                assert page.asset is None and "assinatura" in page.lbl_update_status.text().lower()
+                assert page.btn_download.isHidden()
+                page.close()
+            print("Chave incorporada OK · assinatura de laboratório recusada")
+            Handler.invalid = Handler.wrong_key = True
             with (
                 patch.object(update.requests, "get", side_effect=local),
                 patch.object(about_window, "DOWNLOADS_DIR", target),
@@ -218,7 +231,7 @@ def exercise(folder, package):
                 saved[0].unlink()
                 assert list(target.iterdir()) == [previous] and previous.read_bytes() == b"anterior"
                 page.close()
-                for marker, offered in (("RC3", True), ("", False)):
+                for marker, offered in ((RELEASE_CANDIDATE or "RC", True), ("", False)):
                     with patch.object(about_window, "RELEASE_CANDIDATE", marker):
                         page = about_window.AboutWindow()
                         page.btn_check_update.click()

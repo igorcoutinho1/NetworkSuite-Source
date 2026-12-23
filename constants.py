@@ -5,7 +5,7 @@ from PySide6.QtCore import QStandardPaths
 
 APP_NAME = "Network Diagnostic Suite"
 APP_VERSION = "2.0.0"
-RELEASE_CANDIDATE = "RC3"
+RELEASE_CANDIDATE = "RC4"
 ROUTE_NAME = "RRT"
 ROUTE_TITLE = f"{ROUTE_NAME} · Route in Real Time"
 AUTHOR = "Igor Coutinho"

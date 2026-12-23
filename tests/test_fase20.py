@@ -164,6 +164,32 @@ class AboutTests(unittest.TestCase):
     def setUp(self):
         self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
 
+    def test_confirmed_distribution_key_in_about(self):
+        expected = (
+            Path(__file__).with_name("sha256_chave_publica.txt").read_text(encoding="ascii").strip()
+        )
+        self.assertRegex(expected, r"^[0-9a-f]{64}$")
+        raw = trust.public_key().public_bytes_raw()
+        self.assertEqual(hashlib.sha256(raw).hexdigest(), expected)
+        page = AboutWindow()
+        self.addCleanup(page.close)
+        self.assertEqual(page.fingerprint, expected)
+        self.assertFalse(page.btn_fingerprint.isHidden())
+        with patch.object(QApplication, "clipboard") as clipboard:
+            page.btn_fingerprint.click()
+            clipboard.return_value.setText.assert_called_once_with(expected)
+
+    def test_local_public_file_cannot_change_trust(self):
+        expected = trust.fingerprint()
+        path = self.folder / local.PUBLIC_NAME
+        path.write_text(
+            'PUBLIC_KEY_HEX = "' + "0" * 64 + '"\nSHA256_PUBLICA = "' + expected + '"\n',
+            encoding="ascii",
+        )
+        with self.assertRaises(ValueError):
+            assinar.confirm_public(path)
+        self.assertEqual(trust.fingerprint(), expected)
+
     def test_notices_use_bundled_text_and_skip_html(self):
         p = self.folder / "avisos.json"
         avisos.write_notices(p, [("cryptography", "teste", "Apache ou BSD")])

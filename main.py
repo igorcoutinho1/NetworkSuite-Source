@@ -475,8 +475,10 @@ def run_window(app, logger, smoke, loopback):
                 any(title.startswith(package + " ") for title in notices)
                 for package in ("PySide6-Essentials", "shiboken6", "cryptography", "Python")
             )
-            if release_trust.PUBLIC_KEY_HEX or not RELEASE_CANDIDATE:
-                valid = valid and len(release_trust.fingerprint()) == 64
+            valid = valid and window.about_view.fingerprint == release_trust.fingerprint()
+        if "--sha256-chave" in sys.argv:
+            index = sys.argv.index("--sha256-chave") + 1
+            valid = valid and index < len(sys.argv) and sys.argv[index] == window.about_view.fingerprint
         if valid and loopback:
             # Teste do pacote com inventário temporário e tráfego só de loopback.
             import secrets

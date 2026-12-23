@@ -15,8 +15,8 @@ PLATFORMS = {
 LIMIT = 300 * 1024 * 1024
 SUMS = "SHA256SUMS"
 SIGNATURE = "SHA256SUMS.sig"
-# Preencher com a chave PÚBLICA Ed25519 de produção antes de compilar a estável.
-PUBLIC_KEY_HEX = ""
+# Chave pública Ed25519 confirmada pelo responsável pela distribuição.
+PUBLIC_KEY_HEX = "4634e318b146afdf6c6043d9a832e22b114d9be19b26bd67662aafc7afa719d5"
 
 
 class SignatureError(ValueError):

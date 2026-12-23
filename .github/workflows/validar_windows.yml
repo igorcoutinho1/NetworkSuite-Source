@@ -47,14 +47,14 @@ jobs:
           path: dist/PrepararChaveNDS.exe
           if-no-files-found: error
           retention-days: 7
-      - name: Recuperar o código da RC2 para o ensaio de retorno da Fase 20
+      - name: Recuperar o código da RC3 para o ensaio de retorno da Fase 20
         if: startsWith(github.ref, 'refs/heads/fase-20-')
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: a8714eb9754e2b402b6a04d83e9fc99fc9c694ee
+          ref: 4326921dec0ee93abbc18ef0b4d0e8da5f03cbd4
           path: anterior
           persist-credentials: false
-      - name: Conferir os dois executáveis e o retorno do perfil sintético à RC2
+      - name: Conferir os dois executáveis e o retorno do perfil sintético à RC3
         if: startsWith(github.ref, 'refs/heads/fase-20-')
         shell: pwsh
         run: |
@@ -63,11 +63,12 @@ jobs:
           Push-Location anterior
           try {
             python -I scripts/icone_windows.py
-            pyinstaller --clean --noconfirm --onefile --windowed --additional-hooks-dir scripts/hooks --exclude-module PIL --icon="build/app_icon.ico" --add-data "assets;assets" --name "NetworkDiagnosticSuite" --version-file version.txt main.py
+            python -I -X utf8 scripts/avisos.py
+            pyinstaller --clean --noconfirm --onefile --windowed --additional-hooks-dir scripts/hooks --exclude-module PIL --icon="build/app_icon.ico" --add-data "assets;assets" --add-data "build/avisos.json;assets" --name "NetworkDiagnosticSuite" --version-file version.txt main.py
           } finally {
             Pop-Location
           }
-          $exchange = Join-Path $env:RUNNER_TEMP "retorno-rc2"
+          $exchange = Join-Path $env:RUNNER_TEMP "retorno-rc3"
           foreach ($stage in 'origem', 'retorno', 'conferir') {
             $source = if ($stage -eq 'retorno') { '.' } else { 'anterior' }
             $exe = (Resolve-Path "$source/dist/NetworkDiagnosticSuite.exe").Path
