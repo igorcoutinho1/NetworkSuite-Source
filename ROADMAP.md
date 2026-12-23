@@ -1,4 +1,4 @@
-# Homologação da versão 2.0.0 RC4
+# Homologação da versão 2.0.0 RC5
 
 ## Validação reproduzível
 
@@ -6,6 +6,14 @@
 - Execute `python -m unittest discover -s tests -p "test_*.py"` para verificar medições sob carga, privacidade, compatibilidade do histórico, ferramentas nativas e mudança de interface.
 - A simulação usa dados conhecidos para verificar cálculos e falhas. A velocidade da conexão e a disponibilidade externa dos servidores exigem medições em campo.
 - Os fluxos de homologação em branches `fase-*` compilam e abrem o pacote no Windows e no Linux. A verificação de loopback usa Equipamentos, Ping e Traceroute com 127.0.0.1. A matriz Linux verifica o mesmo arquivo em contêineres do Ubuntu 24.04, Debian 13 e Fedora 43.
+
+## Fase 21 · Bibliotecas nativas e verificação em campo
+
+- [x] Unificar a configuração de empacotamento para Windows e Linux. Excluir o módulo interativo Readline e preservar o executável único sem console.
+- [x] Exibir as bibliotecas na tela de avisos e confrontar os hashes do inventário com o conteúdo empacotado nos dois sistemas. Guardar os inventários de cada execução separadamente.
+- [ ] Conferir no computador de teste o arquivo, a impressão digital, a migração e o retorno. Anotar os resultados das medições de campo e a plataforma.
+- [ ] Concluir a revisão de distribuição de terceiros, incluindo Qt e Windows. Registrar as pendências antes de promover a versão.
+- [ ] Com autorização separada, gerar os pacotes estáveis, colher a assinatura independente do responsável e validar a instalação.
 
 ## Fase 20 · Chave e homologação final
 

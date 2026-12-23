@@ -44,7 +44,7 @@ class NoticesDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(18, 18, 18, 16)
         layout.setSpacing(12)
-        layout.addWidget(label("Componentes e ferramentas de compilação", "section"))
+        layout.addWidget(label("Componentes, bibliotecas e ferramentas", "section"))
         try:
             self.notices = load_notices()
         except (OSError, ValueError, RecursionError):

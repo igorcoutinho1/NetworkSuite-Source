@@ -1,6 +1,6 @@
 # Network Diagnostic Suite
 
-Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 2.0.0 RC4 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
+Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 2.0.0 RC5 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
 
 ## Antes de testar
 
@@ -321,7 +321,7 @@ Para compilar em Linux com Python 3.11 e ambiente virtual ativo, use `python -m 
 - O IP público começa oculto. Por padrão, o aplicativo consulta o ipify a cada 30 segundos e ao trocar de rede. Para impedir essas consultas, desmarque **Consultar o IP público no serviço ipify** e salve.
 - A busca e a seleção automática consultam serviços de localização por IP (ipinfo.io ou ipwho.is) e os catálogos do Speedtest. Uma busca complementar pode enviar a cidade estimada ao Speedtest. Se os servidores regionais forem incompatíveis, a alternativa automática usa speed.cloudflare.com. O uso de um ID já selecionado dispensa nova consulta de localização. Os serviços acessados e os servidores de medição recebem o IP da conexão mesmo com o rodapé oculto.
 - **Sobre → Verificar atualizações** consulta a versão estável do repositório público. A suíte aceita o executável de Windows x64 ou o arquivo compactado de Linux x86-64 conforme o sistema. Se faltar o pacote esperado, a tela avisa. Versões de homologação ficam fora da consulta.
-- A consulta verifica as duas plataformas e compara o conteúdo de `SHA256SUMS` com os hashes da API antes de oferecer o download. A suíte limita a resposta da API a 1 MiB e o pacote a 300 MiB, usa HTTPS, confere nome, origem, tamanho, cabeçalho de formato e SHA-256. O atualizador também exige a assinatura Ed25519 do conjunto da versão. A RC4 incorpora a chave pública de distribuição. Só oferece arquivos cuja assinatura confere com essa chave. **Cancelar** interrompe a consulta ou o download e descarta o arquivo parcial assim que a leitura de rede retorna. Ao concluir, a tela mostra o caminho em Downloads. Feche a versão em uso antes de abrir o novo executável ou de iniciar o programa extraído no Linux. A instalação é manual.
+- A consulta verifica as duas plataformas e compara o conteúdo de `SHA256SUMS` com os hashes da API antes de oferecer o download. A suíte limita a resposta da API a 1 MiB e o pacote a 300 MiB, usa HTTPS, confere nome, origem, tamanho, cabeçalho de formato e SHA-256. O atualizador também exige a assinatura Ed25519 do conjunto da versão. A RC5 incorpora a chave pública de distribuição. Só oferece arquivos cuja assinatura confere com essa chave. **Cancelar** interrompe a consulta ou o download e descarta o arquivo parcial assim que a leitura de rede retorna. Ao concluir, a tela mostra o caminho em Downloads. Feche a versão em uso antes de abrir o novo executável ou de iniciar o programa extraído no Linux. A instalação é manual.
 
 ## Verificar e compilar
 
@@ -345,11 +345,15 @@ O script converte o PNG original em um ícone ICO com sete tamanhos usando o Qt.
 
 ```powershell
 python -I scripts/icone_windows.py
-python -I -X utf8 scripts/avisos.py
-pyinstaller --noconfirm --onefile --windowed --additional-hooks-dir scripts/hooks --exclude-module PIL --icon="build/app_icon.ico" --add-data "assets;assets" --add-data "build/avisos.json;assets" --name "NetworkDiagnosticSuite" --version-file version.txt main.py
+pyinstaller --clean --noconfirm scripts/NetworkDiagnosticSuite.spec
+python -I -X utf8 scripts/nativos.py dist/NetworkDiagnosticSuite.exe
 ```
 
+O arquivo de configuração do PyInstaller mantém a distribuição em arquivo único sem console, os recursos, o ícone e o gancho do pyqtgraph. A lista de bibliotecas é obtida na análise e conferida uma segunda vez no executável concluído. O script Linux usa a mesma configuração.
+
 ### Chave de distribuição e avisos
+
+Em **Sobre → Licenças e avisos**, selecione **Bibliotecas nativas**. Busque, por exemplo, `Qt6Core`. O nome ao lado do arquivo indica onde procurar o aviso. No Linux, os itens que começam por **Linux ·** trazem os textos disponíveis na máquina de compilação. A origem técnica não determina os termos de cada componente incorporado. Consulte o [procedimento de revisão](DISTRIBUICAO.md#revisar-as-bibliotecas).
 
 Abra **Sobre → Licenças e avisos** para consultar o inventário e buscar um trecho na licença do componente selecionado. O pacote reúne os textos disponíveis nos metadados das dependências, as ferramentas de compilação, os textos GNU LGPLv3 e GPLv3 e a referência do Qt. O inventário é local. Os arquivos de compilação não substituem a revisão de bibliotecas nativas e dos termos de distribuição.
 
@@ -357,7 +361,7 @@ Use **Sobre → Copiar SHA-256** e compare os 64 caracteres da impressão digita
 
 ### Ensaio da candidata
 
-A versão 2.0.0 RC4 identifica a homologação no título e na tela Sobre. O canal público permanece separado. A versão candidata não poderá ser promovida pelo comando de publicação enquanto o marcador `RELEASE_CANDIDATE` estiver preenchido. Uma candidata com a chave incorporada pode receber a estável de mesmo número uma única vez. Um aplicativo já estável ignora versões iguais e anteriores.
+A versão 2.0.0 RC5 identifica a homologação no título e na tela Sobre. O canal público permanece separado. A versão candidata não poderá ser promovida pelo comando de publicação enquanto o marcador `RELEASE_CANDIDATE` estiver preenchido. Uma candidata com a chave incorporada pode receber a estável de mesmo número uma única vez. Um aplicativo já estável ignora versões iguais e anteriores.
 
 - O pacote usa PySide6 Essentials e gráficos 2D. Os fluxos de compilação conferem as versões instaladas, a licença declarada e os avisos do PyPI de cada pacote listado em `requirements.txt` e `constraints.txt` aplicável à plataforma. Reproduza no ambiente limpo de compilação com `python -I -X utf8 scripts/auditar_dependencias.py --consultar`. A consulta envia nomes e versões ao PyPI. A opção sem consulta imprime o inventário local. Para cada versão estável, reveja também as bibliotecas nativas e os avisos de licença aplicáveis.
 - Os fluxos de Windows e Linux executam `scripts/validar_atualizacao.py` com o caminho do pacote recém-compilado. O ensaio usa o código da tela Sobre, um servidor HTTPS no próprio computador, um certificado temporário e uma pasta descartável. Testa rejeição de manifesto alterado, cancelamento, repetição, SHA-256 e preservação de um arquivo anterior. A instalação continua manual.
@@ -365,6 +369,6 @@ A versão 2.0.0 RC4 identifica a homologação no título e na tela Sobre. O can
 
 ### Publicação de uma versão estável
 
-O comando `python -I scripts/release.py v2.0.0` confere a versão do aplicativo e o recurso do Windows. Com `--stable`, o comando exige uma compilação estável e uma chave pública de distribuição. Na RC4, o marcador de candidata ainda impede a publicação.
+O comando `python -I scripts/release.py v2.0.0` confere a versão do aplicativo e o recurso do Windows. Com `--stable`, o comando exige uma compilação estável e uma chave pública de distribuição. Na RC5, o marcador de candidata ainda impede a publicação.
 
 O [guia de distribuição](DISTRIBUICAO.md) orienta a primeira instalação verificada, a assinatura local e o retorno. A tag de origem prepara os dois pacotes. A publicação exige uma segunda ação sobre a mesma tag, a execução validada e uma assinatura externa. Veja também as [notas da versão](RELEASE_NOTES.md) e os [critérios de homologação](ROADMAP.md).

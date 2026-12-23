@@ -22,10 +22,10 @@ try {
     python -I scripts/icone_windows.py
     if ($LASTEXITCODE -ne 0) { throw "Falha na geração do ícone Windows" }
 
-    python -I -X utf8 scripts/avisos.py
-    if ($LASTEXITCODE -ne 0) { throw "Falha na coleta de avisos" }
-    pyinstaller --noconfirm --onefile --windowed --additional-hooks-dir scripts/hooks --exclude-module PIL --icon="build/app_icon.ico" --add-data "assets;assets" --add-data "build/avisos.json;assets" --name "NetworkDiagnosticSuite" --version-file version.txt main.py
+    pyinstaller --clean --noconfirm scripts/NetworkDiagnosticSuite.spec
     if ($LASTEXITCODE -ne 0) { throw "Falha ao compilar" }
+    python -I -X utf8 scripts/nativos.py dist/NetworkDiagnosticSuite.exe
+    if ($LASTEXITCODE -ne 0) { throw "Falha ao conferir as bibliotecas" }
 
     $exe = (Resolve-Path "dist\NetworkDiagnosticSuite.exe").Path
     $expected = (python -c "from constants import APP_VERSION; print(APP_VERSION)")

@@ -31,6 +31,13 @@ jobs:
         run: python -I -X utf8 scripts/auditar_dependencias.py --consultar
       - name: Testar e compilar para x86-64
         run: bash scripts/validar-linux.sh
+      - name: Guardar inventário das bibliotecas do executável
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Inventario-nativo-linux
+          path: build/inventario-nativo.json
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: NetworkDiagnosticSuite-Linux-x86_64-teste

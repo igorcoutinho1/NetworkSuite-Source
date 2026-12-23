@@ -30,6 +30,13 @@ jobs:
       - name: Validar diagnósticos, compilar e verificar o loopback
         shell: pwsh
         run: ./scripts/validar-windows.ps1
+      - name: Guardar inventário das bibliotecas do executável
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Inventario-nativo-windows
+          path: build/inventario-nativo.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Compilar e testar o assistente offline de chave em uma pasta temporária
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/fase-')
         shell: pwsh
@@ -47,15 +54,15 @@ jobs:
           path: dist/PrepararChaveNDS.exe
           if-no-files-found: error
           retention-days: 7
-      - name: Recuperar o código da RC3 para o ensaio de retorno da Fase 20
-        if: startsWith(github.ref, 'refs/heads/fase-20-')
+      - name: Recuperar o código da RC4 para o ensaio de retorno da Fase 21
+        if: startsWith(github.ref, 'refs/heads/fase-21-')
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: 4326921dec0ee93abbc18ef0b4d0e8da5f03cbd4
+          ref: 551cc2be8c7e94e37cf992863a5c2dde93a9ce37
           path: anterior
           persist-credentials: false
-      - name: Conferir os dois executáveis e o retorno do perfil sintético à RC3
-        if: startsWith(github.ref, 'refs/heads/fase-20-')
+      - name: Conferir os dois executáveis e o retorno do perfil sintético à RC4
+        if: startsWith(github.ref, 'refs/heads/fase-21-')
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -68,7 +75,7 @@ jobs:
           } finally {
             Pop-Location
           }
-          $exchange = Join-Path $env:RUNNER_TEMP "retorno-rc3"
+          $exchange = Join-Path $env:RUNNER_TEMP "retorno-rc4"
           foreach ($stage in 'origem', 'retorno', 'conferir') {
             $source = if ($stage -eq 'retorno') { '.' } else { 'anterior' }
             $exe = (Resolve-Path "$source/dist/NetworkDiagnosticSuite.exe").Path

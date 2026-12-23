@@ -1,12 +1,19 @@
 # Distribuição da v2.0.0
 
-## Candidata 2.0.0 RC4
+## Candidata 2.0.0 RC5
 
-A RC4 contém a chave pública conferida pelo responsável. O teste de inicialização dos pacotes Windows e Linux confronta a impressão digital de **Sobre** com a referência de homologação em `tests/sha256_chave_publica.txt`. A referência pertence aos testes e não altera a chave que o aplicativo aceita. Uma troca de chave exige nova confirmação independente e a revisão dessa referência.
+A RC5 contém a chave pública conferida pelo responsável. O teste de inicialização dos pacotes Windows e Linux confronta a impressão digital de **Sobre** com a referência de homologação em `tests/sha256_chave_publica.txt`. A referência pertence aos testes e não altera a chave que o aplicativo aceita. Uma troca de chave exige nova confirmação independente e a revisão dessa referência.
 
-Quem já criou a chave deve preservá-la. Compare o valor de **Sobre → Copiar SHA-256** com `SHA256_PUBLICA` no assistente local. Uma divergência interrompe a homologação. A RC3 não possui a chave e precisa ser substituída manualmente por uma cópia da RC4 previamente conferida.
+Quem já criou a chave deve preservá-la. Compare o valor de **Sobre → Copiar SHA-256** com `SHA256_PUBLICA` no assistente local. Uma divergência interrompe a homologação. Para migrar da RC4 para a RC5, faça uma cópia do perfil e extraia o pacote conferido em outra pasta. A troca entre candidatas é manual. A chave é a mesma da RC4.
 
-A RC4 pode validar uma atualização assinada. Seus próprios pacotes de teste ainda não receberam a assinatura de distribuição. O marcador de candidata continua impedindo a promoção direta.
+A RC5 pode validar uma atualização assinada. Seus próprios pacotes de teste ainda não receberam a assinatura de distribuição. O marcador de candidata continua impedindo a promoção direta.
+
+## Revisar as bibliotecas
+
+1. Para cada sistema, baixe o pacote e o artefato `Inventario-nativo-windows` ou `Inventario-nativo-linux` da mesma execução. Extraia os arquivos em pastas separadas. No Linux, extraia também o tar.gz. O campo `sha256` do JSON corresponde ao executável, inclusive no Linux. Mantenha os hashes do ZIP e do tar.gz separados.
+2. Abra **Sobre → Licenças e avisos → Bibliotecas nativas**. O inventário relaciona arquivos DLL, PYD e SO ao pacote de origem. Os links simbólicos do Linux apontam para as cópias reais e ficam fora da contagem. Os fluxos confrontam nomes e hashes antes de guardar o executável. Uma alteração, ausência ou inclusão inesperada interrompe a validação. O inventário fica fora do conjunto de quatro arquivos da versão pública.
+3. Confira `origens_sem_entrada` e as bibliotecas de origem a confirmar. As entradas de pacotes Python usam os metadados instalados. No Ubuntu de compilação o dpkg informa o pacote e a versão. Quando disponível, o arquivo de copyright local também acompanha a suíte. O rótulo Windows · Runtime identifica uma família de nomes de DLL, sem atestar os direitos sobre ela.
+4. Antes de distribuir, confira os [módulos Qt](https://doc.qt.io/qt-6/licensing.html), os [componentes incluídos no Qt](https://doc.qt.io/qt-6/licenses-used-in-qt.html), as [condições da modalidade escolhida](https://www.qt.io/development/open-source-lgpl-obligations) e os [arquivos redistribuíveis do Visual C++](https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files). Verifique a disponibilidade do código correspondente, os textos e os meios de substituição de bibliotecas aplicáveis ao empacotamento. Revise também as bibliotecas embutidas estaticamente, os componentes gráficos, OpenSSL e os arquivos dos fornecedores de Python e NumPy. O inventário cobre os arquivos compartilhados, sem identificar todo código interno. Registre a decisão de distribuição separadamente.
 
 ## Instalar pela primeira vez
 

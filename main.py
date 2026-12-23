@@ -471,7 +471,7 @@ def run_window(app, logger, smoke, loopback):
             from utils import release_trust
 
             notices = load_notices(ASSETS_DIR / "avisos.json")
-            valid = all(
+            valid = "Bibliotecas nativas" in notices and all(
                 any(title.startswith(package + " ") for title in notices)
                 for package in ("PySide6-Essentials", "shiboken6", "cryptography", "Python")
             )

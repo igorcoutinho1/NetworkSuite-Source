@@ -20,7 +20,9 @@ def wheel_notices(package):
     for entry in sorted(package.files or [], key=str):
         if not entry.parts[0].endswith(".dist-info") or ".." in entry.parts:
             continue
-        if not entry.name.lower().startswith(("license", "licence", "notice", "copying", "authors")):
+        if not any(
+            term in entry.name.lower() for term in ("license", "licence", "notice", "copying", "authors")
+        ):
             continue
         content = entry.read_text(encoding="utf-8")
         docs.append(entry.name + "\n\n" + content)
@@ -33,6 +35,7 @@ def collect(packages):
         "Qt · licenças": (
             "A suíte usa Qt 6 via PySide6 e Shiboken. Os textos abaixo acompanham a distribuição.\n"
             "https://doc.qt.io/qtforpython-6/licenses.html\n"
+            "https://doc.qt.io/qt-6/licenses-used-in-qt.html\n"
             "https://download.qt.io/official_releases/QtForPython/\n\n"
             + "\n\n".join(
                 (license_dir / name).read_text(encoding="utf-8")
@@ -61,8 +64,10 @@ def collect(packages):
     return result
 
 
-def write_notices(output, packages):
+def write_notices(output, packages, native=None):
     content = collect(packages)
+    if native:
+        content.update(native)
     encoded = json.dumps(content, ensure_ascii=False).encode("utf-8")
     if len(encoded) > 4 * 1024 * 1024:
         raise ValueError("O inventário excede 4 MiB. Confira os arquivos da compilação.")
