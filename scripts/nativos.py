@@ -13,7 +13,7 @@ from pathlib import Path
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts.avisos import ROOT, inventory, write_notices
+from scripts.avisos import ROOT, inventory, system_notices, vendor_notices, write_notices
 
 LIBRARY = re.compile(r"\.(?:pyd|dll|so(?:\.\d+)*)$", re.IGNORECASE)
 RUNTIME = re.compile(r"(?:msvcp\d+|vcruntime\d+|api-ms-win-|ucrtbase)", re.IGNORECASE)
@@ -154,6 +154,8 @@ def prepare(entries, output):
         files[name] = {"origem": owner, "sha256": digest(src)}
         lines.append(f"{name}  ·  {owner}")
     output.mkdir(parents=True, exist_ok=True)
+    docs.update(vendor_notices(files))
+    docs.update(system_notices(docs))
     write_notices(output / "avisos.json", packages, {INDEX: "\n".join(lines), **docs})
     (output / "bibliotecas.json").write_text(
         json.dumps(files, ensure_ascii=False, indent=2), encoding="utf-8"
@@ -176,6 +178,9 @@ def verify(archive, expected, notices):
     for name, sha in found.items():
         if expected[name]["sha256"] != sha:
             raise ValueError(f"Conteúdo diferente após compilar: {name}")
+    for title, text in vendor_notices(expected).items():
+        if notices.get(title, "").replace("\r\n", "\n") != text:
+            raise ValueError(f"Aviso ausente ou divergente: {title}")
     missing = sorted({f["origem"] for f in expected.values()} - notices.keys())
     return missing
 

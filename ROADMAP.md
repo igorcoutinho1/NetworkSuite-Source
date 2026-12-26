@@ -4,7 +4,9 @@
 
 - [x] Preparar a versão sem o marcador de candidata e revisar as notas e instruções de instalação, atualização e retorno.
 - [x] Conferir a identidade da versão antes de preparar o manifesto. Separar os arquivos de ensaio dos pacotes definitivos.
-- [ ] Consolidar o aceite de campo, a revisão de distribuição de terceiros e as proteções dos repositórios.
+- [x] Homologação da RC5 em campo. Em 26/12/2026, Igor confirmou a conclusão de todos os testes previstos, sem falhas nem itens pendentes. Aceite por relato do responsável, sem medições adicionais anexadas.
+- [x] Incluir os avisos específicos do ICU e do OpenSSL para Windows e conferir os textos no empacotamento.
+- [ ] Concluir a revisão de distribuição de terceiros e conferir as proteções dos repositórios, das tags e do ambiente de publicação.
 - [ ] Após autorização, integrar o commit aprovado, criar a tag protegida e conferir os testes dos arquivos definitivos.
 - [ ] Assinar localmente esses arquivos, verificar a assinatura e ensaiar instalação, migração e retorno em máquinas limpas.
 - [ ] Após a confirmação final, publicar, baixar e validar os quatro arquivos do canal público. Registrar a entrega e o prompt de encerramento.
@@ -24,9 +26,9 @@ O escopo da versão 2.0.0 está fechado. As verificações abaixo consolidam os 
 
 - [x] Revalidar localmente os dois pacotes da Fase 21 e os 384 arquivos nativos. Comparar o conteúdo dos avisos do Qt com os textos incluídos no código.
 - [x] Conferir a reabertura de perfis sintéticos, restauração interrompida e preservação dos dados, RRT e relatórios. Exercitar falha e recuperação de serviço, velocidade por HTTPS de laboratório e iPerf3 no próprio computador.
-- [ ] Registrar na ficha de campo os resultados de Windows e Linux em equipamento físico. Incluir rádio Wi-Fi, tráfego entre duas máquinas, seleção automática do servidor regional, alertas, cancelamento, relatórios e reabertura. Ausência de equipamento não equivale a aprovação.
+- [x] Receber o resultado dos testes físicos da RC5. Em 26/12/2026, o responsável confirmou a homologação completa. O aceite vale para a candidata testada. A instalação dos pacotes assinados exige nova conferência.
 - [ ] Conferir a revisão de terceiros, as proteções da principal e das tags, a retirada da credencial antiga e o ambiente de publicação. Seguir o [guia de distribuição](DISTRIBUICAO.md).
-- [ ] Registrar a decisão de avançar com as evidências de campo e de laboratório. Corrigir apenas falhas que impeçam a entrega e repetir os testes afetados. Se faltar um requisito, registrar motivo e responsável. Preservar o canal público.
+- [x] Avançar para a preparação final com os resultados de campo e de laboratório. Preservar a versão pública até as autorizações de integração e de publicação.
 
 ## Fase 22 · Conferência da distribuição
 

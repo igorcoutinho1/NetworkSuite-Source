@@ -39,6 +39,33 @@ Registre por sistema os testes físicos realmente executados. Use um perfil desc
 3. Confira `origens_sem_entrada` e as bibliotecas de origem a confirmar. As entradas de pacotes Python usam os metadados instalados. No Ubuntu de compilação o dpkg informa o pacote e a versão. Quando disponível, o arquivo de copyright local também acompanha a suíte. O rótulo Windows · Runtime identifica uma família de nomes de DLL, sem atestar os direitos sobre ela.
 4. Antes de distribuir, confira os [módulos Qt](https://doc.qt.io/qt-6/licensing.html), os [componentes incluídos no Qt](https://doc.qt.io/qt-6/licenses-used-in-qt.html), as [condições da modalidade escolhida](https://www.qt.io/development/open-source-lgpl-obligations) e os [arquivos redistribuíveis do Visual C++](https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files). Verifique a disponibilidade do código correspondente, os textos e os meios de substituição de bibliotecas aplicáveis ao empacotamento. Revise também as bibliotecas embutidas estaticamente, os componentes gráficos, OpenSSL e os arquivos dos fornecedores de Python e NumPy. O inventário cobre os arquivos compartilhados, sem identificar todo código interno. Registre a decisão de distribuição separadamente.
 
+## Conferência dos componentes da Fase 24
+
+Igor confirmou em 26/12/2026 a conclusão dos testes de campo da RC5 sem falhas ou itens pendentes. A compilação de ensaio de referência foi a [execução 51969903632](https://github.com/igorcoutinho1/NetworkSuite-Source/actions/runs/51969903632). A atualização dos avisos gera outro conjunto de arquivos. Para a versão pública, use exclusivamente os pacotes da tag aprovada.
+
+Em **Sobre → Licenças e avisos**, consulte o nome da biblioteca na lista de arquivos nativos. A origem identifica o pacote que entregou o arquivo. Algumas bibliotecas têm textos próprios.
+
+| Origem conferida no ensaio | Consulta no aplicativo | Referência para a revisão |
+| --- | --- | --- |
+| Qt para Linux, ICU 73.2 | ICU 73 · Qt | [Texto do ICU 73.2](https://github.com/unicode-org/icu/blob/release-73-2/icu4c/LICENSE) |
+| Python para Windows, OpenSSL 3.5.10 | OpenSSL 3 · Windows | [Texto do OpenSSL 3.5.10](https://github.com/openssl/openssl/blob/openssl-3.5.10/LICENSE.txt) |
+| Ubuntu, OpenSSL do sistema | Linux · libssl3t64 | Consulte a versão do pacote na própria entrada. |
+| Dependências do Ubuntu | Linux · Licença | Os textos disponíveis em `/usr/share/common-licenses` referenciados pelos pacotes acompanham a compilação para leitura em outras distribuições. |
+
+A compilação lê os dois textos de fornecedores em `scripts/licencas`, verifica os hashes e os associa às bibliotecas presentes. O verificador compara os textos incorporados com as referências. Na atualização de Python, PySide6 ou do sistema de compilação, confira as versões reais e revise os textos aplicáveis. Registre separadamente a decisão sobre os direitos de redistribuição.
+
+### Reconstrução local com bibliotecas Qt compatíveis
+
+Use uma cópia do código da revisão exata e um ambiente virtual isolado conforme o README. Instale as dependências e o PyInstaller nas versões indicadas. O arquivo de empacotamento é `scripts/NetworkDiagnosticSuite.spec`. Para testar uma alteração compatível do Qt, use uma cópia privada do ambiente com os binários modificados para o mesmo sistema, arquitetura e ABI. Localize o diretório de bibliotecas com o comando abaixo.
+
+```text
+python -c "from PySide6.QtCore import QLibraryInfo as Q; print(Q.path(Q.LibraryPath.LibrariesPath))"
+```
+
+Verifique a origem dos binários, mantenha as bibliotecas e os plugins compatíveis e substitua somente as cópias de teste, com a suíte fechada. Use `scripts/validar-windows.ps1` ou `bash scripts/validar-linux.sh` para reconstruir o pacote. Confira as bibliotecas em `build/inventario-nativo.json` e valide a abertura em perfil isolado. Não é preciso usar a chave de assinatura do projeto para executar uma compilação local. Mantenha a cópia modificada separada da edição oficial.
+
+Essa instrução descreve o processo técnico. Antes da distribuição, registre a modalidade adotada para o Qt, a disponibilidade das fontes correspondentes, as condições de modificação aplicáveis e os termos das demais bibliotecas. Consulte as referências em **Revisar as bibliotecas**.
+
 ## Conferir os pacotes em conjunto
 
 Em uma branch `fase-*`, **Validar distribuição** chama os fluxos de Windows, Linux e perfil uma vez cada. A etapa final lê os dois pacotes e os dois inventários da mesma execução. A leitura do tar.gz é sequencial. A conferência aceita somente o executável Linux e seu manifesto interno. Ela valida o SHA-256 dos executáveis, de cada biblioteca, dos avisos e a relação de origem que aparece na tela Sobre.

@@ -1,6 +1,8 @@
 """Reúne os avisos dos pacotes instalados na compilação. Não consulta a rede."""
 
+import hashlib
 import json
+import re
 import platform
 import sys
 import sysconfig
@@ -13,6 +15,56 @@ if __name__ == "__main__":
 from scripts.auditar_dependencias import ROOT, inventory
 
 QT = {"PySide6-Essentials", "shiboken6"}
+
+
+# Cópias dos textos originais. O processo de compilação não consulta os fornecedores.
+VENDOR = (
+    (
+        re.compile(r"libicu(?:uc|data|i18n)\.so\.73"),
+        "ICU 73 · Qt",
+        "ICU-73.2.txt",
+        "https://github.com/unicode-org/icu/blob/release-73-2/icu4c/LICENSE",
+        "f3005e195ff74d8812cc1f182a1c446fab678d70a10e3dada497585befee5416",
+    ),
+    (
+        re.compile(r"lib(?:crypto|ssl)-3\.dll", re.I),
+        "OpenSSL 3 · Windows",
+        "OpenSSL-3.5.10.txt",
+        "https://github.com/openssl/openssl/blob/openssl-3.5.10/LICENSE.txt",
+        "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+    ),
+)
+
+
+def vendor_notices(files):
+    names = {name.rsplit("/", 1)[-1] for name in files}
+    result = {}
+    for pattern, title, filename, source, checksum in VENDOR:
+        matches = sorted(name for name in names if pattern.fullmatch(name))
+        if not matches:
+            continue
+        path = ROOT / "scripts" / "licencas" / filename
+        text = path.read_text(encoding="utf-8")
+        if hashlib.sha256(text.encode()).hexdigest() != checksum:
+            raise ValueError(f"Texto de licença divergente: {filename}")
+        result[title] = f"{', '.join(matches)}\n{source}\n\n{text}"
+    return result
+
+
+def system_notices(docs, folder=Path("/usr/share/common-licenses")):
+    """Inclui as licenças referenciadas pelo Ubuntu para consulta em outras distros."""
+    referenced = set()
+    for title, text in docs.items():
+        if title.startswith("Linux · "):
+            referenced.update(re.findall(r"/usr/share/common-licenses/([\w.+-]+)", text))
+    result = {}
+    for name in sorted({item.rstrip(".") for item in referenced}):
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.+-]*", name):
+            continue
+        path = (folder / name).resolve()
+        if path.parent == folder.resolve() and path.is_file():
+            result[f"Linux · Licença {name}"] = path.read_text(encoding="utf-8")
+    return result
 
 
 def wheel_notices(package):
