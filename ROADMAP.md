@@ -7,6 +7,20 @@
 - A simulação usa dados conhecidos para verificar cálculos e falhas. A velocidade da conexão e a disponibilidade externa dos servidores exigem medições em campo.
 - Os fluxos de homologação em branches `fase-*` compilam e abrem o pacote no Windows e no Linux. A verificação de loopback usa Equipamentos, Ping e Traceroute com 127.0.0.1. A matriz Linux verifica o mesmo arquivo em contêineres do Ubuntu 24.04, Debian 13 e Fedora 43.
 
+## Fase 23 · Homologação final da RC5
+
+O escopo da versão 2.0.0 está fechado. As verificações abaixo consolidam os roteiros anteriores. Uma nova ideia de produto fica para manutenção futura. As instruções das candidatas anteriores servem como histórico.
+
+- [x] Revalidar localmente os dois pacotes da Fase 21 e os 384 arquivos nativos. Comparar o conteúdo dos avisos do Qt com os textos incluídos no código.
+- [x] Conferir a reabertura de perfis sintéticos, restauração interrompida e preservação dos dados, RRT e relatórios. Exercitar falha e recuperação de serviço, velocidade por HTTPS de laboratório e iPerf3 no próprio computador.
+- [ ] Registrar na ficha de campo os resultados de Windows e Linux em equipamento físico. Incluir rádio Wi-Fi, tráfego entre duas máquinas, seleção automática do servidor regional, alertas, cancelamento, relatórios e reabertura. Ausência de equipamento não equivale a aprovação.
+- [ ] Conferir a revisão de terceiros, as proteções da principal e das tags, a retirada da credencial antiga e o ambiente de publicação. Seguir o [guia de distribuição](DISTRIBUICAO.md).
+- [ ] Registrar a decisão de avançar com as evidências de campo e de laboratório. Corrigir apenas falhas que impeçam a entrega e repetir os testes afetados. Se faltar um requisito, registrar motivo e responsável. Preservar o canal público.
+
+## Fase 24 · Encerramento previsto
+
+Somente com autorização separada, integrar a revisão estável e criar a tag protegida. Validar os pacotes da tag, assinar o mesmo conjunto fora do GitHub, testar em ambientes limpos e aguardar autorização final para publicar. Conferir os quatro arquivos públicos, a migração e o retorno antes de encerrar.
+
 ## Fase 22 · Conferência da distribuição
 
 - [x] Igor conferiu o arquivo, a abertura e a chave da RC5. A cópia de referência continua sendo a da Fase 21. A Fase 22 mantém o código do aplicativo e o número da versão.

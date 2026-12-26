@@ -1,0 +1,81 @@
+name: Conferir a RC5 de campo
+
+# Referências fixas da Fase 21. Este ensaio só acompanha a branch de homologação.
+on:
+  push:
+    branches: ['fase-23-v2.0.0-rc5']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: NetworkDiagnosticSuite-Windows-x64-teste
+          run-id: 51221798089
+          github-token: ${{ github.token }}
+          path: campo
+      - name: Conferir o EXE original e verificar o loopback em uma pasta nova
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = (Resolve-Path "campo/NetworkDiagnosticSuite.exe").Path
+          $hash = (Get-FileHash -Algorithm SHA256 $exe).Hash.ToLowerInvariant()
+          if ($hash -cne 'aba611013ca6bd075807f3af780ff376b197f72eda9f2a0c28aa48c986bffb0e') {
+            throw "O EXE diverge da RC5 original."
+          }
+          Write-Host "SHA-256 da RC5 Windows · $hash"
+          $pin = '50b1dbf5606c7fa11ebfaa9a7134e07c066a73fb4dcdc01f2d2bd55140baf053'
+          $process = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -ArgumentList @("--verificar-loopback", "--sha256-chave", $pin) -PassThru
+          if (-not $process.WaitForExit(60000)) {
+            Stop-Process -Id $process.Id -ErrorAction SilentlyContinue
+            throw "Tempo esgotado."
+          }
+          if ($process.ExitCode -ne 0 -or (Get-FileHash $exe).Hash.ToLowerInvariant() -cne $hash) {
+            throw "Falha ao testar a RC5."
+          }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: RC5-campo-Windows-x64
+          path: campo/NetworkDiagnosticSuite.exe
+          if-no-files-found: error
+          retention-days: 21
+
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['ubuntu:24.04', 'debian:13', 'fedora:43']
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: NetworkDiagnosticSuite-Linux-x86_64-teste
+          run-id: 51221798100
+          github-token: ${{ github.token }}
+          path: campo
+      - name: Conferir o pacote original e verificar o loopback em tela virtual
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          echo "ce4addd9d63b7b2a97b6ba6e3731a62ef9dd10f36bcfad21b6d42e1160afbbe9  campo/NetworkDiagnosticSuite-Linux-x86_64.tar.gz" | sha256sum -c -
+          docker run --rm -v "$PWD/campo:/pacote:ro" -v "$PWD/scripts/testar-distro.sh:/teste.sh:ro" \
+            -e NDS_PIN=50b1dbf5606c7fa11ebfaa9a7134e07c066a73fb4dcdc01f2d2bd55140baf053 "$IMAGE" bash /teste.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: matrix.image == 'ubuntu:24.04'
+        with:
+          name: RC5-campo-Linux-x86_64
+          path: campo/NetworkDiagnosticSuite-Linux-x86_64.tar.gz
+          if-no-files-found: error
+          retention-days: 21

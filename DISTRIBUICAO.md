@@ -8,6 +8,21 @@ Quem já criou a chave deve preservá-la. Compare o valor de **Sobre → Copiar 
 
 A RC5 pode validar uma atualização assinada. Seus próprios pacotes de teste ainda não receberam a assinatura de distribuição. O marcador de candidata continua impedindo a promoção direta.
 
+## Fase 23 · Evidência de campo e de laboratório
+
+A cópia da Fase 21 corresponde ao commit `fd2a0e70119819a722e2fbd68efa168ed6c09183`. Compare o conteúdo extraído dos ZIPs com os valores abaixo. A referência do Linux é o tar.gz. O ZIP criado pelo GitHub pode variar.
+
+```text
+aba611013ca6bd075807f3af780ff376b197f72eda9f2a0c28aa48c986bffb0e  NetworkDiagnosticSuite.exe
+ce4addd9d63b7b2a97b6ba6e3731a62ef9dd10f36bcfad21b6d42e1160afbbe9  NetworkDiagnosticSuite-Linux-x86_64.tar.gz
+```
+
+Na branch da Fase 23, **Conferir a RC5 de campo** recupera os pacotes originais das execuções [Windows](https://github.com/igorcoutinho1/NetworkSuite-Source/actions/runs/51221798089) e [Linux](https://github.com/igorcoutinho1/NetworkSuite-Source/actions/runs/51221798100). Confere o hash antes de executar o teste local do aplicativo e verifica a impressão digital incorporada. As cópias de homologação têm retenção solicitada de 21 dias. Este ensaio depende da disponibilidade dos artefatos de origem. Se eles expirarem, não substitua os arquivos por uma recompilação com o mesmo número.
+
+O fluxo **Validar distribuição** testa separadamente o código atual e sua própria compilação. Na conferência dos avisos do Qt, os textos da LGPL e GPL devem corresponder aos arquivos de referência. Esse controle detecta, por exemplo, um aviso preenchido apenas com um endereço da web. Os textos não comprovam sozinhos que a distribuição está liberada.
+
+Registre por sistema os testes físicos realmente executados. Use um perfil descartável para a restauração e um serviço local autorizado para simular indisponibilidade. Compare velocidades em sequência, com a mesma conexão e, quando possível, o mesmo servidor. Documente rota e método diferentes. Não inclua dados pessoais nem arquivos de perfil no repositório.
+
 ## Revisar as bibliotecas
 
 1. Para cada sistema, baixe o pacote e o artefato `Inventario-nativo-windows` ou `Inventario-nativo-linux` da mesma execução. Extraia os arquivos em pastas separadas. No Linux, extraia também o tar.gz. O campo `sha256` do JSON corresponde ao executável, inclusive no Linux. Mantenha os hashes do ZIP e do tar.gz separados.

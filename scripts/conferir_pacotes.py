@@ -45,6 +45,22 @@ def read_linux(package, destination):
         raise ValueError("O SHA-256 interno do Linux não confere.")
 
 
+def verify_notices(notices, count):
+    if (
+        not isinstance(notices, dict)
+        or len(notices) != count
+        or not all(isinstance(item, str) and item.strip() for item in notices.values())
+        or "Qt · licenças" not in notices
+        or nativos.REVIEW in notices
+    ):
+        raise ValueError("Avisos incompletos ou origem a confirmar.")
+    qt = notices["Qt · licenças"].replace("\r\n", "\n")
+    for name in ("LGPL-3.0.txt", "GPL-3.0.txt"):
+        original = (release.ROOT / "assets" / "licenses" / name).read_text(encoding="utf-8").strip()
+        if not original or original not in qt:
+            raise ValueError(f"Texto de licença ausente ou divergente: {name}")
+
+
 def verify_inventory(exe, inventory):
     if inventory.is_symlink() or not 0 < inventory.stat().st_size <= NOTICE_LIMIT:
         raise ValueError("Inventário ausente ou inválido.")
@@ -61,12 +77,7 @@ def verify_inventory(exe, inventory):
     if hashlib.sha256(payload).hexdigest() != data["sha256_avisos"]:
         raise ValueError("Hash dos avisos divergente.")
     notices = json.loads(payload)
-    if (
-        len(notices) != data["entradas_avisos"]
-        or not all(isinstance(item, str) and item.strip() for item in notices.values())
-        or "Qt · licenças" not in notices
-    ):
-        raise ValueError("Avisos incompletos.")
+    verify_notices(notices, data["entradas_avisos"])
     files = data["bibliotecas"]
     if data["origens_sem_entrada"] != [] or nativos.verify(archive, files, notices):
         raise ValueError("Biblioteca sem aviso correspondente.")

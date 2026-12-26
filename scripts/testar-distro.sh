@@ -29,4 +29,8 @@ for attempt in {1..40}; do
     if [[ -S /tmp/.X11-unix/X91 ]]; then break; fi
     sleep .2
 done
-timeout 50 ./NetworkDiagnosticSuite --verificar-loopback
+args=(--verificar-loopback)
+if [[ -n "${NDS_PIN:-}" ]]; then
+    args+=(--sha256-chave "$NDS_PIN")
+fi
+timeout 50 ./NetworkDiagnosticSuite "${args[@]}"
