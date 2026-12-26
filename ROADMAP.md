@@ -1,4 +1,15 @@
-# Homologação da versão 2.0.0 RC5
+# Entrega da versão 2.0.0
+
+## Fase 24 · Encerramento
+
+- [x] Preparar a versão sem o marcador de candidata e revisar as notas e instruções de instalação, atualização e retorno.
+- [x] Conferir a identidade da versão antes de preparar o manifesto. Separar os arquivos de ensaio dos pacotes definitivos.
+- [ ] Consolidar o aceite de campo, a revisão de distribuição de terceiros e as proteções dos repositórios.
+- [ ] Após autorização, integrar o commit aprovado, criar a tag protegida e conferir os testes dos arquivos definitivos.
+- [ ] Assinar localmente esses arquivos, verificar a assinatura e ensaiar instalação, migração e retorno em máquinas limpas.
+- [ ] Após a confirmação final, publicar, baixar e validar os quatro arquivos do canal público. Registrar a entrega e o prompt de encerramento.
+
+Se algum requisito estiver pendente, preservar a versão disponível e retomar a partir do item correspondente. As fases anteriores abaixo documentam o histórico do projeto.
 
 ## Validação reproduzível
 
@@ -16,10 +27,6 @@ O escopo da versão 2.0.0 está fechado. As verificações abaixo consolidam os 
 - [ ] Registrar na ficha de campo os resultados de Windows e Linux em equipamento físico. Incluir rádio Wi-Fi, tráfego entre duas máquinas, seleção automática do servidor regional, alertas, cancelamento, relatórios e reabertura. Ausência de equipamento não equivale a aprovação.
 - [ ] Conferir a revisão de terceiros, as proteções da principal e das tags, a retirada da credencial antiga e o ambiente de publicação. Seguir o [guia de distribuição](DISTRIBUICAO.md).
 - [ ] Registrar a decisão de avançar com as evidências de campo e de laboratório. Corrigir apenas falhas que impeçam a entrega e repetir os testes afetados. Se faltar um requisito, registrar motivo e responsável. Preservar o canal público.
-
-## Fase 24 · Encerramento previsto
-
-Somente com autorização separada, integrar a revisão estável e criar a tag protegida. Validar os pacotes da tag, assinar o mesmo conjunto fora do GitHub, testar em ambientes limpos e aguardar autorização final para publicar. Conferir os quatro arquivos públicos, a migração e o retorno antes de encerrar.
 
 ## Fase 22 · Conferência da distribuição
 

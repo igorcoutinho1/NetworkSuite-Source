@@ -97,6 +97,24 @@ def gh(*args):
     return subprocess.run(["gh", *args], check=True, stdout=subprocess.PIPE, encoding="utf-8").stdout
 
 
+def release_notes(tag, root=ROOT):
+    notes = (root / "RELEASE_NOTES.md").read_text(encoding="utf-8")
+    if not notes.startswith(f"# Network Diagnostic Suite {tag}\n"):
+        raise ValueError("As notas não correspondem à versão.")
+    return notes
+
+
+def validate_stable(tag, root=ROOT):
+    """Confere a identidade antes de preparar os pacotes para o responsável."""
+    validate_tag(tag, root)
+    check_channel(root)
+    release_notes(tag, root)
+    pin = (root / "tests" / "sha256_chave_publica.txt").read_text(encoding="ascii").strip()
+    if not re.fullmatch("[0-9a-f]{64}", pin) or pin != trust.fingerprint():
+        raise ValueError("A chave pública diverge da referência de homologação.")
+    return pin
+
+
 def publish(tag, folder, files):
     validate_tag(tag)
     if verify_local(tag, folder) != files:
@@ -116,9 +134,7 @@ def publish(tag, folder, files):
         map(int, latest.lstrip("v").split("."))
     ) >= tuple(map(int, tag[1:].split("."))):
         raise RuntimeError("Já existe uma versão estável igual ou mais recente.")
-    notes = (ROOT / "RELEASE_NOTES.md").read_text(encoding="utf-8")
-    if not notes.startswith(f"# Network Diagnostic Suite {tag}\n"):
-        raise ValueError("As notas não correspondem à versão.")
+    notes = release_notes(tag)
     gh(
         "release",
         "create",
@@ -169,10 +185,10 @@ def main():
     mode.add_argument("--verify", action="store_true")
     mode.add_argument("--verify-live", action="store_true")
     args = parser.parse_args()
-    validate_tag(args.tag)
     if args.stable or args.publish:
-        check_channel()
-        print("Chave pública SHA-256", trust.fingerprint())
+        print("Chave pública SHA-256", validate_stable(args.tag))
+    else:
+        validate_tag(args.tag)
     if args.publish or args.verify or args.verify_live:
         if not args.packages:
             parser.error("Informe a pasta dos pacotes.")

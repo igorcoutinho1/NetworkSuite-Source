@@ -1,6 +1,15 @@
 # Distribuição da v2.0.0
 
-## Candidata 2.0.0 RC5
+## Fase 24 · Critérios para liberar a versão
+
+O código de preparação já apresenta v2.0.0 sem o sufixo RC5. O nome da versão é o mesmo no ensaio e na distribuição. Para distinguir a procedência, confira a tag, o commit, o número da execução, o manifesto e a assinatura. Preserve a RC5 até a liberação dos arquivos finais.
+
+1. Na branch de preparação, **Validar distribuição** ensaia o manifesto após conferir os pacotes. Os arquivos dessa execução são para testes e não devem ser assinados ou oferecidos a usuários como versão final.
+2. Antes de integrar, registre os resultados por sistema, as limitações conhecidas, a revisão de terceiros e os controles dos dois repositórios. Obtenha a autorização para integrar a revisão e criar a tag. Confira o código de origem da tag e os resultados do fluxo.
+3. Na execução da tag protegida, confira os hashes e a procedência do conjunto **distribuicao-para-assinatura**. Faça a assinatura fora do GitHub conforme as instruções abaixo. Teste a primeira instalação e o retorno em ambiente isolado.
+4. Após autorização final, use a publicação manual da mesma tag e execução. Baixe os quatro arquivos publicados e valide a assinatura outra vez. Confira a instalação manual a partir da v1.3.0, a atualização da RC5 e a ausência de uma oferta repetida na estável.
+
+## Referência anterior · 2.0.0 RC5
 
 A RC5 contém a chave pública conferida pelo responsável. O teste de inicialização dos pacotes Windows e Linux confronta a impressão digital de **Sobre** com a referência de homologação em `tests/sha256_chave_publica.txt`. A referência pertence aos testes e não altera a chave que o aplicativo aceita. Uma troca de chave exige nova confirmação independente e a revisão dessa referência.
 
@@ -107,7 +116,7 @@ Após recompilar a candidata, abra **Sobre → Copiar SHA-256** e compare os 64 
 ## Construir e autorizar uma versão
 
 - Antes de criar uma tag, conclua a revisão dos avisos de terceiros, os ensaios de campo e o retorno. Confira os dois repositórios, revise o diff com a principal, proteja a branch, o workflow e as tags e restrinja a credencial de publicação ao repositório de distribuição. Obtenha autorização de Igor para integrar a versão estável e abrir a distribuição.
-- Confirme os números em `constants.py`, `version.txt` e `RELEASE_NOTES.md`. Remova o marcador de candidata apenas do código aprovado. Execute `python -I scripts/release.py v2.0.0 --stable`. A chave pública já deve estar incorporada no código que será compilado. Não tente assinar os pacotes das candidatas.
+- Confirme os números em `constants.py`, `version.txt` e `RELEASE_NOTES.md`. Verifique que a revisão aprovada está sem marcador de candidata. Execute `python -I scripts/release.py v2.0.0 --stable`. A chave pública já deve estar incorporada no código que será compilado. Não tente assinar os pacotes das candidatas.
 - Com o fluxo revisado na principal, a tag de origem dispara testes de Windows, Linux e transporte do perfil. Em caso de sucesso, o job **preparar** guarda `distribuicao-para-assinatura` por sete dias. A criação da tag por si só não publica a versão neste fluxo. Confira o commit da tag, o número da execução e os resultados antes de obter o artefato.
 - Extraia o artefato em uma pasta nova `pacotes`. Compare os dois hashes com os resultados de compilação e confira a procedência dos arquivos em um ambiente limpo. Uma assinatura não corrige comprometimento do ambiente de compilação. Não reconstrua os binários entre validação e publicação.
 

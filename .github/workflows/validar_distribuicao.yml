@@ -58,6 +58,12 @@ jobs:
           path: revisao/
           if-no-files-found: error
           retention-days: 7
+      - name: Ensaiar a versão e o manifesto sem gerar material para assinatura
+        if: github.ref == 'refs/heads/fase-24-v2.0.0'
+        run: |
+          python -I scripts/release.py v2.0.0 --stable --packages pacotes
+          cmp revisao/SHA256SUMS pacotes/SHA256SUMS
+          test ! -e pacotes/SHA256SUMS.sig
       - name: Preparar os arquivos da tag para assinatura externa
         if: github.event_name == 'push' && github.ref_type == 'tag' && github.ref_protected
         run: |

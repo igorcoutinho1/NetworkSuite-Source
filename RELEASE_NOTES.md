@@ -9,6 +9,10 @@ Ferramentas portáteis de diagnóstico para Windows x64 e Linux x86-64, por Igor
 - RRT (Route in Real Time) acompanha a rota. O histórico e as preferências ficam no perfil local. É possível exportar relatórios e criar uma cópia protegida dos dados.
 - As próximas atualizações exigem assinatura Ed25519, manifesto e conferência dos arquivos. A instalação continua manual.
 
+## Atualização de quem testou a RC5
+
+Depois de guardar uma cópia do perfil, use **Sobre → Verificar atualizações** na RC5. A versão final mantém a chave pública da candidata. Confira que a tela **Sobre** da nova instalação mostra **v2.0.0** sem o sufixo RC5. Reabra o histórico e confirme suas preferências. Se a verificação de identidade falhar, preserve a instalação atual.
+
 ## Antes de abrir
 
 Guarde o programa anterior e uma cópia dos dados. Na v1.3.0, preserve a pasta antiga, inclusive os relatórios, antes de trocar o executável. Essa versão não autentica a nova assinatura. Para a primeira instalação, consulte o [guia de verificação independente](https://github.com/igorcoutinho1/NetworkSuite-Source/blob/v2.0.0/DISTRIBUICAO.md) e confirme a chave pública por um canal de confiança. O arquivo `SHA256SUMS.sig` autentica o conjunto da versão, incluindo os dois pacotes. O SHA-256 isolado permite comparar o conteúdo.

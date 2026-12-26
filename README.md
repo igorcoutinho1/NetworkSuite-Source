@@ -1,8 +1,16 @@
 # Network Diagnostic Suite
 
-Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. A versão 2.0.0 RC5 está em homologação. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
+Aplicativo de diagnóstico de redes para Windows e Linux x86-64, desenvolvido por Igor Coutinho em Python e PySide6. Esta revisão prepara a versão 2.0.0. As [versões publicadas](https://github.com/igorcoutinho1/Network-Diagnostic-Suite/releases) ficam em um repositório separado.
 
-## Fase 22 · Conferência da distribuição
+## Fase 24 · Instalação e atualização
+
+O aplicativo exibe **v2.0.0** no título e em **Sobre**. Os arquivos gerados em branches são ensaios. Para instalar, use a distribuição assinada do canal público e confira o [guia de instalação e retorno](DISTRIBUICAO.md). Enquanto a v2.0.0 não estiver disponível nesse canal, preserve sua cópia atual.
+
+- **Usuários da v1.3.0** devem guardar a pasta antiga e verificar a primeira instalação assinada por um canal independente. Não descarte os dados antigos ao abrir a nova versão.
+- **Usuários da RC5** podem consultar **Sobre → Verificar atualizações** depois da publicação. A suíte verifica os dois pacotes e oferece o download da plataforma em uso. Feche a versão anterior antes de trocar o programa.
+- **Usuários da estável** só recebem a oferta se houver uma versão assinada mais recente.
+
+## Cópia de referência para homologação
 
 A referência dos testes de campo é a [RC5 da Fase 21](https://github.com/igorcoutinho1/NetworkSuite-Source/commit/fd2a0e70119819a722e2fbd68efa168ed6c09183). Quem já verificou essa cópia pode continuar com ela. Cada compilação posterior tem seus próprios hashes.
 
@@ -327,7 +335,7 @@ Para compilar em Linux com Python 3.11 e ambiente virtual ativo, use `python -m 
 - O IP público começa oculto. Por padrão, o aplicativo consulta o ipify a cada 30 segundos e ao trocar de rede. Para impedir essas consultas, desmarque **Consultar o IP público no serviço ipify** e salve.
 - A busca e a seleção automática consultam serviços de localização por IP (ipinfo.io ou ipwho.is) e os catálogos do Speedtest. Uma busca complementar pode enviar a cidade estimada ao Speedtest. Se os servidores regionais forem incompatíveis, a alternativa automática usa speed.cloudflare.com. O uso de um ID já selecionado dispensa nova consulta de localização. Os serviços acessados e os servidores de medição recebem o IP da conexão mesmo com o rodapé oculto.
 - **Sobre → Verificar atualizações** consulta a versão estável do repositório público. A suíte aceita o executável de Windows x64 ou o arquivo compactado de Linux x86-64 conforme o sistema. Se faltar o pacote esperado, a tela avisa. Versões de homologação ficam fora da consulta.
-- A consulta verifica as duas plataformas e compara o conteúdo de `SHA256SUMS` com os hashes da API antes de oferecer o download. A suíte limita a resposta da API a 1 MiB e o pacote a 300 MiB, usa HTTPS, confere nome, origem, tamanho, cabeçalho de formato e SHA-256. O atualizador também exige a assinatura Ed25519 do conjunto da versão. A RC5 incorpora a chave pública de distribuição. Só oferece arquivos cuja assinatura confere com essa chave. **Cancelar** interrompe a consulta ou o download e descarta o arquivo parcial assim que a leitura de rede retorna. Ao concluir, a tela mostra o caminho em Downloads. Feche a versão em uso antes de abrir o novo executável ou de iniciar o programa extraído no Linux. A instalação é manual.
+- A consulta verifica as duas plataformas e compara o conteúdo de `SHA256SUMS` com os hashes da API antes de oferecer o download. A suíte limita a resposta da API a 1 MiB e o pacote a 300 MiB, usa HTTPS, confere nome, origem, tamanho, cabeçalho de formato e SHA-256. O atualizador também exige a assinatura Ed25519 do conjunto da versão. A v2.0.0 preserva a chave pública conferida na RC5. Só oferece arquivos cuja assinatura confere com essa chave. **Cancelar** interrompe a consulta ou o download e descarta o arquivo parcial assim que a leitura de rede retorna. Ao concluir, a tela mostra o caminho em Downloads. Feche a versão em uso antes de abrir o novo executável ou de iniciar o programa extraído no Linux. A instalação é manual.
 
 ## Verificar e compilar
 
@@ -367,9 +375,9 @@ Abra **Sobre → Licenças e avisos** para consultar o inventário e buscar um t
 
 Use **Sobre → Copiar SHA-256** e compare os 64 caracteres da impressão digital da chave pública com o valor informado pelo responsável em canal independente. O hash da chave é diferente do hash do instalador. Somente o responsável pela distribuição precisa do [assistente de preparação](DISTRIBUICAO.md#preparar-a-chave-de-distribuição). O assistente fica fora do aplicativo e dos pacotes da versão estável.
 
-### Ensaio da candidata
+### Ensaio de distribuição
 
-A versão 2.0.0 RC5 identifica a homologação no título e na tela Sobre. O canal público permanece separado. A versão candidata não poderá ser promovida pelo comando de publicação enquanto o marcador `RELEASE_CANDIDATE` estiver preenchido. Uma candidata com a chave incorporada pode receber a estável de mesmo número uma única vez. Um aplicativo já estável ignora versões iguais e anteriores.
+O fluxo da Fase 24 compila os dois pacotes em ambiente de teste. O verificador confere a versão, o recurso do Windows, o cabeçalho das notas, a impressão digital de referência e o manifesto. A assinatura de produção é reservada aos arquivos da tag protegida.
 
 - O pacote usa PySide6 Essentials e gráficos 2D. Os fluxos de compilação conferem as versões instaladas, a licença declarada e os avisos do PyPI de cada pacote listado em `requirements.txt` e `constraints.txt` aplicável à plataforma. Reproduza no ambiente limpo de compilação com `python -I -X utf8 scripts/auditar_dependencias.py --consultar`. A consulta envia nomes e versões ao PyPI. A opção sem consulta imprime o inventário local. Para cada versão estável, reveja também as bibliotecas nativas e os avisos de licença aplicáveis.
 - Os fluxos de Windows e Linux executam `scripts/validar_atualizacao.py` com o caminho do pacote recém-compilado. O ensaio usa o código da tela Sobre, um servidor HTTPS no próprio computador, um certificado temporário e uma pasta descartável. Testa rejeição de manifesto alterado, cancelamento, repetição, SHA-256 e preservação de um arquivo anterior. A instalação continua manual.
@@ -377,6 +385,6 @@ A versão 2.0.0 RC5 identifica a homologação no título e na tela Sobre. O can
 
 ### Publicação de uma versão estável
 
-O comando `python -I scripts/release.py v2.0.0` confere a versão do aplicativo e o recurso do Windows. Com `--stable`, o comando exige uma compilação estável e uma chave pública de distribuição. Na RC5, o marcador de candidata ainda impede a publicação.
+O comando `python -I scripts/release.py v2.0.0` confere a versão do aplicativo e o recurso do Windows. Com `--stable`, o comando exige uma compilação estável e uma chave pública de distribuição. A presença de um marcador de candidata impede a publicação.
 
 O [guia de distribuição](DISTRIBUICAO.md) orienta a primeira instalação verificada, a assinatura local e o retorno. A tag de origem prepara os dois pacotes. A publicação exige uma segunda ação sobre a mesma tag, a execução validada e uma assinatura externa. Veja também as [notas da versão](RELEASE_NOTES.md) e os [critérios de homologação](ROADMAP.md).
